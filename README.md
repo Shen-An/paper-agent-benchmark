@@ -57,6 +57,11 @@ $$
 
 ### 部署结构
 
+[![单体 Benchmark 平台与 Docker 沙箱架构动图](docs/diagrams/architecture.gif)](docs/diagrams/architecture.html)
+
+<details>
+<summary>Mermaid 部署结构</summary>
+
 ~~~mermaid
 flowchart TB
     subgraph Device["用户设备 · Windows DSH 桌面 / Linux 本机 DSH Web"]
@@ -70,7 +75,7 @@ flowchart TB
     end
 
     subgraph Cloud["云端 · 单体 Benchmark 平台与 Docker 沙箱"]
-        Platform["单体 Benchmark 平台<br/> 账号、版本与评测管理"]
+        Platform["单体 Benchmark 平台<br/>账号、版本与评测管理"]
         Data[("MySQL · Redis · 对象存储")]
         Bench["Benchmark 评测执行器"]
         RSI["ARSI RSI 执行器"]
@@ -86,6 +91,8 @@ flowchart TB
     Wiki["TransferAttack Wiki"] -->|"导入固定语料修订"| Platform
 ~~~
 
+</details>
+
 客户端通过 HTTPS 访问单体 Benchmark 平台，平台在管理员接口校验角色。普通用户的论文问答与文件任务由本机 DSH 执行。
 
 | 部分 | 职责 |
@@ -98,6 +105,11 @@ flowchart TB
 客户端以插件形式装入 DSH。平台以 `agentKey`、AgentBundle 和评测镜像登记各 Agent 的发布版本，并按能力、语料和评测条件匹配题目。具备兼容条件的版本可以使用同一冻结评测集对照。 [系统架构与目录](openspec/changes/paper-agent-benchmark-platform/architecture.md)
 
 ### 评测与发布流程
+
+[![评测流程泳道动图](docs/diagrams/workflow.gif)](docs/diagrams/workflow.html)
+
+<details>
+<summary>评测、RSI 与发布步骤</summary>
 
 ~~~mermaid
 sequenceDiagram
@@ -122,13 +134,6 @@ sequenceDiagram
     Host->>Platform: 拉取签名发布清单
     Platform-->>Host: 返回供本机校验的发布制品信息
 ~~~
-
-<details>
-<summary>早期评审图（2026-12-06）</summary>
-
-[![早期架构图预览](docs/diagrams/architecture.png)](docs/diagrams/architecture.html)
-
-[![早期流程图预览](docs/diagrams/workflow.png)](docs/diagrams/workflow.html)
 
 </details>
 
