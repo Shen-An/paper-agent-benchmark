@@ -4,11 +4,12 @@
 
 ## 1. 客户端载体验证与平台接入
 
-- [ ] 1.1 用同一个最小 Cordis 插件在社区版 Next Windows 安装包和匹配的 Linux 本机 DSH Web 挂载 React 主面板。验证 DSH 共享组件、原生 Benchmark 侧栏和主面板、浅色与深色主题、ECharts 和本机 Host 认证。用测试文件和受控 DSH profile 核对本机文件选择、任务执行、卸载和重启恢复。记录实际制品与兼容版本，按[载体决定条件](design.md#dsh-插件与桌面载体调研)选定 Windows 桌面壳和 Linux 页面入口。
-- [ ] 1.2 实现选定的客户端载体和 React 业务外壳，验证普通用户工作空间入口、管理员维护台、离线/连接状态及兼容性提示。独立 Electron 路径启用时，验证它启动兼容的 DSH Web Host 并加载同一个插件。
-- [ ] 1.3 确定后端运行时及构建入口，交付容器化单体 Benchmark 平台。通过 Compose 验证业务 API 和 Agent 能力、发布登记均由一个平台服务提供。用空库和已有数据验证 MySQL 编号 SQL，联调 Redis 和对象存储。验证平台在执行器与沙箱未就绪时仍可登录和查看历史，并完成版本登记、升级、停用和回退。
+- [ ] 1.1 在本机 DSH Web 加载项目 Cordis 插件，从宿主侧栏进入主面板，分别打开论文 Agent 前台与 Benchmark 后台预览。使用静态样例或占位验证两页显示。[阶段 1 设计](../../../docs/design/phase1-dsh-benchmark-plugin.md)
+- [ ] 1.2 实现 React 业务外壳，验证普通用户工作空间入口、管理员维护台、离线/连接状态及兼容性提示。
+- [ ] 1.3 沿用 `services/benchmark-platform/platform-app/` 构建 Spring Boot 单体平台镜像，清理平台骨架中的 Spring Cloud 和 Nacos 服务发现依赖与配置。通过 Compose 验证业务 API 和 Agent 能力、发布登记均由同一个平台应用提供。用空库和已有数据验证 MySQL 编号 SQL，联调 Redis 和对象存储。验证平台在执行器与沙箱未就绪时仍可登录和查看历史，并完成版本登记、升级、停用和回退。
 - [ ] 1.4 用样例冻结运行清单启动受限 Docker 沙箱，验证固定 `wiki/read` 只读、禁止直接访问外网、CPU 与内存限额、并发工作目录隔离和容器故障清理。
 - [ ] 1.5 交付[本机与云端 API](development/agent-access/api.md)约定的契约，验证从 DSH 面板经 Host 调用平台管理接口、设备绑定、账号切换、云端 CSRF 和管理权限、本机进度订阅及回环授权。
+- [ ] 1.6 在候选社区版 Next Windows 安装包和匹配的 Linux 本机 DSH Web 加载同一插件。用测试文件和受控 DSH profile 核对页面挂载、宿主主题、认证、本机文件选择、任务执行、卸载和重启恢复。记录制品与兼容版本，按[载体决定条件](design.md#dsh-插件与桌面载体调研)确定 Windows 桌面宿主，使用独立 Electron 时验证其能启动兼容 Host 并加载同一插件。
 
 ## 2. 论文知识库和问答
 
@@ -41,6 +42,7 @@
 - [ ] 5.3 实现 WikiSkill 式候选循环及项目的提议指令和 Target。分别验证仅改 Prompt、仅改 Skill 的候选被 DSH 实际加载，以及工具代码和权限配置改动被拒绝。验证父版本继承、持平或退化时保留父版本及预算耗尽时的结束行为。
 - [ ] 5.4 保存并使用版本化 Memory 和许可的 Reflection，记录下一轮实际使用的版本，验证测试与验证证据没有进入优化上下文。
 - [ ] 5.5 在独立测试集比较基线和最终候选，验证采用和回退会切换新会话所用的签名版本，并从客户端核对新旧会话的实际版本。
+- [ ] 5.6 按阶段路线图验证可选论文工具链，在选定的工具清单和受控 profile 中挂载已采用的 Skill 与 Prompt，用论文任务核对实际工具与版本。
 
 ## 6. 整体验收
 
@@ -52,5 +54,5 @@
 
 ## Workflow follow-up
 
-- 小需求按[开发工作流](../../../.agents/skills/software-standards/references/workflow.md)拆分，再逐项用 Spec Kit 推进。
+- 按[子需求拆分](breakdown.md)中的阶段和依赖逐项用 Spec Kit 推进。[开发工作流](../../../.agents/skills/software-standards/references/workflow.md)
 - 整体验收通过后归并五项能力、架构与开发接口，并核对对应证据。

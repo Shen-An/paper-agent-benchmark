@@ -2,7 +2,7 @@
 
 Paper Agent Benchmark 是一个 **给 Agent 出题、找出缺陷、自动提出改动，再用评测决定是否采用新版本** 的平台。首个被测对象是运行在 DeepSeek Harness（DSH）上的论文 Agent。它能辅助读论文、核对引用、整理资料和写草稿，这些任务也提供了判断 Agent 有没有进步的具体场景。
 
-**项目状态**　已完成早期 Java 骨架验证、DSH 插件预览和 ARSI 接入骨架，也准备了本机知识库。下面描述的是首期目标，完整评测与 RSI 闭环仍待实现和联调。[骨架与本地验证](workers/rsi/README.md)
+**项目状态**　已有 Spring Boot 平台骨架、DSH 插件预览、ARSI 接入骨架和本机知识库。下面描述的是首期目标，完整评测与 RSI 闭环仍待实现和联调。[骨架与本地验证](workers/rsi/README.md)
 
 ## Agent 引错表格，之后会发生什么
 
@@ -57,7 +57,7 @@ $$
 
 ### 部署结构
 
-[![单体 Benchmark 平台与 Docker 沙箱架构动图](docs/diagrams/architecture.gif)](docs/diagrams/architecture.html)
+[![Spring Boot Benchmark 平台与 Docker 沙箱架构动图](docs/diagrams/architecture.gif)](docs/diagrams/architecture.html)
 
 <details>
 <summary>Mermaid 部署结构</summary>
@@ -74,8 +74,8 @@ flowchart TB
         Local --> LocalData
     end
 
-    subgraph Cloud["云端 · 单体 Benchmark 平台与 Docker 沙箱"]
-        Platform["单体 Benchmark 平台<br/>账号、版本与评测管理"]
+    subgraph Cloud["云端 · Spring Boot Benchmark 平台与 Docker 沙箱"]
+        Platform["Spring Boot Benchmark 平台<br/>账号、版本与评测管理"]
         Data[("MySQL · Redis · 对象存储")]
         Bench["Benchmark 评测执行器"]
         RSI["ARSI RSI 执行器"]
@@ -93,12 +93,12 @@ flowchart TB
 
 </details>
 
-客户端通过 HTTPS 访问单体 Benchmark 平台，平台在管理员接口校验角色。普通用户的论文问答与文件任务由本机 DSH 执行。
+云端 Benchmark 平台由一个 Spring Boot 应用提供业务 API，通过 Docker Compose 部署。客户端通过 HTTPS 访问平台，管理接口校验管理员角色。普通用户的论文问答与文件任务由本机 DSH 执行。
 
 | 部分 | 职责 |
 | --- | --- |
 | DSH 客户端插件 | 提供论文工作空间和 Benchmark 面板，复用 DSH 的 React 组件和主题。用户任务在本机 DSH 进程执行，SQLite 保存本机任务和同步状态。 |
-| 单体 Benchmark 平台 | 容器化部署的单体后端，统一管理账号与权限、Agent 目录与发布版本、知识库、评测集、运行报告和 RSI 实验。MySQL 保存业务记录，Redis 支持缓存与通知，对象存储保存获准的资料和证据。 |
+| Spring Boot 单体 Benchmark 平台 | 统一管理账号与权限、Agent 目录与发布版本、知识库、评测集、运行报告和 RSI 实验。MySQL 保存业务记录，Redis 支持缓存与通知，对象存储保存获准的资料和证据。 |
 | Docker 沙箱与评测执行器 | 执行器按冻结清单启动受限 Docker 沙箱，只读挂载固定 `wiki/read`，禁止直接访问外网，并隔离并发运行的 DSH 实例。执行器判分并回写证据。 |
 | ARSI RSI 执行器 | 与 Docker 沙箱联调，根据训练结果生成 Prompt / Skill 候选，经同一评测链验证后交付平台发布。 |
 
@@ -106,7 +106,7 @@ flowchart TB
 
 ### 评测与发布流程
 
-[![评测流程泳道动图](docs/diagrams/workflow.gif)](docs/diagrams/workflow.html)
+[![Spring Boot Benchmark 评测流程泳道动图](docs/diagrams/workflow.gif)](docs/diagrams/workflow.html)
 
 <details>
 <summary>评测、RSI 与发布步骤</summary>
@@ -115,7 +115,7 @@ flowchart TB
 sequenceDiagram
     actor Admin as 管理员
     participant Host as 本机 DSH Host
-    participant Platform as 单体 Benchmark 平台
+    participant Platform as Spring Boot Benchmark 平台
     participant RSI as ARSI 执行器
     participant Worker as Benchmark 执行器
     participant Sandbox as Docker 沙箱

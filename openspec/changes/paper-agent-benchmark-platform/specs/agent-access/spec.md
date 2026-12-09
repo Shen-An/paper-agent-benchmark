@@ -6,6 +6,16 @@
 
 ## ADDED Requirements
 
+### Requirement: DSH 插件展示前后台预览
+
+阶段 1 的项目 Cordis 插件 SHALL 可装入本机 DSH Web。维护者 SHALL 能从宿主界面分别打开论文 Agent 前台和 Benchmark 后台，页面使用静态样例或占位内容。
+
+#### Scenario: 从宿主查看两个页面
+
+- **GIVEN** 本机 DSH Web 已加载项目插件
+- **WHEN** 维护者从 DSH 侧栏进入并分别选择论文 Agent 前台和 Benchmark 后台
+- **THEN** 同一宿主的主面板分别显示对应的页面内容
+
 ### Requirement: 按角色开放工作空间与 Benchmark
 
 平台 SHALL 为普通用户和管理员开放各自的 Agent 工作空间。Benchmark 维护台及其 API SHALL 仅向管理员开放，涵盖语料、评测、反馈审核、RSI 和版本采用。
@@ -22,9 +32,16 @@
 - **THEN** DSH 在当前窗口的主面板中显示 Benchmark 插件，管理员可查询和管理评测，并可从侧栏返回自己的 Agent 工作空间
 - **AND** 访问其他用户的私有工作空间资源仍需要资源级授权
 
+#### Scenario: 维护台访问权限失效
+
+- **GIVEN** 管理员已打开维护台并加载数据
+- **WHEN** 当前账号切换为普通用户或会话失效
+- **THEN** 主面板和侧栏入口撤下，界面清除旧会话的查询结果和表单
+- **AND** 后续管理访问返回权限错误
+
 ### Requirement: 统一的 Agent 入口与容器化发布契约
 
-平台 SHALL 通过容器化单体服务管理 Agent 目录、能力声明与签名发布清单，并在云端评测时经受限 Docker 沙箱隔离执行。客户端 SHALL 展示用户可访问的 Agent、能力和可用状态，在用户设备上运行问答和文件任务，并记录实际使用的 Agent 版本。
+平台 SHALL 通过一个经 Docker 部署的 Spring Boot 应用提供 Agent 目录、能力声明、签名发布和 Benchmark 业务 API。云端评测 SHALL 在受限 Docker 沙箱中执行。客户端 SHALL 展示用户可访问的 Agent、能力和可用状态，在用户设备上运行问答和文件任务，并记录实际使用的 Agent 版本。
 
 #### Scenario: 从目录使用论文 Agent
 
@@ -88,6 +105,12 @@
 ### Requirement: Windows 与 Linux 本机入口
 
 Windows SHALL 提供采用 Web 界面的桌面安装入口。Linux SHALL 通过本机 DSH Web 提供入口。客户端 SHALL 在本机执行问答、文件处理和写作，提供本机任务状态和明确的版本兼容提示。
+
+#### Scenario: 在桌面和本机 Web 加载同一插件
+
+- **WHEN** 维护者在候选 Windows 桌面宿主和匹配的 Linux 本机 DSH Web 安装同一插件
+- **THEN** 两端可打开侧栏入口和主面板，显示宿主控件和主题，并完成一次经认证的本机操作
+- **AND** 记录实际制品、版本、重启和卸载结果，用于确定 Windows 桌面宿主
 
 #### Scenario: 从两端运行论文任务
 

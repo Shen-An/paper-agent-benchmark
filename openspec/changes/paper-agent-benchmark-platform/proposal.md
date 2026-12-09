@@ -14,12 +14,16 @@
 ### 首期交付范围
 
 1. **客户端和本机执行。** Windows 提供桌面安装入口并使用 Web 技术渲染界面。Linux 用本机 DSH Web 和浏览器。用同一 DSH 插件承载 React 页面，直接复用 DSH 已提供的控件、布局及主题。Benchmark 通过侧栏和主面板插槽接入，图表使用 ECharts。Windows 原型参考社区 DSH Desktop Next，独立 Electron 备选承载同一套 DSH Web 插件。用户工作空间的问答、文件处理和写作均由所在设备上的 DSH 执行。[客户端调研](design.md#dsh-插件与桌面载体调研)
-2. **容器化平台与沙箱隔离。** 单体 Benchmark 平台统一管理账号、Agent 发布目录、知识库、评测与 RSI 记录。Benchmark 执行器按冻结清单直接调度受限 Docker 沙箱，只读挂载固定 `wiki/read`，禁止直接访问外网，并隔离并发运行实例。RSI 候选复用同一评测链。客户端通过平台 API 获取授权和版本配置，在本机执行用户任务。其他 Agent 沿用 `agentKey`、发布制品与容器镜像契约。[系统架构](architecture.md)
+2. **容器化平台与沙箱隔离。** 一个 Spring Boot Benchmark 平台应用统一管理账号、Agent 发布目录、知识库、评测与 RSI 记录，通过 Docker Compose 部署。Benchmark 执行器按冻结清单直接调度受限 Docker 沙箱，只读挂载固定 `wiki/read`，禁止直接访问外网，并隔离并发运行实例。RSI 候选复用同一评测链。客户端通过平台 API 获取授权和版本配置，在本机执行用户任务。其他 Agent 沿用 `agentKey`、发布制品与容器镜像契约。[系统架构](architecture.md)
 3. **本机工作空间与云端数据。** 本机保存完整会话、选中的原始资料、任务及产物。云端保存账户、权限、共享知识库、Agent 版本和评测数据。同步经允许的业务记录和用户明确选中的资料或产物，展示待同步、冲突和拒绝状态。反馈进入云端前预览共享内容，维护者按权限审核和脱敏。
 4. **多知识库。** TransferAttack Wiki 是首个只读语料来源。可登记兼容库并独立发布修订。本机会话和任务选择一个绑定知识库并固定修订。历史引用、云端用例和报告能追溯原语料。
 5. **Benchmark 和 RSI。** 管理员可按 Agent 查不同评测集，或按评测集对照论文 Agent 的发布版本。维护台提供审核、发布、运行、取消、复跑、证据复核、基线对照及 ECharts 图表。评测执行器以冻结语料和审核证据运行。RSI 参考 ARSI WikiSkill，将获准的失败案例转为训练用例，用候选版本优化论文 Agent 的行为 Prompt 和 Skill。独立测试后由管理员采用或回退。工具实现由工程发布管理。[维护台](design.md#benchmark-维护台) · [首期优化范围](design.md#首期优化范围)
 
 首期只交付论文 Agent，目标约 100 名用户。按 20 个活跃客户端测云端 API，在一台代表性设备测本机排队，并单独校准模型配额和云端评测容量。
+
+### 阶段 1 交付
+
+在本机 DSH Web 加载项目插件，从宿主界面分别打开论文 Agent 前台和 Benchmark 后台。两页使用静态样例或占位内容。后续业务和平台集成按子需求的依赖顺序交付。[阶段 1 设计](../../../docs/design/phase1-dsh-benchmark-plugin.md) · [子需求拆分](breakdown.md)
 
 ### 整体验收
 
@@ -44,7 +48,7 @@
 
 ## Impact
 
-新增 DSH 插件载体、客户端本机运行模块、容器化单体 Benchmark 平台与 Docker 评测沙箱。客户端应用元数据拟采用 SQLite，DSH 会话采用原生持久化。云端用 MySQL 8.4、Redis 和 S3 兼容对象存储。客户端本机操作和云端 API 分开定义。[详细设计](design.md) · [接口与端口](development/agent-access/api.md)
+新增 DSH 插件载体、客户端本机运行模块、Spring Boot 单体 Benchmark 平台与 Docker 评测沙箱。客户端应用元数据拟采用 SQLite，DSH 会话采用原生持久化。云端用 MySQL 8.4、Redis 和 S3 兼容对象存储。客户端本机操作和云端 API 分开定义。[详细设计](design.md) · [接口与端口](development/agent-access/api.md)
 
 ### 总文档影响
 

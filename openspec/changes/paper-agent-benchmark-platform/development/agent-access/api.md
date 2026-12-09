@@ -1,6 +1,6 @@
 # 论文 Agent 本机接口、云端 API 与开发端口
 
-DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访问单体 Benchmark 平台的身份、Agent 目录、发布授权、同步和 Benchmark 管理接口。接口实现时交付云端 OpenAPI 3.1 与本机 Host 的 TypeScript 契约，并按 Windows 安装版和 Linux 本机 Web 的联调结果核对本文。
+DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访问 Spring Boot 单体 Benchmark 平台的身份、Agent 目录、发布授权、同步和 Benchmark 管理接口。接口实现时交付云端 OpenAPI 3.1 与本机 Host 的 TypeScript 契约，并按 Windows 安装版和 Linux 本机 Web 的联调结果核对本文。
 
 ## 本地开发端口
 
@@ -8,7 +8,7 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 | --- | --- | --- |
 | Linux DSH Web | `127.0.0.1:3080` | `dsh web` 本机入口，可覆盖或用 `--port 0` 分配测试端口。 |
 | Windows DSH 桌面宿主 | 本机回环动态端口 | 由桌面壳和私有 IPC 协商；生产 UI 从已打包资产加载。独立 Electron 备选启动同一 DSH Web Host，并加载同一插件面板。 |
-| 单体 Benchmark 平台 | `8080` | 本地联调云端 HTTPS/API（单体容器化平台），接口测试用 `http://localhost:8080/api/v1`。 |
+| Spring Boot 单体 Benchmark 平台 | `8080` | 本地接口测试用 `http://localhost:8080/api/v1`。 |
 | Docker 评测沙箱 | 无对外监听端口 | 评测执行器按冻结清单启动受限容器，Benchmark 与 RSI 共用执行链。 |
 | MySQL / Redis / 对象存储 | `3306` / `6379` / `8333` | Compose 内部。客户端 SQLite 和 DSH 会话目录不监听端口。 |
 

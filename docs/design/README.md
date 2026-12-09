@@ -5,7 +5,7 @@
 首期面向约 100 名用户，交付一个论文 Agent。
 
 * **用户设备侧。** DSH 桌面或 Web 宿主加载项目 Cordis 插件，在本机执行论文任务并提供维护台入口。
-* **云端平台。** 容器化部署的单体 Benchmark 平台管理账号权限、Agent 发布与签名分发、知识库修订、Benchmark 和 RSI 记录。
+* **云端平台。** 一个 Spring Boot 应用提供账号权限、Agent 发布与签名分发、知识库修订、Benchmark 和 RSI 记录的 API，通过 Docker Compose 部署。
 * **云端评测。** Benchmark 执行器按冻结清单直接启动受限 Docker 沙箱，RSI 候选共用这条评测链。沙箱只读挂载 `wiki/read`，禁止直接访问外网，并隔离各运行的工作目录和 CPU/内存配额。
 
 ---
@@ -14,10 +14,10 @@
 
 | 阶段 | 核心目标 | 关键交付与验证标准 | 详细设计文档 |
 | --- | --- | --- | --- |
-| **阶段 1（当前）** | **DSH 插件挂载 Benchmark** | 将完整 Benchmark 维护台（6 大视图 + 5 个弹窗 + 3 类 ECharts 图表）以官方 Cordis 插件接入 DSH 侧栏/主面板；通过 DSH 原生载体无关 `ctx.connection.rpc` 通道打通 Host ↔ Browser，阶段 1 内置 Local Fixture Provider 独立跑通全交互，为阶段 4 切换到平台 HTTPS 数据源 做好契约对齐。 | [阶段 1 详细设计：DSH 插件挂载 Benchmark](phase1-dsh-benchmark-plugin.md) |
+| **阶段 1（当前）** | **DSH 插件挂载与前后台页面展示** | 在本机 DSH Web 加载同一个 Cordis 插件，从宿主侧栏进入，分别打开论文 Agent 前台和 Benchmark 后台。两页使用静态样例或占位内容。 | [阶段 1 详细设计](phase1-dsh-benchmark-plugin.md) |
 | **阶段 2** | **Docker 沙箱隔离验证** | 用样例冻结清单运行 DSH，验证固定 `wiki/read` 只读、禁止直接访问外网、资源限额、并发工作目录隔离和失败清理。 | 阶段 1 验收后细化 |
 | **阶段 3** | **RSI 与 Docker 沙箱联调** | 用 `workers/rsi`（ARSI WikiSkill）复用阶段 2 的执行链，验证受控模型调用、训练证据收集、Target 的 Prompt/Skill 范围、验证集筛选及独立测试，产出可供审批的候选。 | 阶段 2 验收后细化 |
-| **阶段 4** | **接入单体平台与版本发布** | 完成单体 Benchmark 平台的容器化部署，联调 MySQL、Redis 和 S3。阶段 1 的 Host 接入平台 HTTPS API，并验证 Agent 版本登记、签名发布、启停与回退，以及评测执行器未就绪时的平台服务。 | 阶段 3 验收后细化 |
+| **阶段 4** | **接入 Spring Boot 单体平台与版本发布** | 用现有 `platform-app` 构建 Spring Boot 平台镜像，通过 Compose 联调 MySQL、Redis 和 S3。DSH 插件经 Host 接入平台 HTTPS API，按子需求交付权限、本机工作空间、知识库、版本发布、评测和反馈。[子需求拆分](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md) | 阶段 3 验收后细化 |
 | **阶段 5** | **改造 DSH 工具链并挂载进化版本** | 评估并收口 DSH 论文工具链形态（裁剪冗余工具、极简工具集或 PTC 程序化工具调用模式），将工具链与阶段 3/4 产出的最新进化版 Skill/Prompt 打包挂载并做全链路验收。 | 阶段 4 验收后细化 |
 
 ---

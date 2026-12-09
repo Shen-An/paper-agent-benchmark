@@ -96,7 +96,7 @@ flowchart TB
         D1 --> D2
     end
 
-    subgraph Cloud["2. 单体 Benchmark 平台"]
+    subgraph Cloud["2. Spring Boot 单体 Benchmark 平台"]
         C1["Benchmark 平台：账号权限、Agent 目录和签名发布、知识库、同步与评测记录"]
         C2["平台模型透传模块：鉴权、按人配额、停用校验、正文不落盘"]
     end

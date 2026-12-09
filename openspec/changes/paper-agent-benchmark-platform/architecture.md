@@ -19,7 +19,7 @@ flowchart LR
         Local --> Files
     end
     subgraph Cloud["云端容器化部署 (Docker Compose)"]
-        Platform["单体 Benchmark 平台"]
+        Platform["Spring Boot Benchmark 平台"]
         Data[("MySQL 8.4 · Redis · S3")]
         Worker["Benchmark 评测执行器"]
         RSI["ARSI RSI 执行器"]
@@ -35,7 +35,7 @@ flowchart LR
 ```
 
 - **用户设备。** Windows 优先验证 DSH 桌面宿主，以社区版 Next 安装包开展首轮联调，Linux 通过本机 `dsh web` 启动。同一插件注册 DSH 侧栏和主面板。Benchmark 复用宿主的 React、组件及主题。Host 侧插件处理设备授权、资料导入和本机任务，并用 HTTPS 调用云端平台。Windows 独立 Electron 备选启动兼容的 DSH Web Host，复用同一插件。DSH 运行器使用论文专用 profile，进程与 UI 分开。[载体调研与验证条件](design.md#dsh-插件与桌面载体调研)
-- **云端容器化。** 单体 Benchmark 平台统一管理账号、Agent 目录与发布版本、语料、批准同步的信息和评测审计。客户端通过平台 HTTPS 访问云端。评测执行器作为后台进程按需启动 Docker 沙箱，平台在执行器或沙箱不可用时继续提供登录、用例和历史报告。
+- **云端容器化。** Docker Compose 部署一个 Spring Boot Benchmark 平台应用，统一管理账号、Agent 目录与发布版本、语料、批准同步的信息和评测审计。客户端通过平台 HTTPS 访问云端。评测执行器作为后台进程按需启动 Docker 沙箱，平台在执行器或沙箱不可用时继续提供登录、用例和历史报告。
 - **离线评测和 RSI。** Benchmark 执行器从平台领取冻结清单，按需拉起受限 Docker 沙箱（只读挂载 `wiki/read`、禁止外网访问、资源与并发隔离）运行云端用例，汇总评分和证据并写回平台。RSI 执行器沿用同一套 Docker 沙箱评测链，提交经登记和校验的实验候选，跑出不同版本的 Skill 与提示词后交由平台发布。论文 Agent 的客户端制品和云端评测制品共享指令及 Skills。平台能在用户设备离线时运行评测和查看报告。
 
 ## Agent 版本登记、知识库与停用
@@ -57,7 +57,7 @@ flowchart LR
 
 ## 仓库目录
 
-以下为目标目录和模块职责。云端业务以单体 Benchmark 平台部署，论文 Agent 目录提供打包所需的 DSH 资源和评测镜像。平台的运行时与构建入口在阶段 4 确定。
+以下为目标目录和模块职责。阶段 4 沿用现有 `services/benchmark-platform/platform-app/` Spring Boot 启动模块构建平台镜像。平台 Web、业务和存储模块随同一个应用部署，论文 Agent 目录提供 DSH 资源和评测镜像。[平台 Maven 模块](../../../services/benchmark-platform/platform-app/pom.xml)
 
 ```text
 paper-agent-benchmark/
@@ -98,7 +98,7 @@ paper-agent-benchmark/
 │       └── src/                               启动 DSH Web Host 的外壳与打包入口
 ├── services/
 │   ├── benchmark-platform/
-│   │   ├── platform-app/                      单体平台启动与容器配置
+│   │   ├── platform-app/                      Spring Boot 启动与容器构建入口
 │   │   ├── platform-web/                      HTTP API、权限校验和请求契约
 │   │   ├── platform-core/                     账号、版本、知识库、评测与 RSI 业务
 │   │   ├── platform-infrastructure/           MySQL、Redis 与对象存储适配

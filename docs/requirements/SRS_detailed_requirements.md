@@ -2,7 +2,7 @@
 
 | 文档属性 | 内容 |
 | --- | --- |
-| **文档版本** | v2.0（云端架构与当前 OpenSpec 的单体 Benchmark 平台和 Docker 沙箱方案对齐） |
+| **文档版本** | v2.0（云端架构与当前 OpenSpec 的 Spring Boot 单体平台和 Docker 沙箱方案对齐） |
 | **需求细化基线** | `main@57ab8422e2`（含 81 项论文研究 Skill 按需加载） |
 | **上位规格依据** | [proposal.md](../../openspec/changes/paper-agent-benchmark-platform/proposal.md)、[architecture.md](../../openspec/changes/paper-agent-benchmark-platform/architecture.md)、[design.md](../../openspec/changes/paper-agent-benchmark-platform/design.md)、[api.md](../../openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md)、[tasks.md](../../openspec/changes/paper-agent-benchmark-platform/tasks.md)、[论文 Agent Skills](../../services/agents/paper-agent/README.md) 及 5 份能力 `spec.md` |
 | **配套阅读版** | [产品需求文档（人类友好阅读版）](PRD_human_readable.md) |
@@ -23,7 +23,7 @@ Paper Agent Benchmark 是一个面向科研论文场景的**「本机执行助�
 | 类别 | 首期纳入范围（In-Scope） | 首期明确不做（Out-of-Scope） |
 | --- | --- | --- |
 | **被测 Agent** | 1 个论文 Agent，以 DSH AgentBundle 和评测运行镜像登记发布，内置 81 项按需加载 Skill。契约与表结构按 `agentKey` 预留扩展 | 交付第二个正式业务 Agent |
-| **云端平台与评测** | 单体 Benchmark 平台管理账号、发布、语料、评测和 RSI，执行器按冻结清单启动受限 Docker 沙箱 | Spring Cloud 微服务拆分与 Nacos 服务发现 |
+| **云端平台与评测** | Spring Boot 单体 Benchmark 平台管理账号、发布、语料、评测和 RSI，执行器按冻结清单启动受限 Docker 沙箱 | Spring Cloud 微服务拆分与 Nacos 服务发现 |
 | **知识库语料** | 首发 TransferAttack Wiki（`okf-git` 适配器，OKF 0.2）；支持登记第 2 份测试语料验证多库绑定与切换 | 非 OKF 格式导入适配器、向量/全文搜索引擎（按首期基线命中率后续评估） |
 | **用户端与载体** | Windows x64 桌面安装包（首选验证社区 DSH Desktop Next，阻塞即切自带 Electron 壳）、Linux 本机 `dsh web`、共用一套 DSH Cordis React 插件 | macOS/移动端客户端、跨设备完整对话上下文续跑迁移 |
 | **模型接入（方案 C）** | 平台默认无状态透传网关（按人配额、固定标准模型、停用秒级熔断）+ 客户端可选本机模型（`127.0.0.1`）或官方白名单 BYOK | 平台多供应商商业计费系统、非白名单第三方廉价中转站直连 |
@@ -251,7 +251,7 @@ flowchart TD
 ### 模块 M2：Agent 版本登记、分发与生命周期管理
 
 #### `FR-M2-01` 单体平台启动与评测故障隔离
-* 单体 Benchmark 平台与其存储先行启动。评测执行器未就绪或沙箱发生故障时，平台继续提供登录、同步投影历史、用例管理与历史报告。
+* Spring Boot 单体 Benchmark 平台与其存储先行启动。评测执行器未就绪或沙箱发生故障时，平台继续提供登录、同步投影历史、用例管理与历史报告。
 * 执行器恢复后继续按冻结清单领取运行，平台保持同一进程。沙箱启动失败或运行器故障按 `FR-M5-04` 处理，逐例异常计入 `INFRA_ERROR`。
 
 #### `FR-M2-02` 发布登记、沙箱执行授权与多 Agent 扩展
