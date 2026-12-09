@@ -2,7 +2,7 @@
 
 Paper Agent Benchmark 是一个 **给 Agent 出题、找出缺陷、自动提出改动，再用评测决定是否采用新版本** 的平台。首个被测对象是运行在 DeepSeek Harness（DSH）上的论文 Agent。它能辅助读论文、核对引用、整理资料和写草稿，这些任务也提供了判断 Agent 有没有进步的具体场景。
 
-**项目状态**　已搭建 Java 服务、DSH 插件预览和 ARSI 接入骨架，也准备了本机知识库。下面描述的是首期目标，完整评测与 RSI 闭环仍待实现和联调。[骨架与本地验证](workers/rsi/README.md)
+**项目状态**　已完成早期 Java 骨架验证、DSH 插件预览和 ARSI 接入骨架，也准备了本机知识库。下面描述的是首期目标，完整评测与 RSI 闭环仍待实现和联调。[骨架与本地验证](workers/rsi/README.md)
 
 ## Agent 引错表格，之后会发生什么
 
@@ -55,21 +55,7 @@ $$
 
 ## 总体架构
 
-可视化图：下面直接嵌入静态预览，打开 README 即可看到；点击图片可进入交互式 HTML（明暗双主题，可导出 SVG/PNG/WebM）。
-
-### 目标架构图
-
-[![目标架构图预览](docs/diagrams/architecture.png)](docs/diagrams/architecture.html)
-
-端到端打通后的目标形态，标注设备侧、云端与云端隔离端，提供「数据怎么流」等视角切换。
-
-### 数据流转泳道图
-
-[![数据流转泳道图预览](docs/diagrams/workflow.png)](docs/diagrams/workflow.html)
-
-按设备侧 / 云端平台 / 云端隔离端三条泳道展示出题、作答、判分、改进、发布的完整闭环。
-
-下面用 Mermaid 给出等价的文字版结构，便于在不支持交互 HTML 的环境阅读。
+### 部署结构
 
 ~~~mermaid
 flowchart TB
@@ -83,12 +69,12 @@ flowchart TB
         Local --> LocalData
     end
 
-    subgraph Cloud["云端 · Spring Boot 平台与 Docker 沙箱容器"]
-        Platform["Spring Boot Benchmark 平台<br/>Spring Security · 账号、版本与评测管理"]
+    subgraph Cloud["云端 · 单体 Benchmark 平台与 Docker 沙箱"]
+        Platform["单体 Benchmark 平台<br/> 账号、版本与评测管理"]
         Data[("MySQL · Redis · 对象存储")]
         Bench["Benchmark 评测执行器"]
         RSI["ARSI RSI 执行器"]
-        Eval["Docker 隔离沙箱 · 固定只读 Wiki · 禁网 DSH"]
+        Eval["Docker 隔离沙箱 · 固定只读 Wiki · 禁止访问外网"]
         Platform --> Data
         Platform <-->|"评测清单与报告"| Bench
         Platform -->|"实验配置"| RSI
@@ -100,16 +86,51 @@ flowchart TB
     Wiki["TransferAttack Wiki"] -->|"导入固定语料修订"| Platform
 ~~~
 
-客户端通过 HTTPS 访问 Spring Boot 平台，管理员接口由 Spring Security 校验角色。云端采用**单体 Spring Boot 平台 + Docker 沙箱容器化隔离**，不再引入 Nacos 或微服务拆分。普通用户的论文问答与文件任务由本机 DSH 执行。
+客户端通过 HTTPS 访问单体 Benchmark 平台，平台在管理员接口校验角色。普通用户的论文问答与文件任务由本机 DSH 执行。
 
 | 部分 | 职责 |
 | --- | --- |
 | DSH 客户端插件 | 提供论文工作空间和 Benchmark 面板，复用 DSH 的 React 组件和主题。用户任务在本机 DSH 进程执行，SQLite 保存本机任务和同步状态。 |
-| Spring Boot Benchmark 平台 | 容器化部署的单体后端，统一管理账号与权限、Agent 目录与发布版本、知识库、评测集、运行报告和 RSI 实验。MySQL 保存业务记录，Redis 支持缓存与通知，对象存储保存获准的资料和证据。 |
-| Docker 沙箱与评测执行器 | Benchmark 执行器按冻结清单拉起受限 Docker 沙箱容器（只读挂载固定 `wiki/read`、禁止联网、并发 runtime 隔离），运行隔离 DSH 实例、判分并记录证据。 |
+| 单体 Benchmark 平台 | 容器化部署的单体后端，统一管理账号与权限、Agent 目录与发布版本、知识库、评测集、运行报告和 RSI 实验。MySQL 保存业务记录，Redis 支持缓存与通知，对象存储保存获准的资料和证据。 |
+| Docker 沙箱与评测执行器 | 执行器按冻结清单启动受限 Docker 沙箱，只读挂载固定 `wiki/read`，禁止直接访问外网，并隔离并发运行的 DSH 实例。执行器判分并回写证据。 |
 | ARSI RSI 执行器 | 与 Docker 沙箱联调，根据训练结果生成 Prompt / Skill 候选，经同一评测链验证后交付平台发布。 |
 
-客户端以插件形式装入 DSH。云端可以沿版本化接口接入其他 Agent 服务。每个 Agent 有独立标识和版本，平台按它的能力、所用语料和评测条件匹配题目。具备兼容条件的 Agent 可以做同一套题，再比较结果。[系统架构与目录](openspec/changes/paper-agent-benchmark-platform/architecture.md)
+客户端以插件形式装入 DSH。平台以 `agentKey`、AgentBundle 和评测镜像登记各 Agent 的发布版本，并按能力、语料和评测条件匹配题目。具备兼容条件的版本可以使用同一冻结评测集对照。 [系统架构与目录](openspec/changes/paper-agent-benchmark-platform/architecture.md)
+
+### 评测与发布流程
+
+~~~mermaid
+sequenceDiagram
+    actor Admin as 管理员
+    participant Host as 本机 DSH Host
+    participant Platform as 单体 Benchmark 平台
+    participant RSI as ARSI 执行器
+    participant Worker as Benchmark 执行器
+    participant Sandbox as Docker 沙箱
+    Admin->>Platform: 审核用例并提交评测
+    Platform->>Worker: 提供冻结运行清单
+    Worker->>Sandbox: 启动容器运行固定版本的 DSH
+    Sandbox-->>Worker: 返回逐例结果和证据
+    Worker-->>Platform: 回写判分与运行状态
+    Platform->>RSI: 发起已授权的进化实验
+    RSI->>Worker: 提交候选评测
+    Worker->>Sandbox: 按冻结清单运行候选
+    Sandbox-->>Worker: 返回候选结果
+    Worker-->>RSI: 返回当前阶段授权的指标和证据
+    RSI-->>Platform: 提交候选和独立测试报告
+    Admin->>Platform: 审批采用版本
+    Host->>Platform: 拉取签名发布清单
+    Platform-->>Host: 返回供本机校验的发布制品信息
+~~~
+
+<details>
+<summary>早期评审图（2026-12-06）</summary>
+
+[![早期架构图预览](docs/diagrams/architecture.png)](docs/diagrams/architecture.html)
+
+[![早期流程图预览](docs/diagrams/workflow.png)](docs/diagrams/workflow.html)
+
+</details>
 
 ## Benchmark 维护台原型
 

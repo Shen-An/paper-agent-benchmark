@@ -2,7 +2,7 @@
 
 ## Context
 
-本项目处于阶段化实施初期。普通用户任务和文件操作在用户设备本机执行；云端采用**容器化单体 Spring Boot 平台 + Docker 评测沙箱**管理产品数据、版本发布与离线评测，不再引入微服务与 Nacos。[需求报告](proposal.md) · [系统架构](architecture.md)
+本项目处于阶段化实施初期。普通用户任务和文件操作在用户设备本机执行；云端采用**容器化单体 Benchmark 平台 + Docker 评测沙箱**管理产品数据、版本发布与离线评测，不再引入微服务与 Nacos。[需求报告](proposal.md) · [系统架构](architecture.md)
 
 ## Goals / Non-Goals
 
@@ -28,7 +28,7 @@
 
 **桌面载体的决定条件。** 先把同一个最小论文插件挂到社区 Windows 安装版和匹配的 Linux 本机 DSH Web。验收 DSH 共享控件与主题、Benchmark 插槽、ECharts、文件桥接及重启恢复。若 Windows 桌面壳或分发方式需要替换，由项目自带 Electron 壳启动通过验证的 DSH Web Host 并继续承载同一个插件。插件接口兼容性在 Windows 和 Linux 的目标 DSH 版本上分别验收。
 
-**现有实测。** Linux 上曾用 npm `0.2.2-rc.5` 和临时 DSH home 启动 `dsh web --host 127.0.0.1 --port 0 --no-open`，认证入口返回 HTTP 200 和页面 HTML。本次以 `0.2.2-rc.5` 的内置 Plugins 页源码核对了整页插件及共享组件的用法。Benchmark 插件装载、主题切换、Spring Boot 端到端调用和 Windows 安装仍待原型联调。
+**现有实测。** Linux 上曾用 npm `0.2.2-rc.5` 和临时 DSH home 启动 `dsh web --host 127.0.0.1 --port 0 --no-open`，认证入口返回 HTTP 200 和页面 HTML。本次以 `0.2.2-rc.5` 的内置 Plugins 页源码核对了整页插件及共享组件的用法。Benchmark 插件装载、主题切换、平台 API 端到端调用和 Windows 安装仍待原型联调。
 
 ### 技术选型与构建基线
 
@@ -37,11 +37,11 @@
 | 客户端 Web 界面 | React、TypeScript、DSH 共享组件与主题、ECharts | 工作空间、问答、写作、同步状态及管理员图表。由 Cordis 插件注册到宿主，界面按锁定版本的 DSH Loader 契约打包。 |
 | 客户端宿主 | Windows DSH 桌面宿主，Linux 本机 `dsh web`，Windows 独立 Electron 备选 | 使用本机 Web UI。插件分为浏览器侧 UI 入口和 Node Host 侧服务，由版本化本机接口连接。 |
 | 本机运行 | Node.js、DSH TypeScript SDK、SQLite、文件工作目录 | 本机控制器以 stdio JSON-RPC 驱动锁定的 DSH 子进程。SQLite 持久化业务任务、工作空间索引及待同步记录。在实际 Electron Node 和 Linux Node 中验证驱动，优先核对内置 `node:sqlite`。[TypeScript SDK](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/sdk/client/README.md) |
-| Java 云端 | JDK 21、Maven Wrapper 3.9.x、Spring Boot 4.0.x | 容器化单体 Spring Boot 平台（Spring MVC、Spring Security、Spring JDBC、Actuator、Micrometer），统一承载账号、版本发布、语料、Benchmark 与 RSI 业务。 |
+| 云端平台 | 容器化单体 HTTP API | 统一承载账号、版本发布、语料、Benchmark 与 RSI 业务。阶段 4 确定平台运行时、依赖锁和镜像构建入口。 |
 | 沙箱与容器化 | Docker、Docker Compose | 云端隔离评测沙箱（只读挂载 `wiki/read`、禁用外网、并发 runtime 隔离）与平台依赖编排；不再引入 Nacos / Spring Cloud 微服务治理。 |
-| 云存储 | MySQL 8.4 LTS、Redis、S3 兼容存储 | 持久业务和审计，缓存及通知，版本化语料和获准同步的对象。对象存储用 AWS SDK for Java 2.x，开发环境可用 SeaweedFS。 |
+| 云存储 | MySQL 8.4 LTS、Redis、S3 兼容存储 | 持久业务和审计，缓存及通知，版本化语料和获准同步的对象。对象存储使用 S3 兼容接口，开发环境可用 SeaweedFS。 |
 | 云端评测与进化 | Docker 沙箱内的固定版 DSH、ARSI WikiSkill、独立执行器 | 用受限 Linux 容器运行已审核用例，独立分配执行资源，产出候选 Skill/Prompt 后回交平台发布。 |
-| 验证与部署 | Docker Compose、JUnit 5、Testcontainers、Vitest、Playwright、Windows 实机 | 验证本地宿主、容器隔离性、系统级文件边界以及安装升级。 |
+| 验证与部署 | Docker Compose、Vitest、Playwright、Windows 实机 | 验证本地宿主、容器隔离性、系统级文件边界以及安装升级。 |
 
 DSH 本次调研基线是 `da0d9842537f`，对应 npm `alpha` 的 `0.2.3-alpha.4`。npm `latest` 查询为 `0.2.2-rc.5`。调研基线要求 Node `^24.22.3 || >=26.13.1`，仓库清单使用 `pnpm@11.28.5`。实施锁定实际通过验收的 DSH、SDK、插件包、Electron 壳和运行工具及摘要，分别验证安装版和 Linux Web。ARSI 继续以 `25905ecc6af6` 为调研基线，构建时核对其 Node 与依赖约束。[DSH 清单](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/package.json) · [DSH CLI](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/cli/package.json) · [ARSI 清单](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/package.json)
 
@@ -49,8 +49,8 @@ DSH 本次调研基线是 `da0d9842537f`，对应 npm `alpha` 的 `0.2.3-alpha.4
 
 ### 容器化平台与沙箱隔离
 
-- **单体 Spring Boot 平台**以容器化方式部署，统一提供账号、角色、Agent 发布目录、版本分发与执行许可、语料修订、用户授权同步、评测与 RSI 实验管理。MySQL 持久化业务记录，Redis 加速通知与状态缓存，S3 保存获准文件、发布制品与证据。
-- **Docker 评测沙箱**承担强隔离的云端用例执行与并发 runtime 隔离：只读挂载固定 `wiki/read`、禁用外网访问、独立工作卷与 CPU/内存限额。Benchmark 执行器与 RSI 执行器共用同一套容器沙箱评测链；平台自身不依赖在线评测容器即可启动并提供登录、历史查询与用例管理。
+- **单体 Benchmark 平台**以容器化方式部署，统一提供账号、角色、Agent 发布目录、版本分发与执行许可、语料修订、用户授权同步、评测与 RSI 实验管理。MySQL 持久化业务记录，Redis 加速通知与状态缓存，S3 保存获准文件、发布制品与证据。
+- **Docker 评测沙箱**以只读方式挂载固定 `wiki/read`，为每次执行提供独立工作卷和 CPU/内存限额，禁止直接访问外网。Benchmark 执行器按冻结清单调度沙箱，RSI 候选复用同一评测链。模型调用使用清单固定的配置，经执行器提供的受控通道完成。平台可在评测执行器和沙箱未就绪时启动并提供登录、历史查询与用例管理。
 - **版本与停用。** 客户端校验发布签名、摘要及兼容范围。新会话选择当前发布，旧会话沿用原发布及语料，继续执行需有有效许可。停用时平台停止发放许可。客户端获知停用或许可过期时拒绝新任务，并取消对应尚未开始的任务，运行中任务按本机时限收尾。回退切换新会话的默认版本，客户端记录实际加载结果。云端评测按冻结清单单独检查依赖和授权。[架构与版本管理](architecture.md#agent-版本登记知识库与停用)
 
 ### 本机持久化与云端数据库
@@ -78,7 +78,7 @@ DSH 本次调研基线是 `da0d9842537f`，对应 npm `alpha` 的 `0.2.3-alpha.4
 | 普通用户 `USER` | 默认打开 Agent 工作空间。可选择 Agent、查自己的会话、提问、导入材料、处理文件、生成论文提纲或章节草稿、跟踪任务、保存产物及评价回答。 |
 | 管理员 `ADMIN` | 可使用自己的 Agent 工作空间，并在导航中看到 Benchmark 维护台。可管理语料与评测集、运行和对照评测、审核反馈、启动 RSI 和管理 Agent 生效版本。 |
 
-React 插件经本机 Host 的账号桥接读取 `GET /api/v1/me`。根据当前角色挂载 Benchmark 侧栏和主面板，在直接进入面板时也检查权限。Spring Security 在每个 `/api/v1/admin/**` 入口核验管理员角色。工作空间、文件、任务、事件和下载单独核验资源归属，管理员只读取用户已共享的反馈证据。
+React 插件经本机 Host 的账号桥接读取 `GET /api/v1/me`。根据当前角色挂载 Benchmark 侧栏和主面板，在直接进入面板时也检查权限。平台在每个 `/api/v1/admin/**` 入口核验管理员角色。工作空间、文件、任务、事件和下载单独核验资源归属，管理员只读取用户已共享的反馈证据。
 
 ### 前端组件设计
 
@@ -111,7 +111,7 @@ React 插件经本机 Host 的账号桥接读取 `GET /api/v1/me`。根据当前
 
 ### 本机和云端接口
 
-DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）访问工作空间、任务、订阅以及 Benchmark。Host 将明确声明的 Benchmark 操作映射到 Spring Boot `/api/v1/admin/**`，经 HTTPS 携带当前账户的会话与 CSRF 令牌。Spring Security 校验管理角色和访问范围。Windows 和 Linux 的 DSH Host 只监听回环。云端评测由 Benchmark/RSI 执行器按冻结清单拉起受限 Docker 沙箱完成。[接口与端口](development/agent-access/api.md)
+DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）访问工作空间、任务、订阅以及 Benchmark。Host 将明确声明的 Benchmark 操作映射到平台的 `/api/v1/admin/**`，经 HTTPS 携带当前账户的会话与 CSRF 令牌。平台校验管理角色和访问范围。Windows 和 Linux 的 DSH Host 只监听回环。云端评测由 Benchmark/RSI 执行器按冻结清单拉起受限 Docker 沙箱完成。[接口与端口](development/agent-access/api.md)
 
 ### 首期容量与排队
 
@@ -154,7 +154,7 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 
 - **用例、评测集和基线数据。** 用例使用稳定 ID，版本关联审核状态、来源和评分规则。评测集版本固定同一个语料修订，通过 `suite_case` 引用确定的用例版本并冻结顺序。使用 `benchmark_baseline` 记录同一 `agent_key` 和评测集版本下的当前基线运行、选择人和时间，变更记录进入审计。历史对照继续通过具体运行 ID 复查。
 - **受理、复跑和取消。** 提交时保存运行清单，记录 AgentBundle、镜像、模型版本、语料、评测集、规则、评测器版本、权限和预算。运行状态包括排队、执行、待评分复核、完成、故障、取消中和已取消。取消保留已提交的逐例结果，未执行项标为未完成。复跑复制原清单并关联原运行；依赖已失效时返回具体依赖及处置结果。
-- **执行与评分。** 用例在独立工作目录执行。问答按参考要点和引用支撑性评分，执行按任务终态和产物规则评分。需要人工复核的用例先显示待复核，复核保存判定、理由、操作者和证据。完成后的结果与运行清单保留供历史查询。
+- **执行与评分。** 评测执行器在 Docker 沙箱内启动固定版本的 DSH，每次执行使用独立工作目录。问答按参考要点和引用支撑性评分，执行按任务终态和产物规则评分。需要人工复核的用例先显示待复核，复核保存判定、理由、操作者和证据。完成后的结果与运行清单保留供历史查询。
 - **指标与比较。** 通过率使用可判定用例为分母，覆盖率使用已判定用例数除以用例总数。运行异常、待复核与未完成分别显示，分母为零时标明无可用结果。论文 Agent 的版本回归固定评测集版本、语料、评分、覆盖和外部执行条件，逐例按用例版本匹配，同时展示被测发布及其模型配置。覆盖是否一致按可判定用例集合比较。条件不同或集合不一致时展示具体差异，仅在可比时展示汇总通过率变化。不同评测集的指标分别呈现。
 
 [Benchmark 开发接口](development/agent-access/api.md#评测运行)
@@ -191,7 +191,7 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 1. **把点踩变成训练任务。** 维护者从错误引用等反馈中提炼可复跑的问题、论文证据、预期和评分条件，经审核后进入训练集。每次实验冻结相互独立的训练集、验证集、独立测试集及各自的论文修订，以逻辑用例 ID 校验三组用例互斥。优化 Agent、Memory 和 Reflection 只读取授权的训练证据。按用例归属和证据权限分别校验，验证与独立测试的样本、原始输出和评分细节保留在评测侧。
 2. **运行 WikiSkill 式循环。** 从实验指定的已登记基线发布快照初始化离线父版本。实验通过 Target 校验获准的行为 Prompt 和 Skill 路径。项目为 WikiSkill 的 Proposer 提供自己的提议指令，根据训练证据选择改行为 Prompt 或 Skill。上游默认指令只提议 Skill 改动，因此首期同时配置 Target 和提议指令，并验证纯 Prompt 候选可以生成且在 DSH 实际生效。每轮运行训练、生成候选、检查差异、执行同条件验证并记录选择理由。改进且满足防退化条件的候选成为下一轮父版本。持平、退化、结果不可比较或无有效改动时保留父版本。耗尽轮次、评测次数或时间预算后返回当前最优的有效版本。每轮保存父版本、候选、差异、证据、实际模型、验证结果及 Memory 版本。Reflection 可以单独启用，修订限于优化器资源，记录其版本及使用它的后续调用。[上游默认提议指令](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/policies/wikiskill/proposer.md)
 3. **对照并交付候选。** 为最终验证预留评测预算，在冻结的独立测试集上运行初始基线和最终候选，展示问答、引用和产物等逐例结果。独立测试中断时，报告标明验证未完成。维护者确认后，通过平台发布新签名清单或指回上一版本。客户端刷新后检查兼容性并按实际加载版本执行新会话。历史会话和评测记录保留原版本。
-4. **验证集成契约。** 优先验证 ARSI 自定义 Evaluator 能否调用本项目 Benchmark 执行器，并将候选版本、用例、状态和逐例证据映射到 Measurement。也验证离线候选与客户端使用同一版 AgentBundle、论文工具行为和语料契约。记录 OS、模型与运行 profile 的差异。若评测接入契约无法满足这些条件，则沿用论文 Benchmark 的 Evaluator，通过独立的实验执行器实现上述 WikiSkill 循环。Spring Boot 云端平台负责发起实验和保存结果，实验执行器管理候选与轮次。
+4. **验证集成契约。** 优先验证 ARSI 自定义 Evaluator 能否调用本项目 Benchmark 执行器，并将候选版本、用例、状态和逐例证据映射到 Measurement。也验证离线候选与客户端使用同一版 AgentBundle、论文工具行为和语料契约。记录 OS、模型与运行 profile 的差异。若评测接入契约无法满足这些条件，则沿用论文 Benchmark 的 Evaluator，通过独立的实验执行器实现上述 WikiSkill 循环。单体 Benchmark 平台负责发起实验和保存结果，实验执行器管理候选与轮次。
 
 ## Risks / Trade-offs
 
@@ -207,7 +207,7 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 
 ### 部署和回退
 
-1. 云端采用 Docker Compose 容器化部署单体 Spring Boot 平台、MySQL、Redis、S3 兼容存储以及评测与 RSI 执行器，由执行器按需拉起受限 Docker 沙箱容器。内部存储与沙箱留在容器网络，客户端只访问对外 HTTPS。
+1. 云端通过 Docker Compose 部署单体 Benchmark 平台、MySQL、Redis、S3 兼容存储和后台执行器。评测容器由执行器按需启动，客户端只访问平台的 HTTPS。阶段 4 验证单体平台的容器镜像和部署配置，核对业务 API 由一个平台服务提供，并在平台内登记 Agent 能力和发布版本。
 2. Windows 发布经实际安装验证的 DSH 桌面宿主或项目自带 Electron 壳，两种载体均加载同一项目插件。Linux 发布适用于锁定 DSH Web 版本的插件。安装时自检兼容性，启动时校验已签名 Agent 制品及摘要。更新在两端分别走前向和回退验证，已有历史所需的版本保留至达到保留期限。
 3. 云端应用 `db/schema/` 编号 SQL 并验证已有数据。客户端 SQLite 迁移前备份，同步失败与迁移失败给出明确状态。恢复后核对本机工作空间与 DSH home、云端对象摘要及已同步条目。
 4. 关联请求 ID、任务 ID、设备和实际 Agent 版本。记录本地启动时延、队列和失败原因、同步重试和冲突、评测覆盖与 RSI 预算。日志只保留诊断所需元数据。
@@ -219,7 +219,7 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 | 载体与发布 | 用同一插件在干净 Windows 安装版和 Linux 本机 DSH Web 打开 React 主面板，测试 DSH 原生组件及主题、ECharts、文件选择、认证、卸载重载、资源加载和重启。将结论及版本写入实现规格。 |
 | 本机任务闭环 | 两端均从用户入口完成带引用问答、文件导入和草稿产出。检查文件系统和进程位置、超时停止、幂等、SQLite 和 DSH 历史恢复。 |
 | 数据隔离与同步 | 两个账户和两台设备覆盖同名文件、切换账户、引用他人 ID 及未授权路径。模拟断线、丢失响应、重复提交、撤销与版本冲突。核对云端只有获准字段和对象。 |
-| 容器化与隔离 | 验证 Docker 沙箱文件系统只读挂载（`wiki/read`）、禁网与并发 runtime 隔离；验证评测容器异常或 Agent 停用时单体平台继续提供登录、用例管理与历史查询。 |
+| 容器化与隔离 | 验证固定语料只读挂载、外网隔离、资源限额及并发工作卷隔离。联调冻结的模型配置和受控调用通道。在执行器未就绪、沙箱故障和 Agent 停用时验证单体平台继续提供登录、用例管理与历史查询。 |
 | 持久化与容量 | 在真实 MySQL 和 S3 兼容服务验证 SQL、对象确认及清理。用 100 个账号和 20 个活跃客户端测云端读写，单机测本机排队与重启恢复。 |
 | Benchmark 与 RSI | 冻结语料与执行环境，按两种入口对比两个发布版本，核对可比性、图表和报告。完成 ARSI 对接验证、候选迭代、独立测试及客户端采用和回退。 |
 

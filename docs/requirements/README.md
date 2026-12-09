@@ -1,6 +1,6 @@
 # Paper Agent Benchmark 需求分析文档归档
 
-本目录存放基于活动变更 [paper-agent-benchmark-platform](../../openspec/changes/paper-agent-benchmark-platform/proposal.md)（基线 `main@57ab8422e2`）进一步细化并通过独立审查定稿的两份配套需求文档：
+本目录存放 [paper-agent-benchmark-platform](../../openspec/changes/paper-agent-benchmark-platform/proposal.md) 的配套需求文档。需求细化源自 `main@57ab8422e2`，云端架构已与当前 OpenSpec 的单体 Benchmark 平台和 Docker 沙箱方案同步。
 
 | 文档 | 适用对象 | 主要内容 |
 | --- | --- | --- |

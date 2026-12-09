@@ -1,6 +1,6 @@
 # 论文 Agent 本机接口、云端 API 与开发端口
 
-DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访问云端 Spring Boot 的身份、Agent 目录、发布授权、同步和 Benchmark 管理接口。接口实现时交付云端 OpenAPI 3.1 与本机 Host 的 TypeScript 契约，并按 Windows 安装版和 Linux 本机 Web 的联调结果核对本文。
+DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访问单体 Benchmark 平台的身份、Agent 目录、发布授权、同步和 Benchmark 管理接口。接口实现时交付云端 OpenAPI 3.1 与本机 Host 的 TypeScript 契约，并按 Windows 安装版和 Linux 本机 Web 的联调结果核对本文。
 
 ## 本地开发端口
 
@@ -8,8 +8,8 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 | --- | --- | --- |
 | Linux DSH Web | `127.0.0.1:3080` | `dsh web` 本机入口，可覆盖或用 `--port 0` 分配测试端口。 |
 | Windows DSH 桌面宿主 | 本机回环动态端口 | 由桌面壳和私有 IPC 协商；生产 UI 从已打包资产加载。独立 Electron 备选启动同一 DSH Web Host，并加载同一插件面板。 |
-| Spring Boot Benchmark | `8080` | 本地联调云端 HTTPS/API（单体容器化平台），接口测试用 `http://localhost:8080/api/v1`。 |
-| Docker 评测沙箱 | 无对外监听端口 | 由 Benchmark / RSI 执行器按需拉起受限容器（只读挂载 `wiki/read`、禁网、并发隔离）。 |
+| 单体 Benchmark 平台 | `8080` | 本地联调云端 HTTPS/API（单体容器化平台），接口测试用 `http://localhost:8080/api/v1`。 |
+| Docker 评测沙箱 | 无对外监听端口 | 评测执行器按冻结清单启动受限容器，Benchmark 与 RSI 共用执行链。 |
 | MySQL / Redis / 对象存储 | `3306` / `6379` / `8333` | Compose 内部。客户端 SQLite 和 DSH 会话目录不监听端口。 |
 
 生产客户端通过平台 HTTPS 访问云端，DSH Host 绑定本机回环。云端不再部署 Nacos 或独立 Agent 微服务。
@@ -75,7 +75,9 @@ React 通过 Host 发起共享或撤销并查看同步状态。Host 本机保留
 
 ## 评测执行器与 Docker 沙箱契约
 
-Benchmark 执行器与 RSI 执行器通过冻结运行清单直接调度受限 Docker 沙箱（只读挂载固定 `wiki/read`、禁用外网、独立工作目录、执行代次与截止时间）。常规评测使用已登记发布制品，RSI 候选仅在所属实验的授权沙箱中运行。过期执行代次的结果不覆盖现有记录，用例和证据来源须在清单授权范围内。本机任务经本机接口受理。
+- 平台冻结运行清单，记录 Agent 发布或候选、运行镜像、模型配置、语料修订、用例、评分规则、版本、用途和访问权限。常规评测使用已登记发布制品，RSI 候选限所属实验。执行器仅能领取授权运行并访问清单内的制品、语料和证据。
+- 评测执行器按清单直接启动 Docker 沙箱。沙箱只读挂载固定 `wiki/read`，使用独立工作目录和 CPU/内存限额，禁止直接访问外网。使用外部模型时，由执行器提供受控调用通道，按清单固定模型和调用权限。Benchmark 与 RSI 复用同一条执行链。本机任务经本机接口受理。
+- 执行器以执行标识、执行代次、请求摘要和截止时间核对重试、进度及结果。执行标识、代次和摘要均相同的重复提交复用原执行，过期代次的结果不覆盖现有记录。取消保留已提交的逐例结果，复跑使用原始冻结清单并检查依赖。
 
 ## Agent 版本与知识库绑定
 
@@ -87,7 +89,7 @@ Benchmark 执行器与 RSI 执行器通过冻结运行清单直接调度受限 D
 | `GET /api/v1/admin/agents/{agentKey}/corpora` | Agent 标识 | 当前绑定及默认知识库 |
 | `PUT /api/v1/admin/agents/{agentKey}/corpora` | 绑定的 `corpusIds`、可选 `defaultCorpusId` | 校验后的绑定和默认库 |
 
-首期由部署配置登记论文 Agent，维护台管理它的发布、客户端入口启停和知识库绑定。启用时校验注册实例和服务契约。`agentKey` 和版本化的 Agent HTTP 契约用于后续接入其他 Agent。本机提交须使用获准清单及有效的知识库绑定。未配置默认库时，请求显式选择 `corpusId`。提交不属于所选库或冻结修订的来源时返回 `422 CORPUS_SOURCE_MISMATCH`。
+首期由部署配置和平台数据库登记论文 Agent，维护台管理其发布、客户端入口启停和知识库绑定。登记或启用发布时校验清单签名、AgentBundle 和评测镜像摘要，以及制品的版本兼容性。后续 Agent 沿用 `agentKey`、签名发布清单和镜像契约。本机提交须使用获准清单及有效的知识库绑定。未配置默认库时，请求显式选择 `corpusId`。提交不属于所选库或冻结修订的来源时返回 `422 CORPUS_SOURCE_MISMATCH`。
 
 客户端获知停用或执行许可到期时，新任务返回 `AGENT_DISABLED` 或 `RELEASE_LEASE_EXPIRED`，对应尚未开始的任务标记为 `CANCELLED` 并记录原因。已经开始的任务按本机时限收尾。本机历史和云端报告仍可查，云端评测以其自身的冻结配置和授权为准。
 
@@ -102,7 +104,7 @@ Benchmark 执行器与 RSI 执行器通过冻结运行清单直接调度受限 D
 
 ## Benchmark 插件接入
 
-Benchmark 面板经 DSH 本机 Host 访问下列 Spring Boot 管理接口。UI 发送声明过的业务操作及参数，Host 校验本机身份、按固定映射调用平台 HTTPS API，并持有账户会话及 CSRF 令牌。Spring Security 对每个 `/api/v1/admin/**` 调用独立校验角色。插件据此显示已登录状态、权限错误或重试入口。Windows 和 Linux 复用同一份接口，Docker 评测沙箱与内部存储留在云端容器网络。
+Benchmark 面板经 DSH 本机 Host 访问下列平台管理接口。UI 发送声明过的业务操作及参数，Host 校验本机身份、按固定映射调用平台 HTTPS API，并持有账户会话及 CSRF 令牌。平台对每个 `/api/v1/admin/**` 调用独立校验角色。插件据此显示已登录状态、权限错误或重试入口。Windows 和 Linux 复用同一份接口，Docker 评测沙箱与内部存储留在云端容器网络。
 
 ## Benchmark 用例编写与审核
 
@@ -197,4 +199,4 @@ React 通过本机 Host 保存和更新评价，Host 在原账户的同步队列
 
 创建实验时，改动范围限于 Target 授权的论文 Agent 行为 Prompt 和指定 Skill，可选择其中一类或两类。候选差异随迭代记录查询。[首期优化范围](../../design.md#首期优化范围)
 
-Agent 内部调用及运行时行为见[服务设计](../../design.md#本机和云端接口)。整体验收后，将本章归并至 `openspec/development/agent-access/api.md`，并按验收通过的实现更新端口与接口契约。
+本机 Host 与云端执行流见[本机和云端接口设计](../../design.md#本机和云端接口)。整体验收后，将本章归并至 `openspec/development/agent-access/api.md`，并按验收通过的实现更新端口与接口契约。

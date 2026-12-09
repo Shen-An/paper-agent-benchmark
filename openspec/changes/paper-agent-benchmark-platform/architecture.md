@@ -19,13 +19,13 @@ flowchart LR
         Local --> Files
     end
     subgraph Cloud["云端容器化部署 (Docker Compose)"]
-        Platform["Spring Boot Benchmark 平台（单体服务）"]
+        Platform["单体 Benchmark 平台"]
         Data[("MySQL 8.4 · Redis · S3")]
         Worker["Benchmark 评测执行器"]
         RSI["ARSI RSI 执行器"]
-        Eval["Docker 隔离沙箱（固定只读 wiki/read · 禁网 · 并发隔离 DSH）"]
+        Eval["Docker 隔离沙箱（固定只读 wiki/read · 禁止访问外网 · 并发隔离 DSH）"]
         Platform --> Data
-        Platform -->|"冻结用例与评测配置"| Worker
+        Platform <-->|"冻结运行清单、结果和证据"| Worker
         Platform -->|"实验配置"| RSI
         RSI -->|"提交候选评测"| Worker
         Worker -->|"拉起隔离沙箱容器"| Eval
@@ -34,13 +34,13 @@ flowchart LR
     Local -->|"模型输入经授权发送"| Model["配置的模型端点"]
 ```
 
-- **用户设备。** Windows 优先验证 DSH 桌面宿主，以社区版 Next 安装包开展首轮联调，Linux 通过本机 `dsh web` 启动。同一插件注册 DSH 侧栏和主面板。Benchmark 复用宿主的 React、组件及主题。Host 侧插件处理设备授权、资料导入和本机任务，并用 HTTPS 调用云端 Spring Boot。Windows 独立 Electron 备选启动兼容的 DSH Web Host，复用同一插件。DSH 运行器使用论文专用 profile，进程与 UI 分开。[载体调研与验证条件](design.md#dsh-插件与桌面载体调研)
-- **云端容器化。** 云端采用**单体 Spring Boot 平台 + Docker 沙箱容器化隔离**，不再拆分为微服务也不引入 Nacos。Benchmark 平台统一管理账号、Agent 目录与发布版本清单、语料、批准同步的信息和评测审计。用户设备出站访问平台 HTTPS；离线评测与并发 runtime 隔离由受限 Docker 沙箱容器承担。
+- **用户设备。** Windows 优先验证 DSH 桌面宿主，以社区版 Next 安装包开展首轮联调，Linux 通过本机 `dsh web` 启动。同一插件注册 DSH 侧栏和主面板。Benchmark 复用宿主的 React、组件及主题。Host 侧插件处理设备授权、资料导入和本机任务，并用 HTTPS 调用云端平台。Windows 独立 Electron 备选启动兼容的 DSH Web Host，复用同一插件。DSH 运行器使用论文专用 profile，进程与 UI 分开。[载体调研与验证条件](design.md#dsh-插件与桌面载体调研)
+- **云端容器化。** 单体 Benchmark 平台统一管理账号、Agent 目录与发布版本、语料、批准同步的信息和评测审计。客户端通过平台 HTTPS 访问云端。评测执行器作为后台进程按需启动 Docker 沙箱，平台在执行器或沙箱不可用时继续提供登录、用例和历史报告。
 - **离线评测和 RSI。** Benchmark 执行器从平台领取冻结清单，按需拉起受限 Docker 沙箱（只读挂载 `wiki/read`、禁止外网访问、资源与并发隔离）运行云端用例，汇总评分和证据并写回平台。RSI 执行器沿用同一套 Docker 沙箱评测链，提交经登记和校验的实验候选，跑出不同版本的 Skill 与提示词后交由平台发布。论文 Agent 的客户端制品和云端评测制品共享指令及 Skills。平台能在用户设备离线时运行评测和查看报告。
 
 ## Agent 版本登记、知识库与停用
 
-1. **版本登记与发布。** 平台通过部署配置与数据库直接登记稳定的 `agentKey`、能力描述与 AgentBundle 发布版本（含 RSI 产出的候选发布），管理员维护生效版本、知识库绑定和启用状态，不再依赖 Nacos 服务发现。目录与历史由平台持久化。
+1. **版本登记与发布。** 平台通过部署配置与数据库登记稳定的 `agentKey`、能力描述、签名发布清单和评测镜像摘要。管理员管理生效版本、知识库绑定和启用状态。RSI 候选通过采用检查后按同一契约登记为发布版本。
 2. **绑定语料。** 知识库自身有稳定的 `corpusId` 和独立修订。论文 Agent 可绑定多个兼容知识库，管理员可指定默认库。首期一次会话或独立任务选择一个绑定知识库，开立时固定其修订。上下文、访问权限与引用始终带库和修订标识。不同格式通过语料导入适配器统一为可版本化内容与引用。TransferAttack Wiki 使用首个 OKF/Git 适配器。
 3. **停用。** 平台停止发放执行许可。客户端一旦刷新到停用状态或原许可到期，拒绝新提交并取消尚未领取的本机任务，已执行任务按本机时限收尾。本机历史和云端报告继续可查。停用控制客户端入口，云端评测和历史复跑按各自的冻结清单检查制品、语料及授权。
 
@@ -57,7 +57,7 @@ flowchart LR
 
 ## 仓库目录
 
-平台和论文 Agent 各自是一个 Maven 多模块工程。目录树中的 Java 路径从各模块根目录展开，Spring Boot 启动类和资源与对应的应用一起打包。
+以下为目标目录和模块职责。云端业务以单体 Benchmark 平台部署，论文 Agent 目录提供打包所需的 DSH 资源和评测镜像。平台的运行时与构建入口在阶段 4 确定。
 
 ```text
 paper-agent-benchmark/
@@ -98,53 +98,11 @@ paper-agent-benchmark/
 │       └── src/                               启动 DSH Web Host 的外壳与打包入口
 ├── services/
 │   ├── benchmark-platform/
-│   │   ├── pom.xml                             平台聚合与依赖管理
-│   │   ├── mvnw
-│   │   ├── .mvn/wrapper/
-│   │   ├── platform-app/
-│   │   │   ├── pom.xml                         Spring Boot 启动模块
-│   │   │   ├── src/main/java/org/paperagent/platform/bootstrap/
-│   │   │   │   ├── BenchmarkPlatformApplication.java
-│   │   │   │   └── config/
-│   │   │   ├── src/main/resources/application.yml
-│   │   │   └── src/test/java/org/paperagent/platform/
-│   │   ├── platform-web/
-│   │   │   ├── pom.xml
-│   │   │   └── src/main/java/org/paperagent/platform/web/
-│   │   │       ├── auth/
-│   │   │       ├── agent/
-│   │   │       ├── workspace/                  云端投影和同步
-│   │   │       ├── corpus/
-│   │   │       ├── benchmark/                  Controller、请求与响应 DTO
-│   │   │       ├── improvement/
-│   │   │       └── error/
-│   │   ├── platform-core/
-│   │   │   ├── pom.xml
-│   │   │   ├── src/main/java/org/paperagent/platform/core/
-│   │   │   │   ├── identity/
-│   │   │   │   ├── registry/
-│   │   │   │   ├── workspace/
-│   │   │   │   ├── corpus/
-│   │   │   │   ├── benchmark/                  应用服务、领域模型、依赖端口
-│   │   │   │   └── improvement/
-│   │   │   └── src/test/java/org/paperagent/platform/core/
-│   │   ├── platform-infrastructure/
-│   │   │   ├── pom.xml
-│   │   │   ├── src/main/java/org/paperagent/platform/infrastructure/
-│   │   │   │   ├── persistence/                Spring JDBC 仓储与事务
-│   │   │   │   ├── sandbox/                    Docker 沙箱调度客户端
-│   │   │   │   ├── corpus/                     OKF/Git 导入适配器
-│   │   │   │   ├── storage/                    对象存储
-│   │   │   │   └── events/                     Redis 与事件通知
-│   │   │   └── src/test/java/org/paperagent/platform/infrastructure/
-│   │   └── benchmark-worker/
-│   │       ├── pom.xml                         独立启动的离线评测执行器
-│   │       ├── src/main/java/org/paperagent/benchmark/worker/
-│   │       │   ├── BenchmarkWorkerApplication.java
-│   │       │   ├── client/
-│   │       │   ├── execution/
-│   │       │   └── scoring/
-│   │       └── src/main/resources/application.yml
+│   │   ├── platform-app/                      单体平台启动与容器配置
+│   │   ├── platform-web/                      HTTP API、权限校验和请求契约
+│   │   ├── platform-core/                     账号、版本、知识库、评测与 RSI 业务
+│   │   ├── platform-infrastructure/           MySQL、Redis 与对象存储适配
+│   │   └── benchmark-worker/                  Docker 调度、逐例评分与结果回写
 │   └── agents/
 │       └── paper-agent/
 │           ├── AGENTS.md                      论文 Agent 的通用指令
@@ -156,31 +114,6 @@ paper-agent-benchmark/
 │           │       ├── literature-comparison/SKILL.md
 │           │       ├── paper-drafting/SKILL.md
 │           │       └── …                     选题、方法、实验、评审及交付 Skill
-│           ├── pom.xml                         论文 Agent 聚合与依赖管理
-│           ├── mvnw
-│           ├── .mvn/wrapper/
-│           ├── paper-agent-app/
-│           │   ├── pom.xml                     Agent 适配器/发布模块（容器化部署，不再依赖 Spring Cloud）
-│           │   ├── src/main/java/org/paperagent/agent/paper/
-│           │   │   ├── bootstrap/
-│           │   │   │   ├── PaperAgentApplication.java
-│           │   │   │   └── config/
-│           │   │   └── web/                    发布清单、能力及评测运行接口
-│           │   ├── src/main/resources/application.yml
-│           │   └── src/test/java/org/paperagent/agent/paper/
-│           ├── paper-agent-core/
-│           │   ├── pom.xml
-│           │   └── src/main/java/org/paperagent/agent/paper/core/
-│           │       ├── capability/
-│           │       ├── execution/
-│           │       ├── release/
-│           │       └── port/
-│           ├── paper-agent-infrastructure/
-│           │   ├── pom.xml
-│           │   └── src/main/java/org/paperagent/agent/paper/infrastructure/
-│           │       ├── runner/                 云端隔离评测运行器
-│           │       ├── platform/               评测授权及证据访问
-│           │       └── bundle/                 DSH 发布资源加载
 │           ├── runtime/dsh/                    仅云端评测用的 Python SDK 执行器与运行镜像
 │           └── bundle/                         AgentBundle 清单与发布资源映射
 ├── workers/
@@ -194,8 +127,7 @@ paper-agent-benchmark/
 │   └── transferattack-wiki/wiki/                本机 OKF 语料根
 ├── contracts/
 │   ├── platform-api/                           客户端使用的云端 OpenAPI
-│   ├── local-client-api/                       UI 和本机 Host 的契约
-│   └── agent-api/                              版本化 Agent HTTP 接口、示例和契约测试
+│   └── local-client-api/                       UI 和本机 Host 的契约
 ├── db/
 │   └── schema/                                 平台 MySQL 编号 SQL
 ├── deploy/
@@ -204,22 +136,14 @@ paper-agent-benchmark/
 └── .specify/
 ```
 
-- **平台 Maven 依赖。** `platform-app` 组装 `platform-web` 与 `platform-infrastructure`，后二者依赖 `platform-core`。Web 模块处理 HTTP 和权限入口，业务模块负责用例及其规则，基础设施模块实现 JDBC、Docker 沙箱调度、Redis、对象存储等端口。各业务包按功能聚合，内部再按需拆分应用服务、领域模型和端口。
-- **论文 Agent Maven 依赖。** `paper-agent-app` 组装 `paper-agent-core` 和 `paper-agent-infrastructure`，基础设施模块依赖核心接口。核心定义能力、发布、评测运行和授权端口，基础设施实现隔离 DSH 启动和评测证据访问。平台与 Agent 通过 `contracts/agent-api/` 对齐 HTTP，独立构建、启动和发布。
-- **Spring Boot 组装。** 应用启动模块显式导入对应的 Web、业务和基础设施配置，由各模块配置声明控制器和 Bean 的注册范围。平台 API、论文 Agent 和评测执行器使用各自的启动类、配置文件及可执行包。
-- **离线执行。** `benchmark-worker` 随平台 Maven 工程构建为独立启动的应用，通过平台内部接口领取评测清单和回写结果，通过 Agent 内部接口受理、查询及取消用例执行。ARSI 适配部署在独立进程中。平台、论文 Agent、评测执行器各有自己的应用配置。
+- **单体平台模块。** `platform-app` 是云端业务 API 的部署入口。HTTP 模块处理请求和鉴权，业务模块管理 Agent 登记、发布及评测记录，存储适配模块连接 MySQL、Redis 和对象存储。
+- **离线执行。** `benchmark-worker` 作为后台执行进程，领取平台授权的冻结清单，直接启动、跟踪或终止 Docker 沙箱并回写结果。ARSI 执行器以同一契约提交候选评测。论文 Agent 发布版本由 AgentBundle 和评测镜像组成。[执行契约](development/agent-access/api.md#评测执行器与-docker-沙箱契约)
 - **DSH 依赖。** `vendor/dsh/` 提供调试和构建所用的固定源码，`dsh-mirror` 跟踪官方历史。客户端和云端各自验证所选 DSH 制品的版本、构建来源及兼容性。[镜像维护](../../../vendor/README.md)
 - **知识库目录。** `wiki/sources.json` 记录首个语料的来源、固定修订和本机位置。开发检出的 OKF 根为 `wiki/transferattack-wiki/wiki/`。评测执行器使用平台发布的对应只读快照，WikiSkill Memory 保存在实验目录。[本机知识库](../../../wiki/README.md)
-- Compose 允许先启动平台及其存储，再启动 Agent 适配器和运行环境。平台 MySQL 脚本集中在 `db/schema/`。本机 SQLite、工作空间和会话由客户端管理，云端评测卷及授权同步对象由服务部署管理。
-- 契约测试以论文 Agent 验证能力协商、提交幂等、进度、取消、引用和产物。未来 Agent 可在 `services/agents/<agent-key>/` 自建 Maven 工程，并复用同一份 HTTP 契约。
+- Compose 先启动平台及其存储，后台执行器就绪后再领取评测。平台 MySQL 脚本集中在 `db/schema/`。客户端管理本机 SQLite、工作空间和会话，云端管理评测卷及授权同步对象。
+- 契约测试以论文 Agent 核对制品兼容性、冻结清单、提交幂等、进度、取消、引用和产物。后续 Agent 在 `services/agents/<agent-key>/` 提供发布资源和评测镜像。
 
-实施后的独立构建入口如下。
-
-```bash
-(cd services/benchmark-platform && ./mvnw -pl platform-app -am verify)
-(cd services/benchmark-platform && ./mvnw -pl benchmark-worker -am verify)
-(cd services/agents/paper-agent && ./mvnw -pl paper-agent-app -am verify)
-```
+当前仓库提供早期 Java 骨架的本机验证入口。[骨架验证记录](../../../workers/rsi/README.md#验证早期-java-骨架)
 
 ## 论文 Agent 的 DSH 配置与指令
 

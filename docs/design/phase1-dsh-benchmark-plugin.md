@@ -5,7 +5,7 @@
 | **目标阶段** | 阶段 1：DSH 插件挂载 Benchmark（独立可运行、零补丁修改 `vendor/dsh/`） |
 | **锁定宿主基线** | `vendor/dsh/` `0.2.2-rc.5`（commit `9c2670d3bce5275e0d1610272958121af87787bb`） |
 | **参考源码依据** | `vendor/dsh/packages/client/web/src/platform.ts`、`tsdown.client.ts`、`ui-plugin-manager/src/client/index.ts`、`ui-primitives/README.md`、`ui-theme/src/client/index.ts`、`client/connection/src/rpc-host.ts` & `rpc.ts` |
-| **接口契约对齐** | [api.md](../../openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md)（阶段 1 用 Host 内置 Fixture Provider 跑通，阶段 4 无缝切 Spring 单体 HTTPS Provider） |
+| **接口契约对齐** | [api.md](../../openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md)（阶段 1 用 Host 内置 Fixture Provider 跑通，阶段 4 无缝切 平台 HTTPS 数据源） |
 | **前端实现红线** | 严禁复制或改写 [docs/prototype/benchmark-console.html](../prototype/benchmark-console.html)；全部按 DSH 共享控件、CSS Modules、`--dsw-*` 变量与 ECharts 重新开发 |
 
 ---
@@ -13,10 +13,10 @@
 ## 1. 阶段 1 范围、目标与架构边界
 
 ### 1.1 阶段 1 要做到什么程度
-在**无需等待阶段 4 Spring 后端就绪**的前提下，把 `clients/dsh-plugin/` 从当前的 35 行占位预览升级为一个**完整、可装入真实 DSH 宿主（Linux `dsh web` 与 Windows 社区 DSH Desktop Next）运行**的正式 Cordis 插件：
+在**无需等待阶段 4 云端平台就绪**的前提下，把 `clients/dsh-plugin/` 从当前的 35 行占位预览升级为一个**完整、可装入真实 DSH 宿主（Linux `dsh web` 与 Windows 社区 DSH Desktop Next）运行**的正式 Cordis 插件：
 1. **原生宿主挂载**：在 DSH 左侧栏注册 Benchmark 入口（`sidebar.panellist`），在主面板区域渲染完整维护台（`main`），支持权限门控、卸载重载与宿主主题/字体实时联动；
 2. **载体无关 Host ↔ Browser 通信**：复用 DSH 原生 `ctx.connection.rpc` 通道注册 `/paper-benchmark`，零补丁同时兼容 Linux `dsh web`（HTTP + Cookie/Origin 围栏）与 Windows Electron（IPC 桥接）；
-3. **可插拔数据源（`BenchmarkDataProvider`）**：阶段 1 在 Host 侧内置可持久化的 `LocalFixtureProvider`（支持真实增删改查、状态流转、审核锁定、运行模拟进度与复跑），阶段 4 只需新增 `SpringHttpProvider` 实现同一接口即可零改动切到云端 Spring Boot 单体；
+3. **可插拔数据源（`BenchmarkDataProvider`）**：阶段 1 在 Host 侧内置可持久化的 `LocalFixtureProvider`（支持真实增删改查、状态流转、审核锁定、运行模拟进度与复跑），阶段 4 只需新增 `PlatformHttpProvider` 实现同一接口即可零改动切到云端单体平台；
 4. **完整 6 视图 + 5 弹窗 + 3 类 ECharts 图表**：实现评测概览、用例库、评测集、评测运行、结果与回归对照、反馈与 RSI 的完整交互闭环与双入口作用域收敛。
 
 ### 1.2 阶段 1 模块交互架构
@@ -44,10 +44,10 @@ flowchart LR
         Router["Zod 请求校验 + 18 个 RPC Endpoint 路由"]
         Provider["BenchmarkDataProvider 接口"]
         LocalP["阶段 1：LocalFixtureProvider（内存 + 本地 JSON 持久化）"]
-        SpringP["阶段 4 预留：SpringHttpProvider（HTTPS + Cookie + CSRF）"]
+        PlatformP["阶段 4 预留：PlatformHttpProvider（HTTPS + Cookie + CSRF）"]
         HostEntry --> Router --> Provider
         Provider --> LocalP
-        Provider -. 阶段 4 切换 .-> SpringP
+        Provider -. 阶段 4 切换 .-> PlatformP
     end
 
     Entry <-->|"ctx.connection.rpc.call('/paper-benchmark', endpoint, payload, signal)"| Rpc
@@ -81,7 +81,7 @@ clients/dsh-plugin/
 │   │   ├── router.ts                   # Endpoint 分发、Zod 参数校验、异常到 ConnectionRpcFailure 映射
 │   │   ├── provider.ts                 # BenchmarkDataProvider 接口定义
 │   │   ├── local-fixture-provider.ts   # 阶段 1 完整可交互本地 Provider（含种子数据、审核锁、运行模拟进度）
-│   │   └── spring-http-provider.ts     # 阶段 4 预留适配器骨架（按 api.md 映射 /api/v1/admin/**）
+│   │   └── platform-http-provider.ts     # 阶段 4 预留适配器骨架（按 api.md 映射 /api/v1/admin/**）
 │   └── client/                         # Browser 侧插件（严格遵守 DSH 客户端分层纪律）
 │       ├── index.ts                    # Client apply(ctx)：注册 slots、theme 监听、RPC 动作注入（仅此处接触 ctx）
 │       ├── store/
@@ -204,9 +204,9 @@ clients/dsh-plugin/
 全部请求由 Host 侧 `router.ts` 经 `zod` 校验；所有失败统一返回 `ConnectionRpcFailure`：
 `{ ok: false, error: { code: StableErrorCode, message: string, details: { httpStatus?: number, fieldErrors?: Record<string, string>, missingDependencies?: string[] } } }`。
 
-| 域 | Endpoint 名称 | 对应阶段 4 Spring 接口（[api.md](../../openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md)） | 请求 Payload 核心字段 | 响应 Value 核心字段 |
+| 域 | Endpoint 名称 | 对应阶段 4 平台接口（[api.md](../../openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md)） | 请求 Payload 核心字段 | 响应 Value 核心字段 |
 | --- | --- | --- | --- | --- |
-| **会话与上下文** | `session.getContext` | `GET /api/v1/me` + `GET /api/v1/admin/agents` | `{}` | `{ user, role: 'ADMIN'\|'USER', dataSourceMode: 'local-fixture'\|'spring-http', agents, suites }` |
+| **会话与上下文** | `session.getContext` | `GET /api/v1/me` + `GET /api/v1/admin/agents` | `{}` | `{ user, role: 'ADMIN'\|'USER', dataSourceMode: 'local-fixture'\|'platform-http', agents, suites }` |
 | **概览与趋势** | `metrics.getTrend` | `GET /api/v1/admin/benchmark-metrics/trend` | `{ agentKey, suiteVersionId, from?, to? }` | `{ items: TrendPoint[] }`（含 `conditionGroupKey`、`passRate: number\|null`、`coverageRate`、`decidableCount`、`totalCount`） |
 | **双入口汇总** | `overview.getSummary` | 聚合 `runs` + `baselines` + `suites` | `{ entryMode: 'agent'\|'suite', agentKey, suiteVersionId }` | `{ kpi, latestRowsByPeer[], recentRuns[] }`（严禁跨行平均） |
 | **用例库** | `cases.list` | `GET /api/v1/admin/benchmark-cases` | `{ reviewStatus?, kind?, q?, cursor?, limit? }` | `{ items: CaseSummary[], nextCursor }`（含 `referencedSuites[]`） |
@@ -226,11 +226,11 @@ clients/dsh-plugin/
 | **复核/基线/对照/反馈** | `results.review` / `baselines.set` / `comparisons.get` / `feedback.list` / `feedback.convertToCase` / `rsi.listExperiments` | 对应 `api.md` 同名接口 | 严格按 `api.md` 字段校验 | 严格返回 `outcomeCounts`、`diffCounts`、`comparable`、`incomparabilityReasons` |
 
 ### 3.3 Host 侧 `BenchmarkDataProvider` 双实现策略
-* **接口隔离**：`router.ts` 只依赖 `BenchmarkDataProvider` 接口，不感知底层是内存/本地文件还是远程 Spring 服务；
+* **接口隔离**：`router.ts` 只依赖 `BenchmarkDataProvider` 接口，不感知底层是内存/本地文件还是云端平台 API；
 * **阶段 1 实现（`LocalFixtureProvider`）**：
   * 预置贴合真实 TransferAttack Wiki 场景的种子数据：2 个 Agent（论文 Agent 含 v1.0 / v1.1 两个发布版 + 预留综述 Agent 验证双入口收敛）、4 个冻结评测集（覆盖普通回归、RSI 训练/验证/独立测试）、12 条覆盖 `QA`/`TASK` 与 4 种审核态的用例、多条涵盖 `COMPLETED`/`REVIEW_REQUIRED`/`RUNNING`/`CANCELLED` 及全 `INFRA_ERROR`（分母为 0）的运行、待审核点踩反馈与 2 轮 RSI 实验记录；
   * 真实执行所有业务校验逻辑（编辑 `APPROVED` 抛 `CASE_VERSION_LOCKED`、不兼容组合抛 `AGENT_SUITE_INCOMPATIBLE`、非 `PENDING_REVIEW` 复核抛 `INVALID_REVIEW_STATE`、复核完最后一条自动将 `REVIEW_REQUIRED -> COMPLETED`、发起新运行后后台定时器模拟 `QUEUED -> RUNNING -> COMPLETED` 进度推进），并将变更落盘至 `$DSH_HOME/paper-benchmark-stage1.json` 以便重启宿主后保留状态；
-* **阶段 4 切换（`SpringHttpProvider`）**：通过插件配置切换 `mode: 'spring'` 与 `platformBaseUrl`，直接转发至单体 Spring Boot 的 `/api/v1/admin/**`，浏览器侧 UI 代码**一行不改**。
+* **阶段 4 切换（`PlatformHttpProvider`）**：通过插件配置切换 `mode: 'platform-http'` 与 `platformBaseUrl`，直接转发至平台的 `/api/v1/admin/**`，浏览器侧 UI 代码**一行不改**。
 
 ---
 
@@ -301,7 +301,7 @@ export function apply(ctx: ClientContext): void {
     })
 
     // 3. 原子注册主面板与侧栏入口（按角色守卫动态挂载/卸载）
-    // 阶段 1 LocalFixtureProvider 默认返回 ADMIN；阶段 4 接 Spring 后随登录角色动态控制
+    // 阶段 1 LocalFixtureProvider 默认返回 ADMIN；阶段 4 接入平台后随登录角色动态控制
     yield ctx.slots.inject('main', () => ctx.slots.register({
       name: 'main',
       key: PANEL_ID,
@@ -342,7 +342,7 @@ export interface BenchmarkStoreState {
   // 业务数据切片与加载态
   readonly loading: boolean
   readonly error: { code: string; message: string } | null
-  readonly dataSourceMode: 'local-fixture' | 'spring-http'
+  readonly dataSourceMode: 'local-fixture' | 'platform-http'
   readonly agents: readonly AgentOption[]
   readonly suites: readonly SuiteVersionSummary[]
   readonly trendPoints: readonly TrendPoint[]
@@ -456,7 +456,7 @@ export function readChartThemeTokens(): ChartThemeTokens {
 
 | 视图 / 弹窗 | 核心区域与展示内容 | 关键交互与状态守卫 |
 | --- | --- | --- |
-| **顶栏 `ScopeToolbar`** | 左侧 `SegmentedControl`（按 Agent / 按评测集）+ 两个联动下拉 `Menu` + 右侧数据源徽标（`Local Fixture` / `Spring`）与刷新按钮 | 切换一级维度自动调用 `pickAgent`/`pickSuite` 收敛二级维度，触发当前页重拉 |
+| **顶栏 `ScopeToolbar`** | 左侧 `SegmentedControl`（按 Agent / 按评测集）+ 两个联动下拉 `Menu` + 右侧数据源徽标（`Local Fixture` / `Platform`）与刷新按钮 | 切换一级维度自动调用 `pickAgent`/`pickSuite` 收敛二级维度，触发当前页重拉 |
 | **1. `OverviewTab`（评测概览）** | 4 张 `KpiCard`（当前基线通过率、最新通过率、最新覆盖率、近期待复核数）+ `TrendLineChart` + 双入口独立汇总表（按 Agent 看各评测集 / 按评测集看各发布版本，严禁跨行求平均）+ 近期运行列表 | 点击趋势点或运行行打开 `RunDetailModal`；分母为 0 显示 `—` |
 | **2. `CasesTab`（用例库）** | 状态 `Pill` 筛选（全部/草稿/待审/已通过/已退回）+ 类型筛选（`QA`/`TASK`）+ 搜索 `Input` + 「新建用例」按钮 + `DataTable`（含「被哪些评测集引用」列） | 点击行开 `CaseDetailModal`；已审核用例锁定编辑，提供「基于此版新建草稿版本」入口 |
 | **3. `SuitesTab`（评测集）** | 用途筛选（普通回归 / RSI 训练 / 验证 / 独立测试）+ 「发布新评测集版本」按钮 + 冻结评测集卡片列表（展示语料修订、成员数、兼容 Agent） | 展开卡片预览冻结成员，点击「成员清单」开 `SuiteMembersModal`；点击「以此集发起运行」直达 `NewRunModal` 并预填 |

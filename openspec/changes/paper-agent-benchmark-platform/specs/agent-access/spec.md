@@ -2,7 +2,7 @@
 
 ## Purpose
 
-让用户从 Windows 桌面客户端或 Linux 本机 DSH Web 进入论文 Agent，会话内提问并核对回答证据，同时让平台可以用统一契约接入和识别独立部署的 Agent 服务。
+让用户从 Windows 桌面客户端或 Linux 本机 DSH Web 进入论文 Agent，会话内提问并核对回答证据。单体平台按统一契约登记和分发 Agent 发布版本，云端评测使用对应的 Docker 运行镜像。
 
 ## ADDED Requirements
 

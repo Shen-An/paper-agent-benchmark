@@ -2,8 +2,8 @@
 
 | 文档属性 | 内容 |
 | --- | --- |
-| **文档版本** | v2.0（已完成团队 6 组关键决策拍板、独立审查修订并与 `main@57ab8422e2` 对齐） |
-| **基线提交** | `main@57ab8422e2`（含 81 项论文研究 Skill 按需加载） |
+| **文档版本** | v2.0（云端架构与当前 OpenSpec 的单体 Benchmark 平台和 Docker 沙箱方案对齐） |
+| **需求细化基线** | `main@57ab8422e2`（含 81 项论文研究 Skill 按需加载） |
 | **上位规格依据** | [proposal.md](../../openspec/changes/paper-agent-benchmark-platform/proposal.md)、[architecture.md](../../openspec/changes/paper-agent-benchmark-platform/architecture.md)、[design.md](../../openspec/changes/paper-agent-benchmark-platform/design.md)、[api.md](../../openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md)、[tasks.md](../../openspec/changes/paper-agent-benchmark-platform/tasks.md)、[论文 Agent Skills](../../services/agents/paper-agent/README.md) 及 5 份能力 `spec.md` |
 | **配套阅读版** | [产品需求文档（人类友好阅读版）](PRD_human_readable.md) |
 | **适用读者** | 后端/前端/客户端研发工程师、测试/QA 工程师、算法/RSI 工程师、后续 Spec Kit 小需求拆分与评审 |
@@ -22,7 +22,8 @@ Paper Agent Benchmark 是一个面向科研论文场景的**「本机执行助�
 
 | 类别 | 首期纳入范围（In-Scope） | 首期明确不做（Out-of-Scope） |
 | --- | --- | --- |
-| **被测 Agent** | 1 个论文 Agent（独立 Java 微服务 + DSH AgentBundle，内置 81 项按需加载 Skill）；契约与表结构按 `agentKey` 预留扩展 | 交付第二个正式业务 Agent |
+| **被测 Agent** | 1 个论文 Agent，以 DSH AgentBundle 和评测运行镜像登记发布，内置 81 项按需加载 Skill。契约与表结构按 `agentKey` 预留扩展 | 交付第二个正式业务 Agent |
+| **云端平台与评测** | 单体 Benchmark 平台管理账号、发布、语料、评测和 RSI，执行器按冻结清单启动受限 Docker 沙箱 | Spring Cloud 微服务拆分与 Nacos 服务发现 |
 | **知识库语料** | 首发 TransferAttack Wiki（`okf-git` 适配器，OKF 0.2）；支持登记第 2 份测试语料验证多库绑定与切换 | 非 OKF 格式导入适配器、向量/全文搜索引擎（按首期基线命中率后续评估） |
 | **用户端与载体** | Windows x64 桌面安装包（首选验证社区 DSH Desktop Next，阻塞即切自带 Electron 壳）、Linux 本机 `dsh web`、共用一套 DSH Cordis React 插件 | macOS/移动端客户端、跨设备完整对话上下文续跑迁移 |
 | **模型接入（方案 C）** | 平台默认无状态透传网关（按人配额、固定标准模型、停用秒级熔断）+ 客户端可选本机模型（`127.0.0.1`）或官方白名单 BYOK | 平台多供应商商业计费系统、非白名单第三方廉价中转站直连 |
@@ -50,12 +51,12 @@ Paper Agent Benchmark 是一个面向科研论文场景的**「本机执行助�
 
 ### 2.1 角色与访问控制矩阵（RBAC + 资源级隔离）
 
-| 身份 / 凭证类型 | 论文工作空间（本人） | 他人私有工作空间 | 模型透传网关（`/model-gateway`） | `/api/v1/admin/**` | `/internal/v1/capabilities` & `/releases` | `/internal/v1/evaluation-runs/**` | `RSI_TRAIN` 证据 | `RSI_VAL` / `RSI_TEST` 原始证据 |
+| 身份 / 凭证类型 | 论文工作空间（本人） | 他人私有工作空间 | 模型透传模块（`/api/v1/model-gateway/**`） | `/api/v1/admin/**` | 发布登记与清单 | 云端评测执行 | `RSI_TRAIN` 证据 | `RSI_VAL` / `RSI_TEST` 原始证据 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| **普通用户（`USER`）** | 读写（本机 + 授权同步） | 禁止（`404`） | 允许（按本人配额与启停校验） | 禁止（`403`） | 不可达（内网） | 不可达（内网） | 禁止 | 禁止 |
-| **管理员（`ADMIN`）** | 读写（仅本人） | 禁止（`404`；仅看授权反馈） | 允许（按本人配额） | 完整读写 | 不可达（平台转发） | 不可达（平台转发） | 授权可读 | 授权可读（报告复核） |
-| **平台服务身份（Platform）** | 云端投影读写（按账号） | 按调用者权限校验 | 内部网关层 | 内部实现层 | **允许** | 禁止（最小权限） | 允许 | 允许 |
-| **评测执行器身份（Worker）** | 禁止 | 禁止 | 独立评测模型配额 | 内部领单/回写 | 禁止 | **允许** | 写入 | 写入 |
+| **普通用户（`USER`）** | 读写（本机 + 授权同步） | 禁止（`404`） | 允许（按本人配额与启停校验） | 禁止（`403`） | 读取设备获准的签名清单 | 禁止 | 禁止 | 禁止 |
+| **管理员（`ADMIN`）** | 读写（仅本人） | 禁止（`404`，仅看授权反馈） | 允许（按本人配额） | 完整读写 | 通过维护台登记和管理版本 | 通过维护台提交、查询和取消 | 授权可读 | 授权可读（报告复核） |
+| **平台服务身份（Platform）** | 云端投影读写（按账号） | 按调用者权限校验 | 内部网关层 | 内部实现层 | 校验登记并按设备分发清单 | 冻结清单、授权和记录结果 | 允许 | 允许 |
+| **评测执行器身份（Worker）** | 禁止 | 禁止 | 独立评测模型配额 | 禁止 | 读取所领清单中的制品 | 领取授权清单、调度沙箱并回写 | 授权运行内写入 | 授权运行内写入 |
 | **RSI 优化器凭证（Proposer/Memory/Reflection）** | 禁止 | 禁止 | 独立优化模型配额 | 禁止 | 禁止 | 禁止 | **仅所属实验只读** | **强制禁止（`403`）** |
 | **RSI 选择器（Selector）** | 禁止 | 禁止 | 禁止 | 禁止 | 禁止 | 禁止 | 仅聚合指标 | 仅聚合指标与可比判定 |
 
@@ -81,7 +82,7 @@ Paper Agent Benchmark 是一个面向科研论文场景的**「本机执行助�
 | --- | --- | --- |
 | `user_account`、`user_role`、`workspace`、`client_device` | `userId`、`username`、`role`(`USER`/`ADMIN`)、`workspaceId`、`deviceId`、`installId` | 首期预置账号；设备按 `(userId, installId)` 绑定 |
 | `model_quota_usage`（云端模型网关） | `userId`、`periodKey`、`inputTokens`、`outputTokens`、`requestCount`、`modelId` | **仅存元数据用量与限额，严禁落盘任何用户 Prompt 或模型响应正文** |
-| `agent_registration`、`agent_release`、`agent_corpus_binding` | `agentKey`、`serviceId`、`enabled`、`releaseId`、`activeReleaseId`、`bundleDigest`、`signature`(Ed25519)、`signingKeyId`、`contractVersion`、`corpusId`、`isDefault`、`versionLock` | 启停与版本切换写入 `release_audit`；支持双公钥轮换；乐观锁防并发覆盖 |
+| `agent_registration`、`agent_release`、`agent_corpus_binding` | `agentKey`、`enabled`、`releaseId`、`activeReleaseId`、`bundleDigest`、评测镜像摘要、`signature`(Ed25519)、`signingKeyId`、`contractVersion`、`corpusId`、`isDefault`、`versionLock` | 按发布制品登记。启停和版本切换写入 `release_audit`，支持双公钥轮换，使用乐观锁防并发覆盖 |
 | `corpus_source`、`corpus_revision`、`paper_source` | `corpusId`、`adapterType`、`gitSha`、`revisionId`、`importStatus`、`snapshotObjectKey`、`snapshotSha256`、`licenseScope`、`isActive` | 仅 `VALIDATED` 可激活；历史修订与快照按保留策略保留以支持复跑 |
 | `workspace_sync_item`、`workspace_sync_event`、`answer_feedback` | `itemId`、`workspaceId`、`deviceId`、`clientOpId`、`resourceVersion`、`objectKey`、`sha256`、`consentScope`、`status`、`rating`、`messageId`、`modelMode`、`modelProvider`、`modelId` | `answer_feedback` 以 `(workspaceId, messageId)` 唯一；记录实际模型用于归因；未提交暂存对象按 24h 清理 |
 | `benchmark_case`、`benchmark_case_version` | `caseId`(逻辑 ID)、`caseVersionId`、`kind`(`QA`/`TASK`)、`corpusRevisionId`、`sourceIds`、`inputJson`、`expectationJson`、`rubricJson`、`reviewStatus`、`reviewReason` | `APPROVED` 后永久不可变；修改新建版本 |
@@ -161,8 +162,8 @@ flowchart LR
     U2 -- "通过" --> U4["APPROVED（永久锁定不可改）"]
     U4 --> S1["选择同修订已审核用例 -> 发布冻结评测集 (suiteVersionId)"]
     S1 --> R1["维护台提交运行（校验兼容 + 幂等）-> 冻结运行清单 (QUEUED)"]
-    R1 --> R2["benchmark-worker 领取 -> 调 Paper Agent 内部评测接口（带 epoch）"]
-    R2 --> R3["云端隔离 DSH 执行 -> QA/TASK 规则判分写入逐例结果（5 态）"]
+    R1 --> R2["benchmark-worker 按冻结清单和执行代次启动 Docker 沙箱"]
+    R2 --> R3["沙箱中的 DSH 执行 -> 执行器按 QA/TASK 规则判分并回写逐例结果（5 态）"]
     R3 --> R4{"存在 PENDING_REVIEW？"}
     R4 -- "是" --> R5["REVIEW_REQUIRED -> 管理员查验证据人工复核（复核后锁定）"]
     R5 --> R6["全部复核完成 -> 自动转 COMPLETED"]
@@ -230,7 +231,7 @@ flowchart TD
 
 #### `FR-M1-04` 角色分权与资源越权防护
 * `USER` 仅见本人工作空间，直连 `/api/v1/admin/**` 返回 `403 FORBIDDEN`；`ADMIN` 见本人工作空间 + Benchmark 维护台，跨账户访问任何他人私有资源统一返回 `404 NOT_FOUND`。
-* Spring Security 在每个云端请求独立校验角色与资源归属，不信任前端或本机缓存。
+* 平台在每个云端请求独立校验角色与资源归属，不信任前端或本机缓存。
 
 #### `FR-M1-05` 回环通道安全与断云只读降级
 * 本机 Host 仅监听 `127.0.0.1`，严格校验 `Host`/`Origin` 白名单、本机认证令牌与资源归属。
@@ -247,19 +248,16 @@ flowchart TD
 
 ---
 
-### 模块 M2：Agent 服务挂载、版本分发与生命周期管理
+### 模块 M2：Agent 版本登记、分发与生命周期管理
 
-#### `FR-M2-01` 平台与 Agent 解耦启动及 Nacos 动态发现
-* 平台在论文 Agent 缺席、宕机或 Nacos 未就绪时正常启动，登录、同步投影历史、用例管理与历史报告 `100%` 可用。
-* Nacos 恢复且论文 Agent 注册后，平台在同一进程内自动完成健康与契约检查并恢复目录、分发与评测路由；Agent 异常经 Resilience4j 快速熔断返回 `503 AGENT_UNAVAILABLE`。
+#### `FR-M2-01` 单体平台启动与评测故障隔离
+* 单体 Benchmark 平台与其存储先行启动。评测执行器未就绪或沙箱发生故障时，平台继续提供登录、同步投影历史、用例管理与历史报告。
+* 执行器恢复后继续按冻结清单领取运行，平台保持同一进程。沙箱启动失败或运行器故障按 `FR-M5-04` 处理，逐例异常计入 `INFRA_ERROR`。
 
-#### `FR-M2-02` 云端内部契约、最小权限服务认证与多 Agent 扩展预留
-* 内部接口 `/internal/v1/**`、Nacos（`8848/9848`）及存储端口仅限云端内部服务网络。
-* **最小权限服务身份**：
-  * **平台身份**：可调 `GET /internal/v1/capabilities`、`GET /internal/v1/releases/{releaseId}`；
-  * **`benchmark-worker` 身份**：可调 `PUT/GET /internal/v1/evaluation-runs/{executionId}`、`POST .../cancel`；
-  * 跨身份越权或未认证调用一律返回 `403`。
-* 目录接口（`GET /api/v1/agents`、`GET /api/v1/admin/agents`）统一以 `agentKey + contractVersion` 组织，契约不兼容实例拒绝启用。
+#### `FR-M2-02` 发布登记、沙箱执行授权与多 Agent 扩展
+* 平台通过部署配置和数据库登记 `agentKey`、能力、AgentBundle 与运行镜像。登记或启用发布时校验制品摘要、签名及 `contractVersion`。目录通过 `GET /api/v1/agents` 和 `GET /api/v1/admin/agents` 提供。
+* 平台以冻结清单授予评测执行权限。`benchmark-worker` 仅可领取已授权的运行，访问该运行获准的发布制品、语料和证据，并回写对应的进度、结果与取消状态。跨运行或跨实验越权请求返回 `403 FORBIDDEN`。
+* 客户端访问平台 HTTPS。内部存储和沙箱留在云端，沙箱无对外监听端口。其他 Agent 沿用 `agentKey`、发布制品和运行镜像契约登记。
 
 #### `FR-M2-03` Ed25519 发布签名、双公钥轮换与版本登记切换
 * **拍板基线（DEC-06）**：采用 **Ed25519** 对发布清单（含 `releaseId`、`bundleDigest`、兼容范围、`signingKeyId`）进行数字签名；私钥托管于受控发布流水线或 KMS，绝不落入普通开发者本机或代码库；客户端内置验签公钥并支持**双公钥平滑轮换**（过渡期同时信任新旧公钥以兼容历史会话验签）。
@@ -280,7 +278,7 @@ flowchart TD
 #### M2 验收测试用例
 | 用例编号 | 关联 FR | Given（前置） | When（操作） | Then（预期可量化结果） |
 | --- | --- | --- | --- | --- |
-| `AC-M2-01` | FR-M2-01/02 | Nacos 与 Agent 未启动 | 先启平台查历史与用例；再启 Nacos 与 Agent；并用错误服务身份调 `/internal/v1/evaluation-runs/1` | 平台零重启恢复发现；越权内部调用返回 `403` |
+| `AC-M2-01` | FR-M2-01/02 | 评测执行器未启动，已有历史运行 | 启动平台并登录、查看用例与历史。登记有效发布，启动执行器运行评测，再模拟沙箱启动失败和越权领取 | 平台在同一进程中保持可用。有效运行可执行，沙箱失败记录为基础设施异常，越权领取返回 `403` |
 | `AC-M2-02` | FR-M2-03 | 客户端内置主/备双 Ed25519 公钥 | 分别验证正常签名清单、轮换新私钥签名清单、篡改 1 字节摘要清单 | 前两者验签通过，篡改清单返回 `503 AGENT_UNAVAILABLE` |
 | `AC-M2-03` | FR-M2-04/05 | 客户端有 V1 老会话与排队任务 | (1) 切 V2 为生效版并建新会话；(2) 管理员停用 Agent；(3) 断云回拨系统时钟 10 分钟；(4) 重新启用并回退 V1 | 新会话用 V2 老会话留 V1；停用后网关秒级拒调用且排队置 `CANCELLED`、云端复跑仍可用；回拨 10 分钟触发 `RELEASE_LEASE_EXPIRED`；回退生效 |
 
@@ -402,7 +400,8 @@ flowchart TD
 #### `FR-M5-04` 云端离线隔离运行、用途标记、幂等与 Worker 容错
 * **接口**：`GET/POST /api/v1/admin/benchmark-runs`、`GET .../{id}`、`POST .../{id}/cancel`、`POST .../{id}/rerun`。
 * 支持幂等键（同键同内容复用，同键异内容返 `409 IDEMPOTENCY_CONFLICT`），异步受理返回 `202`；冻结运行清单强制记录 `runPurpose` 与可选 `experimentId`，**常规 `REGRESSION` 运行拒绝未正式发布的 RSI 候选 ID**。
-* `benchmark-worker` 在受限 Linux 容器中经 M2 内部接口调用隔离 DSH（遵守 M4-02 防注入 4 铁律），附 `epoch`、`requestDigest` 与截止时间；过期 `epoch` 不覆盖新记录。
+* `benchmark-worker` 按冻结清单直接启动受限 Docker 沙箱运行 DSH。每次执行使用只读的固定 `wiki/read`、独立工作目录与 CPU/内存限额，禁止直接访问外网。沙箱内 DSH 沿用 `FR-M4-02` 的受控工具与输入隔离规则。Benchmark 与 RSI 复用这条评测链，由执行器按清单提供受控的模型调用。
+* 执行携带 `epoch`、`requestDigest` 与截止时间。执行器按代次回写状态和结果，过期 `epoch` 不覆盖新记录。
 * 取消保留已提交结果并将未执行置 `NOT_RUN`；复跑复制原清单（依赖失效返 `409 REPLAY_DEPENDENCY_UNAVAILABLE` 并列出缺失项）；Worker 失联按租约超时递增 `attempt` 重试（默认上限 2 次，超限置 `INFRA_ERROR`）；`CANCELLING` 超时兜底转 `CANCELLED`。
 
 #### `FR-M5-05` QA/TASK 规则判分细则、证据作用域强鉴权与不可变人工复核
@@ -410,7 +409,7 @@ flowchart TD
 * **自动规则判分细则**：
   * **`QA` 类用例**：校验 ① 必含引用定位匹配（论文 ID + 修订号 + 目标章节/表格/页码）；② 参考要点断言（结构化关键词/正则/必备事实点覆盖）；③ 证据不足题的拒答/缺口声明规则。全部硬规则通过且无歧义 → `PASSED`；明确违背硬规则（引错论文/表号、编造不存在引用、无依据硬答）→ `FAILED`；硬引用通过但开放要点语义边界存疑 → `PENDING_REVIEW`。
   * **`TASK` 类用例**：校验 ① 任务终态须为 `SUCCEEDED`；② 预期产物文件存在、格式与大小合规；③ 必填章节/字段/引用标记规则全部命中。任一硬性终态或结构规则失败 → `FAILED`；结构全过但用例配置声明需内容人工抽检/复核 → `PENDING_REVIEW`，否则 → `PASSED`。
-  * 任何容器崩溃、超时或模型网关 5xx 异常 → `INFRA_ERROR`（不混入通过率分母）。
+  * 容器崩溃、超时或评测模型调用的基础设施故障记为 `INFRA_ERROR`，从通过率分母排除。
 * **统计口径**：逐例按 `(runId, caseVersionId, attempt)` 去重；可判定数 = `PASSED + FAILED`；通过率 = `PASSED / 可判定数`（分母为 0 返 `null` 展示 `—`）；覆盖率 = `可判定数 / 总用例数`；存在 `PENDING_REVIEW` 时运行置 `REVIEW_REQUIRED`，全部复核完毕自动转 `COMPLETED`。
 * **证据作用域强鉴权**：证据读取接口（`GET .../evidence/{evidenceId}`）按 `runPurpose + experimentId + 调用方身份` 鉴权——RSI 优化器凭证**仅允许读所属实验 `RSI_TRAIN` 证据**，访问 `RSI_VAL`/`RSI_TEST` 原始输出或逐例评分细节一律返 `403 FORBIDDEN`。
 * **不可变人工复核**：`PUT .../review` 仅接受 `PENDING_REVIEW` 记录（否则返 `409 INVALID_REVIEW_STATE`），提交判定、理由与操作者审计后永久锁定，实时重算汇总指标。
@@ -432,6 +431,7 @@ flowchart TD
 | `AC-M5-02` | FR-M5-03/04 | 设备离线；两版 Agent | 测不兼容组合、常规 run 传 RSI 候选、幂等异内容、取消、缺依赖复跑、模拟 Worker 失联重试 | 分别返 `422`/拒绝/`409`/留部分结果/`409 REPLAY_DEPENDENCY_UNAVAILABLE`；重试超限标 `INFRA_ERROR` |
 | `AC-M5-03` | FR-M5-05/06 | 含硬规则失败、语义边界存疑、`INFRA_ERROR` 的运行 | (1) 验证自动 5 态分流；(2) 优化器凭证读 `RSI_VAL` 证据；(3) 复核并测二次复核；(4) `REVIEW_REQUIRED` 设基线；(5) 不同条件对照 | (1) 准确分流且通过率不含异常；(2) 返 `403`；(3) 首次转 `COMPLETED` 二次返 `409`；(4) 设基线被拒；(5) 列差异不给涨跌结论 |
 | `AC-M5-04` | FR-M5-07 | 含多条件分组与分母为 0 的运行 | 核对 3 类 ECharts 图表、点击筛选与主题切换 | 数值与表格 `100%` 一致、分母为 0 显示 `—`、分组断开、点击筛选与主题重绘准确 |
+| `AC-M5-05` | FR-M5-04 | 两次并行的 Docker 沙箱运行 | 检查固定语料、外网访问、资源限额及工作目录隔离。模拟其中一次超时重领，再回写上一代次的结果 | 语料只读、外网访问被拒绝、资源和工作目录各自隔离。另一次运行照常结束，上一代次的结果不覆盖当前记录 |
 
 ---
 
@@ -522,8 +522,8 @@ flowchart TD
 | --- | --- | --- |
 | **本机 Host RPC**（UI ↔ Host，回环认证） | M4 / M6 | `conversations.list`、`conversations.create`、`messages.list`、`messages.submit`、`files.import`、`files.list`、`tasks.submit`、`jobs.get`、`jobs.subscribe`、`jobs.cancel`、`artifacts.list`、`artifacts.open`（以及本机评价/同步/模型设置/缓存清理桥接） |
 | **云端对外普通接口**（Host ↔ Platform HTTPS） | M1–M4 / M6 | 认证与设备：`GET /api/v1/auth/csrf`、`POST /api/v1/auth/login`、`GET /api/v1/me`、`POST /api/v1/devices`、`POST /api/v1/auth/logout`；目录与语料：`GET /api/v1/agents`、`GET /api/v1/agents/{k}/release-manifest`、`GET /api/v1/agents/{k}/corpora`、`GET /api/v1/corpora/{id}/revisions/{rev}/snapshot`、`GET /api/v1/papers`；同步与反馈：`POST /api/v1/workspaces/{id}/sync/uploads`、`POST .../sync/operations`、`GET .../sync/events`、`GET .../sync/items/{itemId}/download`、`PUT /api/v1/workspaces/{id}/feedback/{messageId}`；**默认模型网关（方案 C）**：`POST /api/v1/model-gateway/chat/completions`、`GET /api/v1/model-gateway/quota` |
-| **云端管理员接口**（`/api/v1/admin/**`，Spring Security `ADMIN`） | M2 / M3 / M5 / M6 | Agent 与发布：`GET /agents`、`POST/GET /agents/{k}/releases`、`PUT /agents/{k}/availability`、`PUT /agents/{k}/active-release`、`GET/PUT /agents/{k}/corpora`；语料：`GET/POST /corpora`、`POST /corpora/{id}/revisions`、`PUT /corpora/{id}/active-revision`；用例与评测集：`GET/POST /benchmark-cases`、`GET /benchmark-cases/{id}`、`POST /benchmark-cases/{id}/versions`、`GET/PUT /benchmark-case-versions/{id}`、`POST .../submit`、`PUT .../review`、`GET/POST /benchmark-suites`、`POST /benchmark-suites/{id}/versions`、`GET /benchmark-suite-versions/{id}`；运行与对照：`GET/POST /benchmark-runs`、`GET .../{id}`、`POST .../{id}/cancel`、`POST .../{id}/rerun`、`GET .../{id}/report`、`GET .../{id}/results`、`GET .../{id}/results/{rid}/evidence/{eid}`、`PUT .../{id}/results/{rid}/review`、`GET /benchmark-baselines`、`PUT /benchmark-baselines/{k}/suites/{svid}`、`GET /benchmark-comparisons`、`GET /benchmark-metrics/trend`；反馈与 RSI：`GET /feedback`、`POST /feedback/{id}/benchmark-case`、`POST/GET /rsi-experiments`、`GET /rsi-experiments/{id}`、`POST /rsi-experiments/{id}/cancel` |
-| **云端内部微服务接口**（内网服务身份鉴权） | M2 / M5 | `GET /internal/v1/capabilities`、`GET /internal/v1/releases/{releaseId}`（限平台身份）；`PUT/GET /internal/v1/evaluation-runs/{executionId}`、`POST .../cancel`（限 `benchmark-worker` 身份） |
+| **云端管理员接口**（`/api/v1/admin/**`，仅限 `ADMIN`） | M2 / M3 / M5 / M6 | Agent 与发布：`GET /agents`、`POST/GET /agents/{k}/releases`、`PUT /agents/{k}/availability`、`PUT /agents/{k}/active-release`、`GET/PUT /agents/{k}/corpora`；语料：`GET/POST /corpora`、`POST /corpora/{id}/revisions`、`PUT /corpora/{id}/active-revision`；用例与评测集：`GET/POST /benchmark-cases`、`GET /benchmark-cases/{id}`、`POST /benchmark-cases/{id}/versions`、`GET/PUT /benchmark-case-versions/{id}`、`POST .../submit`、`PUT .../review`、`GET/POST /benchmark-suites`、`POST /benchmark-suites/{id}/versions`、`GET /benchmark-suite-versions/{id}`；运行与对照：`GET/POST /benchmark-runs`、`GET .../{id}`、`POST .../{id}/cancel`、`POST .../{id}/rerun`、`GET .../{id}/report`、`GET .../{id}/results`、`GET .../{id}/results/{rid}/evidence/{eid}`、`PUT .../{id}/results/{rid}/review`、`GET /benchmark-baselines`、`PUT /benchmark-baselines/{k}/suites/{svid}`、`GET /benchmark-comparisons`、`GET /benchmark-metrics/trend`；反馈与 RSI：`GET /feedback`、`POST /feedback/{id}/benchmark-case`、`POST/GET /rsi-experiments`、`GET /rsi-experiments/{id}`、`POST /rsi-experiments/{id}/cancel` |
+| **平台与执行器的沙箱契约** | M2 / M5 / M6 | 执行器领取包含发布或候选、镜像、模型、语料、评测集、用途和权限的冻结清单。按执行代次和时限调度、取消并回写进度及结果。RSI 候选限所属实验执行 |
 
 ### 6.2 统一错误码与重试策略规范（`application/problem+json`）
 
@@ -541,7 +541,7 @@ flowchart TD
 | `413` / `415` | `FILE_TOO_LARGE` / `UNSUPPORTED_FILE_TYPE` | 导入单文件 > 20 MB、工作空间 > 500 MB 或非白名单/伪装类型 | 否 | M4 |
 | `422` | `CORPUS_SOURCE_MISMATCH` / `AGENT_SUITE_INCOMPATIBLE` | 越库来源、Agent 与评测集不兼容、非法评测集、RSI 三集重复/预算不足/Target 越界、非白名单 BYOK URL | 否（修正配置） | M3, M4, M5, M6 |
 | `429` | `QUEUE_FULL` / `MODEL_QUOTA_EXCEEDED` | 本机等待队列已满 / 平台模型网关个人配额或限流超限 | 队列满可退避重试；配额超限提示等待或切高级端点 | M4 |
-| `503` | `AGENT_UNAVAILABLE` | 运行器不可用、Ed25519 验签/摘要失败、云端 Agent 微服务失联 | 仅网络瞬断可有限重试；验签失败严禁重试 | M2, M4 |
+| `503` | `AGENT_UNAVAILABLE` | 本机运行器不可用，或 AgentBundle 验签、摘要、兼容性检查失败 | 仅网络瞬断可有限重试，制品校验失败应更换或重新获取制品 | M2, M4 |
 
 ---
 
@@ -550,7 +550,7 @@ flowchart TD
 ### 7.1 性能、容量与资源隔离基线
 * **首期压测模型**：预置 **100 个账号**，以 **20 个活跃客户端持续 15 分钟**压测云端平台（混合配比：约 60% 目录与历史投影读取、20% 同步与反馈、20% 管理员维护台查询；测试报告记录吞吐与硬件规格）。
 * **硬性 SLA**：云端目录与历史读取 **P95 ≤ 1 秒**，服务端 **5xx = 0%**；对象上传按字节吞吐单独测量；模型网关转发附加延迟 P95 ≤ 100 ms（不含上游模型首字时间）；云端离线评测吞吐独立校准。
-* **线上/离线隔离**：Agent 停用、响应超时及离线 RSI 实验运行期间，平台核心线上路径 P95 不劣化。
+* **线上/离线隔离**：Agent 停用、沙箱启动失败或超时、并发评测及 RSI 实验运行期间，平台核心线上路径 P95 不劣化。
 
 ### 7.2 全局契约与并发写一致性
 * 全局 ID 为字符串 UUID；时间统一 UTC ISO 8601；列表统一游标分页（`items` + 可选 `nextCursor`）；兼容演进仅增可选字段。
@@ -558,14 +558,14 @@ flowchart TD
 
 ### 7.3 安全、可观测性与治理合规
 * **数据主权**：原始文件、完整会话、完整 DSH 日志、设备凭据与可选 BYOK API Key 只留本机；云端模型网关严格无状态零落盘正文。
-* **可观测性与审计**：Actuator/Micrometer 关联 `requestId`、`jobId`、`deviceId`、`releaseId`，重点采集**本机启动时延、队列与失败原因、模型网关配额与延迟、同步重试与冲突、评测覆盖率、RSI 预算消耗**；日志零私有正文、零凭据；全量业务治理操作入审计表。
+* **可观测性与审计**：平台监控关联 `requestId`、`jobId`、`deviceId`、`releaseId`，重点采集**本机启动时延、队列与失败原因、模型网关配额与延迟、同步重试与冲突、评测覆盖率、RSI 预算消耗**；日志零私有正文、零凭据；全量业务治理操作入审计表。
 * **开源与许可**：自有代码 `PolyForm Strict 1.0.0`；`vendor/dsh/` 锁定官方提交并保持 `dsh-mirror` 纯净，确需打补丁须评审确认后在独立补丁分支显式引用；第三方论文语料与 ARIS 适配 Skill（`LICENSE-ARIS` 及相关 `NOTICE.md`）按原有版权声明随包保留。
 
 ### 7.4 端到端 6 大整体验收场景
 1. **双端本机闭环**：Windows 安装版 + Linux `dsh web` 完成安装、登录、四大论文任务（含默认网关与本机模型切换）、授权同步、取消、重启恢复与 SQLite 升级备份。
 2. **双账户隔离与幂等**：两账户 + 两设备验证同名文件隔离、切换账户清理、越权 ID 拦截、断线重传、并发冲突与撤销共享。
 3. **双角色与外观一致**：验证 `USER`/`ADMIN` 权限边界，以及宿主主题/字体切换后全部界面与 ECharts 同步更新。
-4. **微服务解耦与停用**：Agent 缺席先启平台 → Nacos 动态挂载 → 升级 → 停用（含网关秒级熔断与消排队）→ 回退，平台零重启。
+4. **容器隔离与发布**：评测执行器未就绪时先启动平台并查阅历史。验证受限 Docker 沙箱执行和故障隔离，再完成版本登记、升级、停用和回退。停用触发网关秒级拒绝与本机待执行任务取消，平台保持同一进程，历史报告和已授权复跑可用。
 5. **多语料与双入口回归**：两份语料 + 多评测集 + 两版论文 Agent 完成双入口、基线对照与知识库升级后原配置复跑。
 6. **端到端 RSI 进化**：授权点踩（含模型归因核验）→ 脱敏建题 → 至少 2 轮 RSI 迭代（含 0 退化守卫与防泄漏反向审计）→ 独立测试对照 → 人工采用转 Ed25519 签名发布 → 客户端新旧会话核验 → 一键回退。
 
