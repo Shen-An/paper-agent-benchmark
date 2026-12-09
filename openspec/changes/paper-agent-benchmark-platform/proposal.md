@@ -14,7 +14,7 @@
 ### 首期交付范围
 
 1. **客户端和本机执行。** Windows 提供桌面安装入口并使用 Web 技术渲染界面。Linux 用本机 DSH Web 和浏览器。用同一 DSH 插件承载 React 页面，直接复用 DSH 已提供的控件、布局及主题。Benchmark 通过侧栏和主面板插槽接入，图表使用 ECharts。Windows 原型参考社区 DSH Desktop Next，独立 Electron 备选承载同一套 DSH Web 插件。用户工作空间的问答、文件处理和写作均由所在设备上的 DSH 执行。[客户端调研](design.md#dsh-插件与桌面载体调研)
-2. **Spring Cloud 微服务。** Spring Boot Benchmark 平台与独立的 Java 论文 Agent 微服务通过 Spring Cloud Alibaba、Nacos 和版本化契约集成。Agent 服务提供能力、发布分发及隔离评测接入。客户端连接云端 API 获取授权和版本配置，用户任务由客户端本机受理。其他 Agent 预留 `agentKey`、版本和能力契约。[系统架构](architecture.md)
+2. **容器化平台与沙箱隔离。** 云端采用容器化部署的单体 Spring Boot 平台（管理账号、Agent 发布目录、知识库、评测与 RSI 记录），不再引入微服务与 Nacos 注册中心；云端离线评测与并发 runtime 隔离直接由受限 Docker 沙箱容器承担（只读挂载固定 `wiki/read`、禁止联网）。客户端连接云端 API 获取授权和版本配置，用户任务由客户端本机受理。其他 Agent 预留 `agentKey`、版本与容器镜像契约。[系统架构](architecture.md)
 3. **本机工作空间与云端数据。** 本机保存完整会话、选中的原始资料、任务及产物。云端保存账户、权限、共享知识库、Agent 版本和评测数据。同步经允许的业务记录和用户明确选中的资料或产物，展示待同步、冲突和拒绝状态。反馈进入云端前预览共享内容，维护者按权限审核和脱敏。
 4. **多知识库。** TransferAttack Wiki 是首个只读语料来源。可登记兼容库并独立发布修订。本机会话和任务选择一个绑定知识库并固定修订。历史引用、云端用例和报告能追溯原语料。
 5. **Benchmark 和 RSI。** 管理员可按 Agent 查不同评测集，或按评测集对照论文 Agent 的发布版本。维护台提供审核、发布、运行、取消、复跑、证据复核、基线对照及 ECharts 图表。评测执行器以冻结语料和审核证据运行。RSI 参考 ARSI WikiSkill，将获准的失败案例转为训练用例，用候选版本优化论文 Agent 的行为 Prompt 和 Skill。独立测试后由管理员采用或回退。工具实现由工程发布管理。[维护台](design.md#benchmark-维护台) · [首期优化范围](design.md#首期优化范围)
@@ -26,7 +26,7 @@
 - 在 Windows 安装版和 Linux 本机 DSH Web 中分别完成一次带引用问答和一次本机文件到论文草稿的任务。确认 DSH 进程与文件读写在本机，安装、重启、取消及历史恢复可用。
 - 两个应用账户分别处理同名文件。切换账户、交叉使用资源标识及访问未授权路径时，工作空间仍隔离。故障和超时有明确终态，重复提交及同步重试不产生重复任务或副本。
 - 验证普通用户只能操作自己的工作空间，管理员可从 DSH 侧栏进入 Benchmark 插件面板。切换 DSH 的浅色、深色和字体设置后，面板、弹窗和图表随宿主更新。私有资料默认保留在本机。上传选定副本并经历断线重试后，仅批准的数据进入云端。跨设备可看到已同步内容，原设备仍可查询本机历史。
-- 在论文 Agent 微服务缺席时启动平台，随后经 Nacos 挂载、升级、停用和回退。平台保留登录、用例管理与历史报告。客户端收到停用状态或执行许可到期时拒绝新的本机任务，取消尚未开始的任务。已有会话和历史报告保留原执行版本。
+- 在评测沙箱未就绪或停用状态下启动平台，随后完成论文 Agent 版本登记、升级、停用和回退。平台保留登录、用例管理与历史报告。客户端收到停用状态或执行许可到期时拒绝新的本机任务，取消尚未开始的任务。已有会话和历史报告保留原执行版本。
 - 以两份知识库和多个评测集验证语料切换及双入口。使用论文 Agent 的两个发布版本在同一冻结评测集上完成对照，从原配置复跑，并核对 ECharts 图表与报告一致。
 - 从一次经授权的错误引用反馈开始，完成审核、至少两轮 RSI 候选迭代、独立测试、采用及回退。确认每次操作生效后，客户端新会话使用对应的获准版本，旧答案和报告仍可追溯。
 
@@ -34,7 +34,7 @@
 
 ### New Capabilities
 
-- `agent-access` — 客户端接入、角色、论文问答及 Spring Cloud 服务契约。
+- `agent-access` — 客户端接入、角色、论文问答及容器化发布契约。
 - `workspace-execution` — 本机工作空间、任务隔离、结果恢复及同步。
 - `paper-knowledge` — 本机可用的冻结语料、知识库更新和引用。
 - `benchmark-evaluation` — 用例审核、隔离运行、证据及版本对比。
@@ -44,14 +44,14 @@
 
 ## Impact
 
-新增 DSH 插件载体、客户端本机运行模块、云端平台与独立论文 Agent 微服务。客户端应用元数据拟采用 SQLite，DSH 会话采用原生持久化。云端用 MySQL 8.4、Redis 和 S3 兼容对象存储，Java 服务使用 Maven。客户端本机操作和云端 API 分开定义。[详细设计](design.md) · [接口与端口](development/agent-access/api.md)
+新增 DSH 插件载体、客户端本机运行模块、容器化 Spring Boot 平台与 Docker 评测沙箱。客户端应用元数据拟采用 SQLite，DSH 会话采用原生持久化。云端用 MySQL 8.4、Redis 和 S3 兼容对象存储，Java 服务使用 Maven。客户端本机操作和云端 API 分开定义。[详细设计](design.md) · [接口与端口](development/agent-access/api.md)
 
 ### 总文档影响
 
 | 归并位置 | 目标章节与验收条件 |
 | --- | --- |
 | `openspec/specs/<能力>/spec.md` | 归并上述五项能力。以两端本机执行、工作空间隔离、同步恢复、冻结评测及回退为验收依据。 |
-| `openspec/design/agent-access/architecture.md` | 归并经实机验证的插件或桌面壳、Java 模块、Nacos 挂载与各端数据归属。 |
-| `openspec/development/agent-access/api.md` | 归并客户端本机接口、云端鉴权和同步、Agent 内部契约及开发端口，以契约测试与端到端联调为准。 |
+| `openspec/design/agent-access/architecture.md` | 归并经实机验证的插件或桌面壳、单体 Spring 模块、Docker 沙箱隔离与各端数据归属。 |
+| `openspec/development/agent-access/api.md` | 归并客户端本机接口、云端鉴权和同步、评测沙箱契约及开发端口，以契约测试与端到端联调为准。 |
 
 [TransferAttack Wiki](https://github.com/vjp2964ztn-cyber/transferattack-wiki) · [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) · [ARSI](https://github.com/ARSI-LAB/ARSI)

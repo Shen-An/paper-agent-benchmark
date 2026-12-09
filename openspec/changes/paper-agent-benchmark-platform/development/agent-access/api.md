@@ -8,12 +8,11 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 | --- | --- | --- |
 | Linux DSH Web | `127.0.0.1:3080` | `dsh web` 本机入口，可覆盖或用 `--port 0` 分配测试端口。 |
 | Windows DSH 桌面宿主 | 本机回环动态端口 | 由桌面壳和私有 IPC 协商；生产 UI 从已打包资产加载。独立 Electron 备选启动同一 DSH Web Host，并加载同一插件面板。 |
-| Spring Boot Benchmark | `8080` | 本地联调云端 HTTPS/API，接口测试用 `http://localhost:8080/api/v1`。 |
-| Java 论文 Agent 微服务 | `8081` | 平台经 Nacos 发现，服务身份访问 `/internal/v1`。 |
-| Nacos | `8848` / `9848` | Compose 内部服务注册及 gRPC。控制台需要时绑定 `127.0.0.1:8849`。 |
+| Spring Boot Benchmark | `8080` | 本地联调云端 HTTPS/API（单体容器化平台），接口测试用 `http://localhost:8080/api/v1`。 |
+| Docker 评测沙箱 | 无对外监听端口 | 由 Benchmark / RSI 执行器按需拉起受限容器（只读挂载 `wiki/read`、禁网、并发隔离）。 |
 | MySQL / Redis / 对象存储 | `3306` / `6379` / `8333` | Compose 内部。客户端 SQLite 和 DSH 会话目录不监听端口。 |
 
-生产客户端通过平台 HTTPS 访问云端，DSH Host 绑定本机回环。客户端不加入 Nacos 服务网段。[Nacos 端口说明](https://nacos.io/en/docs/latest/manual/admin/deployment/deployment-overview/)
+生产客户端通过平台 HTTPS 访问云端，DSH Host 绑定本机回环。云端不再部署 Nacos 或独立 Agent 微服务。
 
 ## 通用约定
 
@@ -74,19 +73,11 @@ React 通过 Host 发起共享或撤销并查看同步状态。Host 本机保留
 
 本机先在事务中持久化待同步操作，再发起云端请求。服务器按账户、设备和 `clientOpId` 去重，并在确认前核验上传对象。撤销后停止签发新的下载授权，旧授权按短有效期失效。云端历史投影和已共享副本可跨设备查阅。正在执行的本机任务、访问路径、完整 DSH 日志和凭据只由原设备管理。
 
-## 论文 Agent 微服务内部接口
+## 评测执行器与 Docker 沙箱契约
 
-| 方法与路径 | 请求 | 响应 |
-| --- | --- | --- |
-| `GET /internal/v1/capabilities` | 平台服务身份 | Agent 标识、接口版本和能力 |
-| `GET /internal/v1/releases/{releaseId}` | 平台服务身份和发布标识 | 签名发布清单及制品引用 |
-| `PUT /internal/v1/evaluation-runs/{executionId}` | 评测执行器身份、已登记发布 ID 或已校验的实验候选 ID、冻结用例与语料、执行代次及截止时间 | 幂等受理结果 |
-| `GET /internal/v1/evaluation-runs/{executionId}` | 评测执行器身份和执行 ID | 状态、判定输入及证据引用 |
-| `POST /internal/v1/evaluation-runs/{executionId}/cancel` | 评测执行器身份与执行代次 | 取消受理状态 |
+Benchmark 执行器与 RSI 执行器通过冻结运行清单直接调度受限 Docker 沙箱（只读挂载固定 `wiki/read`、禁用外网、独立工作目录、执行代次与截止时间）。常规评测使用已登记发布制品，RSI 候选仅在所属实验的授权沙箱中运行。过期执行代次的结果不覆盖现有记录，用例和证据来源须在清单授权范围内。本机任务经本机接口受理。
 
-Benchmark 执行器领取云端清单，调用论文 Agent 微服务调度隔离 DSH。常规评测指定已登记发布，RSI 候选仅在所属实验的授权执行中可用。内部评测保留执行代次与时限。重复提交按代次与请求摘要核对，过期代次的结果不覆盖现有记录。用例和证据来源须在清单授权范围内。本机任务经本机接口受理。
-
-## Agent 挂载与知识库绑定
+## Agent 版本与知识库绑定
 
 | 方法与路径 | 请求 | 响应 |
 | --- | --- | --- |
@@ -111,7 +102,7 @@ Benchmark 执行器领取云端清单，调用论文 Agent 微服务调度隔离
 
 ## Benchmark 插件接入
 
-Benchmark 面板经 DSH 本机 Host 访问下列 Spring Boot 管理接口。UI 发送声明过的业务操作及参数，Host 校验本机身份、按固定映射调用平台 HTTPS API，并持有账户会话及 CSRF 令牌。Spring Security 对每个 `/api/v1/admin/**` 调用独立校验角色。插件据此显示已登录状态、权限错误或重试入口。Windows 和 Linux 复用同一份接口，Nacos 与 Java Agent 内部接口留在云端服务网络。
+Benchmark 面板经 DSH 本机 Host 访问下列 Spring Boot 管理接口。UI 发送声明过的业务操作及参数，Host 校验本机身份、按固定映射调用平台 HTTPS API，并持有账户会话及 CSRF 令牌。Spring Security 对每个 `/api/v1/admin/**` 调用独立校验角色。插件据此显示已登录状态、权限错误或重试入口。Windows 和 Linux 复用同一份接口，Docker 评测沙箱与内部存储留在云端容器网络。
 
 ## Benchmark 用例编写与审核
 

@@ -4,8 +4,8 @@ ARSI 上游的 DSH WikiSkill、Harness² 和 GEPA 示例通过 `application.agen
 
 | 路径 | 当前入口 |
 | --- | --- |
-| `services/benchmark-platform/platform-app/` | 独立 Spring Boot 平台，开发端口 `8080`。 |
-| `services/agents/paper-agent/paper-agent-app/` | 独立 Spring Cloud 论文 Agent 进程，开发端口 `8081`。两个 Java 进程均包含 Nacos Discovery 依赖。 |
+| `services/benchmark-platform/platform-app/` | 单体 Spring Boot 平台容器入口，开发端口 `8080`（不再引入 Nacos/微服务）。 |
+| `services/agents/paper-agent/paper-agent-app/` | 早期骨架保留目录（开发端口 `8081`）；后续阶段 4 将收敛至单体 Spring Boot 平台发布，不再启用 Spring Cloud / Nacos。 |
 | `services/agents/paper-agent/` | 论文 Agent 的 `AGENTS.md`、`.dsh/skills/` 和 AgentBundle 模板。 |
 | `clients/dsh-plugin/` | DSH Cordis 开发预览，用于验证侧栏和主面板插槽。 |
 | `wiki/transferattack-wiki/wiki/` | 本机 TransferAttack Wiki 语料根，版本由项目的 Wiki 来源清单固定。 |
@@ -27,7 +27,7 @@ java -jar services/benchmark-platform/platform-app/target/platform-app-0.1.0-SNA
 java -jar services/agents/paper-agent/paper-agent-app/target/paper-agent-app-0.1.0-SNAPSHOT.jar
 ```
 
-服务默认监听本机回环，分别用 `curl -fsS http://127.0.0.1:8080/actuator/health` 和 `curl -fsS http://127.0.0.1:8081/actuator/health` 检查。Nacos 联调时设置 `NACOS_DISCOVERY_ENABLED=true` 与 `NACOS_SERVER_ADDR`，并按目标环境配置鉴权和可达的服务地址。
+服务默认监听本机回环，分别用 `curl -fsS http://127.0.0.1:8080/actuator/health` 和 `curl -fsS http://127.0.0.1:8081/actuator/health` 检查。云端已收敛为单体 Spring Boot + Docker 容器化隔离，不再进行 Nacos 联调。
 
 ## 加载 DSH 原型插件
 
@@ -56,7 +56,7 @@ node workers/rsi/validate.mjs
 
 本机论文语料可用 `node wiki/bootstrap.mjs` 准备。接入真实评测时，Benchmark 按冻结的语料修订提供已获准材料，WikiSkill 的 Memory 在实验目录保存训练经验。当前骨架的 `target.yaml` 仅开放 Bundle 的 Skill 目录。首期实现还需将论文 Agent 的行为 Prompt 接入 DSH、Target 和提议器。[本机知识库](../../wiki/README.md) · [首期优化范围](../../openspec/changes/paper-agent-benchmark-platform/design.md#首期优化范围)
 
-后续集成由 Benchmark 执行器用冻结的论文用例评估候选，再将逐例结果与证据映射为 ARSI `Measurement`。Evaluator 在桥接尚未接通时会拒绝执行。DSH 模型调用、Nacos 联调及真实候选评测按首期任务验收。[设计与任务](../../openspec/changes/paper-agent-benchmark-platform/tasks.md)
+后续集成由 Benchmark 执行器在受限 Docker 沙箱中用冻结的论文用例评估候选，再将逐例结果与证据映射为 ARSI `Measurement`。Evaluator 在桥接尚未接通时会拒绝执行。DSH 模型调用、Docker 沙箱隔离及真实候选评测按分阶段任务验收。[设计与任务](../../openspec/changes/paper-agent-benchmark-platform/tasks.md)
 
 ## 验证记录
 

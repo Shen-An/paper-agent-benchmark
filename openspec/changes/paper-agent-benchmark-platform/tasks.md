@@ -4,8 +4,8 @@
 
 - [ ] 1.1 用同一个最小 Cordis 插件在社区版 Next Windows 安装包和匹配的 Linux 本机 DSH Web 挂载 React 主面板。验证 DSH 共享组件、原生 Benchmark 侧栏和主面板、浅色与深色主题、ECharts 和本机 Host 认证。用测试文件和受控 DSH profile 核对本机文件选择、任务执行、卸载和重启恢复。记录实际制品与兼容版本，按[载体决定条件](design.md#dsh-插件与桌面载体调研)选定 Windows 桌面壳和 Linux 页面入口。
 - [ ] 1.2 实现选定的客户端载体和 React 业务外壳，验证普通用户工作空间入口、管理员维护台、离线/连接状态及兼容性提示。独立 Electron 路径启用时，验证它启动兼容的 DSH Web Host 并加载同一个插件。
-- [ ] 1.3 独立构建平台和论文 Agent 两个 Maven 工程。用空库及含已有数据的 MySQL 验证编号 SQL，联调 Redis、对象存储，启动平台并校验登录和历史读取。
-- [ ] 1.4 通过 Nacos 挂载 Java 论文 Agent，验证发布清单、版本化契约、健康检查、停用和回退。覆盖 Agent 宕机、Nacos 延迟启动及重连，确认平台持续提供历史和用例管理。
+- [ ] 1.3 构建容器化单体 Spring Boot 平台工程。用空库及含已有数据的 MySQL 验证编号 SQL，联调 Redis、对象存储，启动平台并校验登录和历史读取。
+- [ ] 1.4 搭建并验证 Docker 评测沙箱的文件系统（只读挂载 `wiki/read`）、禁网与并发 runtime 隔离性；验证平台在不依赖在线沙箱时独立运行，并完成版本登记、升级、停用与回退。
 - [ ] 1.5 交付[本机与云端 API](development/agent-access/api.md)约定的契约，验证从 DSH 面板经 Host 调用 Spring Boot 管理接口、设备绑定、账号切换、云端 CSRF 和管理权限、本机进度订阅及回环授权。
 
 ## 2. 论文知识库和问答

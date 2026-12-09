@@ -83,37 +83,31 @@ flowchart TB
         Local --> LocalData
     end
 
-    subgraph Cloud["云端 · Java Spring Cloud 微服务与评测进程"]
-        Platform["Spring Boot Benchmark 平台<br/>Spring Security · 账号与权限"]
-        Agent["Spring Boot 论文 Agent 微服务<br/>能力、版本与评测调度"]
-        Nacos["Nacos · 注册与发现"]
+    subgraph Cloud["云端 · Spring Boot 平台与 Docker 沙箱容器"]
+        Platform["Spring Boot Benchmark 平台<br/>Spring Security · 账号、版本与评测管理"]
         Data[("MySQL · Redis · 对象存储")]
         Bench["Benchmark 评测执行器"]
         RSI["ARSI RSI 执行器"]
-        Eval["隔离 DSH · 云端用例执行"]
+        Eval["Docker 隔离沙箱 · 固定只读 Wiki · 禁网 DSH"]
         Platform --> Data
-        Platform -.->|"发现服务"| Nacos
-        Agent -.->|"注册服务"| Nacos
-        Platform -->|"版本化内部 API"| Agent
         Platform <-->|"评测清单与报告"| Bench
         Platform -->|"实验配置"| RSI
         RSI -->|"提交 Prompt / Skill 候选"| Bench
-        Bench -->|"提交评测用例"| Agent
-        Agent --> Eval
+        Bench -->|"启动隔离容器运行用例"| Eval
     end
 
     Host -->|"HTTPS · 登录、授权同步与维护台"| Platform
     Wiki["TransferAttack Wiki"] -->|"导入固定语料修订"| Platform
 ~~~
 
-客户端通过 HTTPS 访问 Spring Boot 平台，管理员接口由 Spring Security 校验角色。Nacos 和 Agent 评测接口位于云端内部服务网络。普通用户的论文问答与文件任务由本机 DSH 执行。
+客户端通过 HTTPS 访问 Spring Boot 平台，管理员接口由 Spring Security 校验角色。云端采用**单体 Spring Boot 平台 + Docker 沙箱容器化隔离**，不再引入 Nacos 或微服务拆分。普通用户的论文问答与文件任务由本机 DSH 执行。
 
 | 部分 | 职责 |
 | --- | --- |
 | DSH 客户端插件 | 提供论文工作空间和 Benchmark 面板，复用 DSH 的 React 组件和主题。用户任务在本机 DSH 进程执行，SQLite 保存本机任务和同步状态。 |
-| Spring Boot Benchmark 平台 | 管理账号与权限、知识库、评测集、运行报告和 RSI 实验。MySQL 保存业务记录，Redis 支持缓存与通知，对象存储保存获准的资料和证据。 |
-| Java 论文 Agent 微服务 | 经 Spring Cloud Alibaba 和 Nacos 接入平台，提供能力与版本信息，并为云端评测启动隔离的 DSH 实例。论文 Agent 独立部署、升级和停用。 |
-| Benchmark 与 RSI 执行器 | Benchmark 执行器组织做题、判分和记录证据。RSI 执行器根据训练结果生成候选，再交给同一条评测链比较。 |
+| Spring Boot Benchmark 平台 | 容器化部署的单体后端，统一管理账号与权限、Agent 目录与发布版本、知识库、评测集、运行报告和 RSI 实验。MySQL 保存业务记录，Redis 支持缓存与通知，对象存储保存获准的资料和证据。 |
+| Docker 沙箱与评测执行器 | Benchmark 执行器按冻结清单拉起受限 Docker 沙箱容器（只读挂载固定 `wiki/read`、禁止联网、并发 runtime 隔离），运行隔离 DSH 实例、判分并记录证据。 |
+| ARSI RSI 执行器 | 与 Docker 沙箱联调，根据训练结果生成 Prompt / Skill 候选，经同一评测链验证后交付平台发布。 |
 
 客户端以插件形式装入 DSH。云端可以沿版本化接口接入其他 Agent 服务。每个 Agent 有独立标识和版本，平台按它的能力、所用语料和评测条件匹配题目。具备兼容条件的 Agent 可以做同一套题，再比较结果。[系统架构与目录](openspec/changes/paper-agent-benchmark-platform/architecture.md)
 
