@@ -62,5 +62,6 @@ node workers/rsi/validate.mjs
 
 - 两个 Java 工程通过 Maven `verify`。启动打包后的 JAR，各自的 `/actuator/health` 返回 `UP`。
 - Linux DSH `0.2.2-rc.5` 在隔离 profile 安装预览包，认证后的 Web 响应包含该插件的启动记录。侧栏点击、页面渲染和 Windows 联调待实机验证。
-- 用与 ARSI 依赖相同的 AgentBundle `0.0.2` SDK 校验论文 Bundle，并在 Linux DSH `0.2.2-rc.5` 隔离 profile 安装。DSH 从安装后的 Bundle 发现并逐项读取了全部 81 个 Skill。共享指令随启动加载，Skill 正文在调用时加载。工作区出现同名 Skill 时仍使用 Bundle 版本。`node wiki/bootstrap.mjs` 验证了本机 OKF 固定修订，五篇归档论文的索引、速览和 PDF 文件均可定位。[论文 Skill 与执行依赖](../../services/agents/paper-agent/README.md#执行工具)
-- 静态检查核对了 WikiSkill 的 Evaluator 绑定及三组用例互斥。完整 ARSI Runtime 的 Recipe 加载和外部研究工具待联调。
+- 用 ARSI 锁文件固定修订的 AgentBundle SDK 校验论文 Bundle，并在 Linux DSH `0.2.2-rc.5` 隔离 profile 试装。DSH 逐项读取了 81 个 Skill 正文，也通过运行时文件系统读取了已安装的脚本、LaTeX 与海报模板、证明审计资料和评审连接器。共享指令随启动加载，Skill 正文在调用时加载。`node wiki/bootstrap.mjs` 核对了本机 OKF 固定修订。[论文 Skill 与执行依赖](../../services/agents/paper-agent/README.md#执行工具)
+- `cx_verify.py --selftest` 通过 121 项引文比对检查。用合成资料验证了实验清单的种子展开与阶段依赖、评审停止判定、离线 HTML 渲染和 Overleaf 凭据保护。两个评审 MCP 连接器通过本机模拟 API 检查。
+- 静态检查核对了 WikiSkill 的 Evaluator 绑定及三组用例互斥。完整 ARSI Runtime 的 Recipe 加载，以及真实评审、联网引文核验、编译、Overleaf 和远程实验待联调。

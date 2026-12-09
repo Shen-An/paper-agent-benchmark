@@ -1,9 +1,249 @@
 ---
 name: result-to-claim
-description: 用实际实验产物判断研究主张能否成立，并给出证据范围与需要补做的验证。
+description: Use when experiments complete to judge what claims the results support, what they don't, and what evidence is still missing. Codex MCP evaluates results against intended claims and routes to next action (pivot, supplement, or confirm). Use after experiments finish — before writing the paper or running ablations.
+argument-hint: "[experiment-description-or-wandb-run]"
 ---
 
-1. 逐项列出拟写主张、依赖的条件、预期指标和基线。先从原始数据或结果表核对数值、统计口径和运行编号，再查看解释文字。
-2. 查有无合适的对照、能否排除明显混杂、是否覆盖声称的范围。把 Wiki 的论文结果与本项目实验分开标明。
-3. 给每条主张标记支持、部分支持、缺证据或结果冲突，附实际结果位置及理由。条件不足时给出较窄的表述和具体补证建议。
-4. 输出可供 `paper-plan`、`paper-write` 或独立评审引用的主张与证据。外部评审启用时记录实际采用的评审意见，保留原始证据。
+# Result-to-Claim Gate
+
+> **Before each reviewer slot**, follow [Selectable Reviewers](../shared-references/reviewer-backends.md).
+> Resolve the selected workspace route, preserving this slot's scope,
+> evidence, review tier, and session independence. Use the enabled tool and
+> returned identity. Codex parameter examples apply to that route.
+> Forward explicit reviewer overrides to child skills.
+
+
+> 🔒 **Do not wrap this skill in `/loop`, `/schedule`, or `CronCreate`.** It is
+> verdict-bearing — it judges whether results support a claim. Re-running that
+> verdict on a wall-clock timer adds no new signal (the verdict changes only
+> when the *results* change, not when the clock ticks). What you actually want
+> to schedule is the *external wait that precedes it* — experiments done → then
+> run this gate **once**. See
+> [`shared-references/external-cadence.md`](../shared-references/external-cadence.md).
+
+Experiments produce numbers; this gate decides what those numbers *mean*. Collect results from available sources, get a Codex judgment, then auto-route based on the verdict.
+
+## Context: $ARGUMENTS
+
+## When to Use
+
+- After a set of experiments completes (main results, not just sanity checks)
+- Before committing to claims in a paper or review response
+- When results are ambiguous and you need an objective second opinion
+
+## Workflow
+
+### Step 1: Collect Results
+
+Gather experiment data from whatever sources are available in the project:
+
+1. **W&B** (preferred): `wandb.Api().run("<entity>/<project>/<run_id>").history()` — metrics, training curves, comparisons
+2. **EXPERIMENT_LOG.md**: full results table with baselines and verdicts
+3. **EXPERIMENT_TRACKER.md**: check which experiments are DONE vs still running
+4. **Log files**: `ssh server "tail -100 /path/to/training.log"` if no other source
+5. **`idea-stage/docs/research_contract.md`** (legacy fallback: `docs/research_contract.md`): intended claims and experiment design
+
+Assemble the key information:
+- What experiments were run (method, dataset, config)
+- Main metrics and baseline comparisons (deltas)
+- The intended claim these experiments were designed to test
+- Any known confounds or caveats
+
+### Step 1.5: Deterministic evidence pre-check (before spending a Codex call)
+
+For every claim that cites a specific number + a source file, verify the evidence
+*exists* mechanically — no model call — to catch **hallucinated evidence** before
+the jury runs (see [`shared-references/evidence-precheck.md`](../shared-references/evidence-precheck.md)).
+
+**1. Build the claims list.** From the cited numbers and their result files, write
+`[{"id", "value", "source"}, ...]` to `.aris/claims.json` (`source` is the result
+file/glob relative to the project root; `value` is the cited number or string).
+
+**2. Run the pre-check — this is a real step, not a suggestion.** Execute the block
+below (resolver per integration-contract §2, **Policy B**: warn-and-skip if the helper
+is unresolved — never block the audit):
+
+```bash
+# Policy B = warn-and-skip: nothing here may abort the audit. cd is non-fatal, the
+# helper run is explicitly non-blocking, no pipefail-fragile pipe.
+cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)" 2>/dev/null || true
+EVIDENCE_CHECK="$ARIS_RESOURCES/tools/evidence_check.py"
+[ -f "$EVIDENCE_CHECK" ] || EVIDENCE_CHECK=""
+
+mkdir -p .aris
+if [ -n "$EVIDENCE_CHECK" ]; then
+    # NB: evidence_check exits 1 when it FINDS hallucinated evidence (value_not_found /
+    # path_missing) — that is the useful signal, NOT a failure. So judge success by
+    # whether valid JSON was produced, never by exit code. `|| true` keeps set -e calm.
+    python3 "$EVIDENCE_CHECK" . --batch .aris/claims.json > .aris/evidence_precheck.json 2>.aris/evidence_precheck.err || true
+    if [ -s .aris/evidence_precheck.json ] && python3 -c "import json,sys;json.load(open('.aris/evidence_precheck.json'))" 2>/dev/null; then
+        cat .aris/evidence_precheck.json
+    else
+        echo "WARN: evidence_check produced no valid output (see .aris/evidence_precheck.err);" >&2
+        echo "      pre-check skipped (Policy B); the Codex jury still runs." >&2
+    fi
+else
+    echo "      Pre-check skipped (Policy B); the Codex jury still runs. Fix: rerun" >&2
+fi
+```
+
+The output is `{"results": [{id, value, source, status, ...}], "summary": {status: n}}`
+with `status ∈ {verified, value_not_found, path_missing, unparseable}`.
+
+**3. Act on the statuses.** Any claim returned `value_not_found` or `path_missing` is
+**hallucinated evidence** — mark it `claim_supported: no` with
+`integrity_status: evidence_not_found` immediately; do NOT spend a Codex call defending a
+number that isn't in the data. `unparseable` claims (no usable value/source) just go to
+the jury normally.
+
+**4. Carry the per-claim status into Step 2.** Feed a small
+`evidence pre-check: <id> → verified | value_not_found | path_missing | unparseable`
+table (from `.aris/evidence_precheck.json`) into the Step-2 Codex prompt so the jury knows
+which claims have real evidence to read. If the pre-check was skipped (helper unresolved),
+say so in that slot rather than omitting it.
+
+`verified` here means only that the cited evidence **exists** — whether it
+**supports** the claim is still the Codex jury's call in Step 2 (a deterministic
+gate DRIVES, it does not ACQUIT).
+
+### Step 2: Codex Judgment
+
+Send the collected results to Codex for objective evaluation. Include ONLY claims that passed the Step 1.5 pre-check — claims already terminally rejected (`evidence_not_found`) keep their deterministic verdict and are NOT re-litigated here:
+
+> Resolve this reviewer slot first; the following is the `backend=codex` example.
+
+```
+mcp__codex__codex:
+  model: gpt-6-astra
+  config: {"model_reasoning_effort": "ultra"}
+  prompt: |
+    RESULT-TO-CLAIM EVALUATION
+
+    I need you to judge whether experimental results support the intended claim.
+
+    Intended claim: [the claim these experiments test]
+
+    Experiments run:
+    [list experiments with method, dataset, metrics]
+
+    Results:
+    [paste key numbers, comparison deltas, significance]
+
+    Evidence pre-check (deterministic, from Step 1.5):
+    [per-claim: <id> → verified | value_not_found | path_missing.
+     A value_not_found/path_missing means the cited number is NOT in its result
+     file — treat that claim as having no evidence; do not defend it. `verified`
+     means the number exists in the file — YOU still judge whether it supports
+     the claim.]
+
+    Baselines:
+    [baseline numbers and sources — reproduced or from paper]
+
+    Known caveats:
+    [any confounding factors, limited datasets, missing comparisons]
+
+    Please evaluate:
+    1. claim_supported: yes | partial | no
+    2. what_results_support: what the data actually shows
+    3. what_results_dont_support: where the data falls short of the claim
+    4. missing_evidence: specific evidence gaps
+    5. suggested_claim_revision: if the claim should be strengthened, weakened, or reframed
+    6. next_experiments_needed: specific experiments to fill gaps (if any)
+    7. confidence: high | medium | low
+
+    Be honest. Do not inflate claims beyond what the data supports.
+    A single positive result on one dataset does not support a general claim.
+```
+
+### Step 3: Parse and Normalize
+
+Extract structured fields from Codex response:
+
+```markdown
+- claim_supported: yes | partial | no
+- what_results_support: "..."
+- what_results_dont_support: "..."
+- missing_evidence: "..."
+- suggested_claim_revision: "..."
+- next_experiments_needed: "..."
+- confidence: high | medium | low
+```
+
+### Step 3.5: Check Experiment Integrity (if audit exists)
+
+**Skip this step if `EXPERIMENT_AUDIT.json` does not exist.**
+
+```
+if EXPERIMENT_AUDIT.json exists:
+    read integrity_status from file
+    attach to verdict output:
+        integrity_status: pass | warn | fail
+
+    if integrity_status == "fail":
+        append to verdict: "[INTEGRITY CONCERN] — audit found issues, see EXPERIMENT_AUDIT.md"
+        downgrade confidence to "low" regardless of Codex judgment
+
+    if integrity_status == "warn":
+        append to verdict: "[INTEGRITY: WARN] — audit flagged potential issues"
+else:
+    integrity_status = "unavailable"
+    verdict is labeled "provisional — no integrity audit run"
+    (this does NOT block anything — pipeline continues normally)
+```
+
+See `shared-references/experiment-integrity.md` for the full integrity protocol.
+
+### Step 4: Route Based on Verdict
+
+#### `no` — Claim not supported
+
+1. Record postmortem in findings.md (Research Findings section):
+   - What was tested, what failed, hypotheses for why
+   - Constraints for future attempts (what NOT to try again)
+2. Update AGENTS.md Pipeline Status
+3. Decide whether to pivot to next idea from IDEA_CANDIDATES.md or try an alternative approach
+
+#### `partial` — Claim partially supported
+
+1. Update the working claim to reflect what IS supported
+2. Record the gap in findings.md
+3. Design and run supplementary experiments to fill evidence gaps
+4. Re-run result-to-claim after supplementary experiments complete
+5. **Multiple rounds of `partial` on the same claim** → record analysis in findings.md, consider whether to narrow the claim scope or switch ideas
+
+#### `yes` — Claim supported
+
+1. Record confirmed claim in project notes
+2. If ablation studies are incomplete → trigger `/ablation-planner`
+3. If all evidence is in → ready for paper writing
+
+### Step 5: Record experiment and claim relationships
+
+Create or refresh a workspace experiment record with the real run ID,
+code/data/config versions, artifact paths and the bound Wiki revision used
+for baselines. Associate the judged claim and the exact controlled results.
+
+- `yes`: record `supports` for the precise claim version, with effect,
+  uncertainty, baseline and coverage.
+- `partial`: record the supported part and remaining obligation separately.
+  A failed parameter regime becomes a specific open question.
+- `no`: record `invalidates` only for the tested assumption or claim scope.
+  Retain reproducible failure conditions and the reason for updating the Idea.
+
+Link the outcome to the existing Idea ID and preserve previous outcomes.
+Keep proof status distinct from empirical support. When an OKF update is
+requested, hand the manifest and locators to [research-wiki](../research-wiki/SKILL.md)
+for a reviewed draft.
+
+## Rules
+
+- **Codex is the judge, not CC.** CC collects evidence and routes; Codex evaluates. This prevents post-hoc rationalization.
+- Do not inflate claims beyond what the data supports. If Codex says "partial", do not round up to "yes".
+- A single positive result on one dataset does not support a general claim. Be honest about scope.
+- If `confidence` is low, treat the judgment as inconclusive and add experiments rather than committing to a claim.
+- **Fail closed if the reviewer is unavailable.** If the Codex call fails, first walk the capability fallback chain in `shared-references/reviewer-routing.md` (`gpt-6-astra`+`ultra` → `gpt-6-astra`+`xhigh`, then the model capability fallbacks with `gpt-6.1-sol`+`xhigh` first, capability errors only). If no allowed pair succeeds: write `CLAIMS_FROM_RESULTS.md` containing ONLY the first line `verdict: REVIEW_UNAVAILABLE` (a machine-checkable gate for pipeline callers), record the same in findings.md, and STOP — CC never substitutes its own claim judgment (a loop can drive, never acquit; `acceptance-gate.md`). Downstream steps (wiki `add_experiment` edges, ablation-planner, paper claims) must not consume a run without a Codex verdict. Exception: the deterministic evidence pre-check (Step 1.5) may still terminally mark a claim `claim_supported: no` for hallucinated evidence — a deterministic rejection needs no reviewer; only SUPPORTIVE or ambiguous outcomes require one.
+- Always record the verdict and reasoning in findings.md, regardless of outcome.
+
+## Review Tracing
+
+After each `mcp__codex__codex` or `mcp__codex__codex-reply` reviewer call, save the trace following `shared-references/review-tracing.md` (Policy C — forensic; never silently skip). Use `save_trace.sh` (resolved per the chain in `shared-references/integration-contract.md` §2) or write files directly to `.aris/traces/<skill>/<date>_run<NN>/`. Respect the `--- trace:` parameter (default: `full`).

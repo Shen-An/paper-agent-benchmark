@@ -1,9 +1,29 @@
 ---
 name: analyze-results
-description: 分析用户授权的实验结果和表格，比较配置或种子并报告可复核的统计量。
+description: Analyze ML experiment results, compute statistics, generate comparison tables and insights. Use when user says "analyze results", "compare", or needs to interpret experimental data.
+argument-hint: "[results-path-or-description]"
 ---
 
-1. 找到本次选定的结果文件、运行编号和配置。核对指标含义、单位、方向、数据划分、样本量和种子。检查失败、缺失、重复和异常组。
-2. 对设置一致的组按声明口径汇总。多种子时列评估次数、均值和离散程度，必要时附每组数值。百分点与相对比例各自标明，并给出比较基准。
-3. 将结果与 Wiki 论文对照时说明双方的设置、预算和取值位置。条件不同的只报告各自结果，标明造成不可比的字段。
-4. 交付带运行编号和数据文件定位的对照表。区分观察到的现象、解释和待验证假设，把可进入稿件的判断交给 `result-to-claim`。
+# Analyze Experiment Results
+
+Analyze: $ARGUMENTS
+
+## Workflow
+
+### Step 1: Locate Results
+Find all relevant JSON/CSV result files:
+- Check `figures/`, `results/`, or project-specific output directories
+- Parse JSON results into structured data
+
+### Step 2: Read the measurements in context
+Identify the metric, units and run conditions. For comparisons, align the dataset and settings and show both values. Report a difference in the metric’s units (percentage points for rates). Use relative change when the baseline and metric make the ratio meaningful.
+
+### Step 3: Statistical Analysis
+- If multiple seeds: report mean +/- std, check reproducibility
+- If sweeping a parameter: identify trends (monotonic, U-shaped, plateau)
+- Flag outliers or suspicious results
+
+### Step 4: Answer the research question
+Lead with the measured result and identify the file or run it came from. Use a table when comparing configurations or seeds. Distinguish a measured trend from a proposed explanation. Suggest a follow-up experiment when it would resolve a question the data leaves open.
+
+If the finding changes a conclusion in the project notes or experiment report, propose the corresponding update.
