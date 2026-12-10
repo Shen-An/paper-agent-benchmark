@@ -6,8 +6,8 @@
 
 | 编号 | 阶段 | 可独立验收的交付 | 父需求及任务 | 前置子需求 | Spec Kit 规格与状态 |
 | --- | --- | --- | --- | --- | --- |
-| R01 | 1 | DSH 插件挂载与 Benchmark 后台预览。在本机 DSH Web 通过侧栏打开主面板，看到后台静态内容。 | [DSH 插件展示前后台预览](specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)，任务 1.1 | — | [spec.md](../../../specs/001-dsh-benchmark-console/spec.md) · 待实现 |
-| R02 | 1 | 论文 Agent 前台预览。在同一插件中分别打开工作空间前台和 Benchmark 后台，看到各自的内容。 | [DSH 插件展示前后台预览](specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)，任务 1.1 | R01 | [spec.md](../../../specs/002-dsh-workspace-preview/spec.md) · 待实现 |
+| R01 | 1 | DSH 插件挂载与 Benchmark 后台预览。在锁定版 DSH Web 装载项目插件，从宿主侧栏打开主面板，看到 Benchmark 标题和静态评测区域。 | [DSH 插件展示前后台预览](specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)，任务 1.1 的挂载与后台预览 | — | [spec.md](../../../specs/001-dsh-benchmark-console/spec.md) · [plan.md](../../../specs/001-dsh-benchmark-console/plan.md) · 待实现 |
+| R02 | 1 | 论文 Agent 前台预览。在 R01 的同一插件和主面板中打开工作空间，看到标题与静态问答区域，再切回 Benchmark 后台并看到 R01 的预览。 | [DSH 插件展示前后台预览](specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)，任务 1.1 的前台预览与切换 | R01 | [spec.md](../../../specs/002-dsh-workspace-preview/spec.md) · [plan.md](../../../specs/002-dsh-workspace-preview/plan.md) · 待实现 |
 | R03 | 2 | Docker 沙箱隔离。用冻结样例运行 DSH，检查语料只读、禁止直接访问外网、资源限额、并发目录隔离和失败清理。 | [云端评测与用户设备隔离](specs/benchmark-evaluation/spec.md#requirement-云端评测与用户设备隔离)、[Agent 入口与发布契约](specs/agent-access/spec.md#requirement-统一的-agent-入口与容器化发布契约)，任务 1.4 | — | 待规格 |
 | R04 | 3 | RSI 评测集划分。固定训练、验证和独立测试用例及修订，用重复成员和未授权读取验证证据隔离。 | [RSI 评测用途和证据隔离](specs/benchmark-evaluation/spec.md#requirement-rsi-评测用途和证据隔离)，任务 4.3 | — | 待规格 |
 | R05 | 3 | ARSI 候选评测接入。用同一 Docker 评测链评价基线与 Prompt 或 Skill 候选，核对 Target 校验、模型调用和证据映射。 | [多轮离线改进](specs/agent-improvement/spec.md#requirement-从失败样本运行多轮离线改进)，任务 5.2、5.3 的候选范围 | R03、R04 | 待规格 |
@@ -34,7 +34,7 @@
 
 ## 整体验收
 
-- **阶段 1** 在本机 DSH Web 宿主装载插件，从宿主侧栏依次打开论文 Agent 前台与 Benchmark 后台，确认两页都显示预览内容。在同版官方 Windows DSH Desktop 完成插槽挂载与宿主主题两项冒烟。账号权限、本机任务、评测与 RSI 随各自子需求验收。
+- **阶段 1** 在本机 DSH Web 装载插件，从宿主侧栏进入同一主面板，打开论文 Agent 前台再切回 Benchmark 后台。记录 DSH 版本、插件提交、两页截图、控制台与主题联动检查结果。在同版官方 Windows DSH Desktop 完成插槽挂载与宿主主题两项冒烟。账号权限、本机任务、评测与 RSI 随各自子需求验收。
 - **全项目** 在对应子需求交付后验证双端的本机执行和同步、知识库更新与评测复跑、授权反馈到 RSI 采用及回退、并发容量和评测对照。容量以 R07、R13 和 R16 为基础，统一按任务 6.4 验收。[整体验收任务](tasks.md#6-整体验收)
 
 ## 总文档影响
