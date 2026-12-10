@@ -46,7 +46,7 @@ $$
 
 首期从能核查的条件做起，例如引用是否指向指定论文和表格、回答是否涵盖参考要点、任务是否交付所需文件。证据有争议或规则难以判定的题进入人工复核。报告保留每题的判定、理由和证据，方便成员回到原文检查。
 
-**是否引入 LLM as Judge 仍待决定。** 它可以作为开放式题目的候选评分方式，例如判断一份文献对照是否覆盖关键差异。可以先用人工判定过的样例检查模型评分的一致性和稳定性，再决定用在哪些题上。[评测设计](openspec/changes/paper-agent-benchmark-platform/design.md#benchmark-维护台)
+**LLM as Judge 首期不参与正式判分（已决定，非待定）。** 正式判定统一用可核查规则 + 人工复核；模型裁判只在离线阶段用人工标注过的样例测一致性与稳定性，结论用于后续迭代，不进入通过率。[判分策略](openspec/changes/paper-agent-benchmark-platform/design.md#benchmark-维护台) · [决策基线 DEC-04](docs/requirements/SRS_detailed_requirements.md#81-已拍板执行基线团队已确认纳入正式需求)
 
 ## 在 DSH 里怎么用
 
@@ -99,6 +99,7 @@ flowchart TB
 | --- | --- |
 | DSH 客户端插件 | 提供论文工作空间和 Benchmark 面板，复用 DSH 的 React 组件和主题。用户任务在本机 DSH 进程执行，SQLite 保存本机任务和同步状态。 |
 | Spring Boot 单体 Benchmark 平台 | 统一管理账号与权限、Agent 目录与发布版本、知识库、评测集、运行报告和 RSI 实验。MySQL 保存业务记录，Redis 支持缓存与通知，对象存储保存获准的资料和证据。 |
+| 平台模型透传模块 | 同一个平台应用内的受控转发，只做鉴权、按人配额、停用熔断和转发，不落盘提问与回答正文。用户也可切本机 `127.0.0.1` 模型或白名单自备 Key。 |
 | Docker 沙箱与评测执行器 | 执行器按冻结清单启动受限 Docker 沙箱，只读挂载固定 `wiki/read`，禁止直接访问外网，并隔离并发运行的 DSH 实例。执行器判分并回写证据。 |
 | ARSI RSI 执行器 | 与 Docker 沙箱联调，根据训练结果生成 Prompt / Skill 候选，经同一评测链验证后交付平台发布。 |
 
