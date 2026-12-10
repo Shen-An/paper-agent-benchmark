@@ -47,10 +47,10 @@ flowchart LR
 
 Paper Agent 的插件代码放在仓库根目录的 `packages/`，按宿主使用的 Cordis 配置放在 `profiles/`。DSH `0.2.2-rc.5` 通过官方插件管理和配置覆盖入口加载两者，`vendor/dsh/` 提供锁定的官方运行时源码。[DSH 组合包与配置层](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/docs/architecture.zh.md#profile-与组合包) · [官方 CLI 参考](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/cli/reference/README.zh.md)
 
-- R01 将现有预览原型迁到 `packages/dsh-plugin/`。沿用包名 `@paper-agent/dsh-benchmark-preview`、Host 出口 `.`、Browser 出口 `./client` 和 `dsh.client.platform: web`。`dsh.bundle.patch` 指向随包交付的 `cordis.patch.yml`，负责安装注册及 Web 和 Desktop 共用的默认值。R02 在同一个包内增加前台预览。[现有插件清单](../../../clients/dsh-plugin/package.json) · [R01 规格](../../../specs/001-dsh-benchmark-console/spec.md)
-- `profiles/web/cordis.patch.yml` 存放阶段 1 的项目 Web 覆盖配置，启动时通过 `--patch` 显式加载。DSH 依次应用组合包、运行时 profile 补丁、home 补丁和项目覆盖。覆盖条目通过 `id` 定位，更新 `config` 时提供该条目所需的完整配置。插件安装记录、运行时依赖、设备偏好及凭据由 `$DSH_HOME` 或系统凭据库管理。[配置层顺序与检查命令](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/cli/reference/README.zh.md)
+- R01 将现有预览原型整理成 `packages/` 下的外部插件包。包内 `src/client/` 存放客户端源码，包根存放 `package.json` 和随包交付的 `cordis.patch.yml`。沿用包名 `@paper-agent/dsh-benchmark-preview`、Host 出口 `.`、Browser 出口 `./client` 和 `dsh.client.platform: web`。Browser 出口指向客户端入口或其构建产物，`dsh.bundle.patch` 指向包内注册补丁。R02 在同一个包内增加前台预览。[现有插件清单](../../../clients/dsh-plugin/package.json) · [R01 规格](../../../specs/001-dsh-benchmark-console/spec.md)
+- 项目级 Cordis 覆盖放在仓库根目录的 `profiles/`，Web 启动命令通过 `--patch` 显式加载。DSH 依次应用组合包、运行时 profile 补丁、home 补丁和项目覆盖。覆盖条目通过 `id` 定位，更新 `config` 时提供该条目所需的完整配置。插件安装记录、运行时依赖、设备偏好及凭据由 `$DSH_HOME` 或系统凭据库管理。[配置层顺序与检查命令](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/cli/reference/README.zh.md)
 
-R01 实施后，用锁定版 DSH 和 `PATH` 上的 `pnpm`，从仓库根目录在临时 DSH home 运行下列命令。`--dump-config` 会显示生效条目及其来源。
+下列命令使用 `packages/dsh-plugin/` 和 `profiles/web/cordis.patch.yml` 作为示例。R01 实施后，用锁定版 DSH 和 `PATH` 上的 `pnpm`，从仓库根目录在临时 DSH home 按实际路径运行。`--dump-config` 会显示生效条目及其来源。
 
 ```bash
 export DSH_HOME="$(mktemp -d)"
@@ -59,7 +59,7 @@ dsh --profile web --patch "$PWD/profiles/web/cordis.patch.yml" --dump-config
 dsh --profile web --patch "$PWD/profiles/web/cordis.patch.yml" --no-open --host 127.0.0.1 --port 0
 ```
 
-用 DSH `0.2.2-rc.5` 在临时目录验证了这一布局。`--dump-config` 显示了外部插件条目和项目覆盖来源，Host 插件读取到覆盖值，DSH Web 首页返回 HTTP 200。阶段 1 按 R01 和 Task 1.0 验收侧栏、主面板和 Windows 安装版。[R01 验收](../../../specs/001-dsh-benchmark-console/spec.md#4-功能需求与用例)
+用 DSH `0.2.2-rc.5` 在临时目录验证了外部插件链接和项目配置覆盖。`--dump-config` 显示了外部插件条目和项目覆盖来源，Host 插件读取到覆盖值，DSH Web 首页返回 HTTP 200。阶段 1 按 R01 和 Task 1.0 验收侧栏、主面板和 Windows 安装版。[R01 验收](../../../specs/001-dsh-benchmark-console/spec.md#4-功能需求与用例)
 
 首次启动官方 Windows Desktop 会初始化 `desktop` profile。完全退出应用后，用安装版自带的 `dsh plugin --profile desktop add <插件包>` 安装插件制品，再打开 Desktop 验证。共用注册由包内组合补丁提供，桌面本机覆盖由运行时的 `$DSH_HOME/profiles/desktop/cordis.patch.yml` 管理。[官方 Desktop 插件管理](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/desktop/README.zh.md#bundled-command-runtime)
 
@@ -105,15 +105,16 @@ paper-agent-benchmark/
 │       │   │   └── charts/                     Benchmark 的 ECharts 图表
 │       │   └── styles/                         DSH 主题变量与业务组件样式
 │       └── tests/
-├── packages/
-│   └── dsh-plugin/
+├── packages/                                  项目插件包
+│   └── dsh-plugin/                            插件包目录示例
 │       ├── package.json                       Cordis 组合包和 dsh.client 声明
 │       ├── cordis.patch.yml                   安装注册和共用默认值
-│       ├── index.js                          阶段 1 Host 激活入口
-│       └── client.js                         阶段 1 Browser 侧栏与主面板入口
-├── profiles/
-│   └── web/
-│       └── cordis.patch.yml                   由 Web CLI 显式加载的项目配置
+│       ├── index.js                           Host 激活入口示例
+│       └── src/
+│           └── client/                        客户端源码，含侧栏和主面板
+├── profiles/                                  项目级 Cordis 配置
+│   └── web/                                   Web 覆盖目录示例
+│       └── cordis.patch.yml                   由 Web CLI 显式加载的配置示例
 ├── clients/
 │   ├── local-runtime/
 │   │   └── src/

@@ -14,15 +14,15 @@
 
 ## 2. 架构
 
-使用项目锁定的 DSH `0.2.2-rc.5`。R01 将 `clients/dsh-plugin/` 的预览原型迁到 `packages/dsh-plugin/`，交付包含 Host 和 Browser 入口的外部插件包。包内 Cordis 补丁负责安装注册和共用默认值，项目 Web 覆盖放在 `profiles/web/cordis.patch.yml`。维护者从仓库根目录将插件链接到临时 DSH home 的 `web` profile，通过 `dsh --profile web --patch` 显式传入项目配置。[插件目录与启动命令](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
+使用项目锁定的 DSH `0.2.2-rc.5`。R01 将 `clients/dsh-plugin/` 的预览原型整理为 `packages/` 下的外部插件包。客户端源码放在包内的 `src/client/`，包清单与随包注册补丁放在包根，项目 Web 覆盖放在仓库根目录的 `profiles/`。架构以 `packages/dsh-plugin/` 和 `profiles/web/cordis.patch.yml` 为例。维护者按实际路径将插件链接到临时 DSH home 的 `web` profile，通过 `dsh --profile web --patch` 显式传入覆盖文件。[插件与配置目录示例](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
 
 Browser 模块复用宿主 React，两页通过 `--dsw-*` 变量沿用宿主主题和字体。切换视图时保留同一个 `AppShell` 主面板实例。[阶段 1 页面设计](../../docs/design/phase1-dsh-benchmark-plugin.md#模块)
 
 ```mermaid
 flowchart TB
-    profiles["项目 Web 覆盖 · profiles/web/cordis.patch.yml"]
+    profiles["项目 Web 覆盖 · profiles/"]
     host["本机 DSH Host"]
-    plugin["项目 Cordis 插件包 · packages/dsh-plugin"]
+    plugin["项目 Cordis 插件包 · packages/"]
     subgraph web["DSH Web 浏览器界面"]
         entry["Browser 入口"]
         sidebar["宿主侧栏 · sidebar.panellist"]
