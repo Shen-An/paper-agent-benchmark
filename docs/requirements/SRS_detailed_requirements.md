@@ -1,9 +1,9 @@
-# Paper Agent Benchmark 详细需求规格说明书（SRS v2.0）
+# Paper Agent Benchmark 详细需求规格说明书（SRS v2.1）
 
 | 文档属性 | 内容 |
 | --- | --- |
-| **文档版本** | v2.0（云端架构与当前 OpenSpec 的 Spring Boot 单体平台和 Docker 沙箱方案对齐） |
-| **需求细化基线** | `main@57ab8422e2`（含 81 项论文研究 Skill 按需加载） |
+| **文档版本** | v2.1（与 OpenSpec 的 Spring Boot 单体平台、Docker 沙箱、阶段化子需求与方案 C 模型网关章节对齐） |
+| **需求细化基线** | `main@167055983690`（含 81 项论文研究 Skill 按需加载） |
 | **上位规格依据** | [proposal.md](../../openspec/changes/paper-agent-benchmark-platform/proposal.md)、[architecture.md](../../openspec/changes/paper-agent-benchmark-platform/architecture.md)、[design.md](../../openspec/changes/paper-agent-benchmark-platform/design.md)、[api.md](../../openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md)、[tasks.md](../../openspec/changes/paper-agent-benchmark-platform/tasks.md)、[论文 Agent Skills](../../services/agents/paper-agent/README.md) 及 5 份能力 `spec.md` |
 | **配套阅读版** | [产品需求文档（人类友好阅读版）](PRD_human_readable.md) |
 | **适用读者** | 后端/前端/客户端研发工程师、测试/QA 工程师、算法/RSI 工程师、后续 Spec Kit 小需求拆分与评审 |
@@ -66,7 +66,7 @@ Paper Agent Benchmark 是一个面向科研论文场景的**「本机执行助�
 
 | 存储载体 | 核心实体 / 表 | 关键字段与约束 | 隔离与持久化规则 |
 | --- | --- | --- | --- |
-| **本机 SQLite**（单写 + WAL） | `local_workspace_meta` | `workspaceId`、`accountId`、`deviceId`、`schemaVersion`、`importedTotalBytes`、`modelEndpointMode` | 按 `(accountId, deviceId)` 物理隔离独立数据库；升级迁移前自动一致备份 |
+| **本机 SQLite**（单写 + WAL） | `local_workspace_meta` | `workspaceId`、`accountId`、`deviceId`、`schemaVersion`、`importedTotalBytes`、`modelMode` | 按 `(accountId, deviceId)` 物理隔离独立数据库；升级迁移前自动一致备份；`modelMode` 取值 `PLATFORM_GATEWAY`／`LOCAL_ENDPOINT`／`BYOK`，与 `local_message_meta` 同名字段保持一致 |
 | **本机 SQLite** | `local_conversation` | `conversationId`(UUID)、`agentKey`、`releaseId`、`corpusId`、`corpusRevisionId`、`dshSessionId`、`dshWorkdir`、`createdAt` | 创建时冻结 `releaseId` 与 `corpusRevisionId`；恢复依赖原 `DSH_HOME` 与 `dshSessionId` |
 | **本机 SQLite** | `local_message_meta` | `messageId`、`conversationId`、`releaseId`、`corpusRevisionId`、`modelMode`、`modelProvider`、`modelId`、`citationsJson` | 每条回答记录实际执行版本与实际模型来源，支撑反馈归因 |
 | **本机 SQLite** | `local_file` | `fileId`(UUID)、`workspaceId`、`displayName`、`mimeType`、`sizeBytes`、`sha256`、`relPath`(仅内部用) | 仅暴露 `fileId`，响应严禁泄露物理路径；总大小受 500 MB 上限约束 |
@@ -81,7 +81,7 @@ Paper Agent Benchmark 是一个面向科研论文场景的**「本机执行助�
 | 核心实体 / 表 | 关键字段与业务约束 | 不可变性 / 保留规则 |
 | --- | --- | --- |
 | `user_account`、`user_role`、`workspace`、`client_device` | `userId`、`username`、`role`(`USER`/`ADMIN`)、`workspaceId`、`deviceId`、`installId` | 首期预置账号；设备按 `(userId, installId)` 绑定 |
-| `model_quota_usage`（云端模型网关） | `userId`、`periodKey`、`inputTokens`、`outputTokens`、`requestCount`、`modelId` | **仅存元数据用量与限额，严禁落盘任何用户 Prompt 或模型响应正文** |
+| `model_quota_usage`（云端模型网关） | `principalType`(`USER`/`WORKER`)、`userId`/`executorId`、`periodKey`、`inputTokens`、`outputTokens`、`requestCount`、`modelId` | **仅存元数据用量与限额，严禁落盘任何用户 Prompt 或模型响应正文**；用户配额与评测/RSI 执行器配额分开核算，互不占用 |
 | `agent_registration`、`agent_release`、`agent_corpus_binding` | `agentKey`、`enabled`、`releaseId`、`activeReleaseId`、`bundleDigest`、评测镜像摘要、`signature`(Ed25519)、`signingKeyId`、`contractVersion`、`corpusId`、`isDefault`、`versionLock` | 按发布制品登记。启停和版本切换写入 `release_audit`，支持双公钥轮换，使用乐观锁防并发覆盖 |
 | `corpus_source`、`corpus_revision`、`paper_source` | `corpusId`、`adapterType`、`gitSha`、`revisionId`、`importStatus`、`snapshotObjectKey`、`snapshotSha256`、`licenseScope`、`isActive` | 仅 `VALIDATED` 可激活；历史修订与快照按保留策略保留以支持复跑 |
 | `workspace_sync_item`、`workspace_sync_event`、`answer_feedback` | `itemId`、`workspaceId`、`deviceId`、`clientOpId`、`resourceVersion`、`objectKey`、`sha256`、`consentScope`、`status`、`rating`、`messageId`、`modelMode`、`modelProvider`、`modelId` | `answer_feedback` 以 `(workspaceId, messageId)` 唯一；记录实际模型用于归因；未提交暂存对象按 24h 清理 |
@@ -210,7 +210,7 @@ flowchart TD
 ### 模块 M1：客户端载体、认证授权与角色入口
 
 #### `FR-M1-01` 双端客户端载体、实机准入条件与插件安全装载
-* **拍板基线（DEC-01）**：Windows x64 首选在 `Task 1.1` 实机验证社区 `DSH-NEXT-2.0.24-next` 安装包，若以下 **5 项硬准入条件**全部通过即沿用，任一项遇不可绕过阻断则切换为项目自带 Electron 壳启动兼容 DSH Web Host：
+* **拍板基线（DEC-01）**：Windows x64 用社区 `DSH-NEXT-2.0.24-next` 安装包实机验证。**完整 5 项硬准入在 `R20`（阶段 4，`Task 1.6`）执行**；阶段 1 先执行 `Task 1.0` 的 2 项冒烟（第 1、2 项），冒烟失败当周切 Electron 壳，不留到阶段 4 才发现载体不可用。若以下 **5 项硬准入条件**全部通过即沿用，任一项遇不可绕过阻断则切换为项目自带 Electron 壳启动兼容 DSH Web Host：
   1. 最小 Cordis 插件成功注册 `sidebar.panellist` 与 `main` 插槽；
   2. 宿主 React、共享 UI 组件与 `--dsw-*` 明暗主题/字体联动正常；
   3. ECharts 图表正常渲染、缩放与销毁；
@@ -516,12 +516,12 @@ flowchart TD
 
 ## 6. 接口契约索引与错误码规范
 
-### 6.1 接口总索引（100% 对齐 `api.md` + 方案 C 模型网关扩展）
+### 6.1 接口总索引（100% 对齐 `api.md`，含方案 C 模型网关与许可心跳章节）
 
 | 所属平面 | 归属模块 | 接口列表 |
 | --- | --- | --- |
 | **本机 Host RPC**（UI ↔ Host，回环认证） | M4 / M6 | `conversations.list`、`conversations.create`、`messages.list`、`messages.submit`、`files.import`、`files.list`、`tasks.submit`、`jobs.get`、`jobs.subscribe`、`jobs.cancel`、`artifacts.list`、`artifacts.open`（以及本机评价/同步/模型设置/缓存清理桥接） |
-| **云端对外普通接口**（Host ↔ Platform HTTPS） | M1–M4 / M6 | 认证与设备：`GET /api/v1/auth/csrf`、`POST /api/v1/auth/login`、`GET /api/v1/me`、`POST /api/v1/devices`、`POST /api/v1/auth/logout`；目录与语料：`GET /api/v1/agents`、`GET /api/v1/agents/{k}/release-manifest`、`GET /api/v1/agents/{k}/corpora`、`GET /api/v1/corpora/{id}/revisions/{rev}/snapshot`、`GET /api/v1/papers`；同步与反馈：`POST /api/v1/workspaces/{id}/sync/uploads`、`POST .../sync/operations`、`GET .../sync/events`、`GET .../sync/items/{itemId}/download`、`PUT /api/v1/workspaces/{id}/feedback/{messageId}`；**默认模型网关（方案 C）**：`POST /api/v1/model-gateway/chat/completions`、`GET /api/v1/model-gateway/quota` |
+| **云端对外普通接口**（Host ↔ Platform HTTPS） | M1–M4 / M6 | 认证与设备：`GET /api/v1/auth/csrf`、`POST /api/v1/auth/login`、`GET /api/v1/me`、`POST /api/v1/devices`、`POST /api/v1/auth/logout`；目录与语料：`GET /api/v1/agents`、`GET /api/v1/agents/{k}/release-manifest`、`GET /api/v1/agents/{k}/corpora`、`GET /api/v1/corpora/{id}/revisions/{rev}/snapshot`、`GET /api/v1/papers`；许可续期：`POST /api/v1/lease/heartbeat`；同步与反馈：`POST /api/v1/workspaces/{id}/sync/uploads`、`POST .../sync/operations`、`GET .../sync/events`、`GET .../sync/items/{itemId}/download`、`PUT /api/v1/workspaces/{id}/feedback/{messageId}`；**默认模型网关（方案 C）**：`POST /api/v1/model-gateway/chat/completions`、`GET /api/v1/model-gateway/quota` |
 | **云端管理员接口**（`/api/v1/admin/**`，仅限 `ADMIN`） | M2 / M3 / M5 / M6 | Agent 与发布：`GET /agents`、`POST/GET /agents/{k}/releases`、`PUT /agents/{k}/availability`、`PUT /agents/{k}/active-release`、`GET/PUT /agents/{k}/corpora`；语料：`GET/POST /corpora`、`POST /corpora/{id}/revisions`、`PUT /corpora/{id}/active-revision`；用例与评测集：`GET/POST /benchmark-cases`、`GET /benchmark-cases/{id}`、`POST /benchmark-cases/{id}/versions`、`GET/PUT /benchmark-case-versions/{id}`、`POST .../submit`、`PUT .../review`、`GET/POST /benchmark-suites`、`POST /benchmark-suites/{id}/versions`、`GET /benchmark-suite-versions/{id}`；运行与对照：`GET/POST /benchmark-runs`、`GET .../{id}`、`POST .../{id}/cancel`、`POST .../{id}/rerun`、`GET .../{id}/report`、`GET .../{id}/results`、`GET .../{id}/results/{rid}/evidence/{eid}`、`PUT .../{id}/results/{rid}/review`、`GET /benchmark-baselines`、`PUT /benchmark-baselines/{k}/suites/{svid}`、`GET /benchmark-comparisons`、`GET /benchmark-metrics/trend`；反馈与 RSI：`GET /feedback`、`POST /feedback/{id}/benchmark-case`、`POST/GET /rsi-experiments`、`GET /rsi-experiments/{id}`、`POST /rsi-experiments/{id}/cancel` |
 | **平台与执行器的沙箱契约** | M2 / M5 / M6 | 执行器领取包含发布或候选、镜像、模型、语料、评测集、用途和权限的冻结清单。按执行代次和时限调度、取消并回写进度及结果。RSI 候选限所属实验执行 |
 
@@ -539,7 +539,7 @@ flowchart TD
 | `409` | `CASE_VERSION_LOCKED` / `INVALID_REVIEW_STATE` / `REVISION_NOT_VALIDATED` | 修改已审核用例、复核非待复核记录、激活未校验语料修订 | 否 | M3, M5 |
 | `409` | `REPLAY_DEPENDENCY_UNAVAILABLE` | 复跑依赖的冻结制品/语料/镜像已失效 | 否（按缺失列表处置） | M5 |
 | `413` / `415` | `FILE_TOO_LARGE` / `UNSUPPORTED_FILE_TYPE` | 导入单文件 > 20 MB、工作空间 > 500 MB 或非白名单/伪装类型 | 否 | M4 |
-| `422` | `CORPUS_SOURCE_MISMATCH` / `AGENT_SUITE_INCOMPATIBLE` | 越库来源、Agent 与评测集不兼容、非法评测集、RSI 三集重复/预算不足/Target 越界、非白名单 BYOK URL | 否（修正配置） | M3, M4, M5, M6 |
+| `422` | `CORPUS_SOURCE_MISMATCH` / `AGENT_SUITE_INCOMPATIBLE` / `INVALID_MODEL_ATTRIBUTION` | 越库来源、Agent 与评测集不兼容、非法评测集、RSI 三集重复/预算不足/Target 越界、非白名单 BYOK URL、反馈缺少模型归因或与 `local_message_meta` 不一致 | 否（修正配置） | M3, M4, M5, M6 |
 | `429` | `QUEUE_FULL` / `MODEL_QUOTA_EXCEEDED` | 本机等待队列已满 / 平台模型网关个人配额或限流超限 | 队列满可退避重试；配额超限提示等待或切高级端点 | M4 |
 | `503` | `AGENT_UNAVAILABLE` | 本机运行器不可用，或 AgentBundle 验签、摘要、兼容性检查失败 | 仅网络瞬断可有限重试，制品校验失败应更换或重新获取制品 | M2, M4 |
 
@@ -577,7 +577,7 @@ flowchart TD
 
 | 编号 | 决策主题 | 最终拍板结论 | 落地章节 |
 | --- | --- | --- | --- |
-| **DEC-01** | Windows 桌面最终载体 | 首选在 `Task 1.1` 用 5 项硬准入条件实机验证社区 `DSH-NEXT-2.0.24-next`，通过即沿用，阻塞即切自带 Electron 壳 | `FR-M1-01` |
+| **DEC-01** | Windows 桌面最终载体 | 完整 5 项硬准入在 **`R20`（阶段 4，`Task 1.6`）** 用社区 `DSH-NEXT-2.0.24-next` 实机验证，通过即沿用，阻塞即切自带 Electron 壳；阶段 1 先执行 `Task 1.0` 的 2 项冒烟（插件挂载、宿主主题），冒烟失败当周切换载体 | `FR-M1-01` |
 | **DEC-02** | 模型端点与 API Key 归属 | **采用方案 C**：默认平台托管无状态透传网关（零落盘正文、按人配额、与考场同模型、停用秒级熔断）+ 客户端可选本机 `127.0.0.1` 模型或白名单 BYOK（反馈强制记录模型归因） | `FR-M4-07`、`FR-M6-01` |
 | **DEC-03** | 本机文件白名单与配额 | 首期支持 `.pdf`/`.md`/`.txt`/`.tex`/`.bib`（扩展名 + MIME/魔数双检）；单文件 ≤ 20 MB，单工作空间 ≤ 500 MB | `FR-M4-02` |
 | **DEC-04** | LLM-as-a-Judge 策略 | 首期禁用 LLM-as-a-Judge 参与正式判分，全面采用可核查规则判分 + 人工复核；仅离线拿人工标注样本验证一致性 | `FR-M5-05` |
@@ -591,3 +591,12 @@ flowchart TD
 | **CAL-01** | 运行与存储经验参数 | M3, M4, M5 | 初值设：未提交暂存 24h 清理、单机队列上限 5、单任务超时 10 min、Worker 重试 2 次；首批联调与压测后校准 |
 | **CAL-02** | AgentBundle 目录单一事实来源 | M2, M6 | 以 `services/agents/paper-agent/` 为唯一源，补齐统一构建脚本装配出 `plugins/paper-instructions/` |
 | **CAL-03** | 行为 Prompt 骨架对齐 | M2, M6 | 骨架阶段优先在 `paper-instructions/index.js` 接入 `prompts/paper-behavior.md` 并在 `workers/rsi/target.yaml` 开放白名单 |
+
+---
+
+## 9. 变更记录
+
+| 版本 | 日期 | 变更内容 | 影响章节 |
+| --- | --- | --- | --- |
+| v2.1 | 2026-12-10 | ① `DEC-01` 拆为「阶段 1 `Task 1.0` 两项冒烟 + `R20`（`Task 1.6`）完整 5 项硬准入」，原「`Task 1.1` 实机验证」表述作废；② `FR-M1-01` 同步；③ 6.1 接口索引补 `POST /api/v1/lease/heartbeat`，标题改为「100% 对齐 api.md，含模型网关与许可心跳章节」；④ 6.2 补 `422 INVALID_MODEL_ATTRIBUTION`；⑤ 2.2 本机 `local_workspace_meta` 字段 `modelEndpointMode` 更名为 `modelMode`，并固定枚举取值；⑥ 明确模型配额与评测/RSI 执行器配额分开核算 | 1.2、2.2、6.1、6.2、8.1 |
+| v2.0 | 2026-12-09 | 云端架构改为 Spring Boot 单体平台 + Docker 沙箱；新增 breakdown 子需求与阶段化交付口径 | 全文 |

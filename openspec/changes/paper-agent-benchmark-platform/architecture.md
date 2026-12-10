@@ -20,10 +20,12 @@ flowchart LR
     end
     subgraph Cloud["云端容器化部署 (Docker Compose)"]
         Platform["Spring Boot Benchmark 平台"]
+        Gateway["模型透传网关 · 鉴权/配额/熔断 · 正文不落盘"]
         Data[("MySQL 8.4 · Redis · S3")]
         Worker["Benchmark 评测执行器"]
         RSI["ARSI RSI 执行器"]
         Eval["Docker 隔离沙箱（固定只读 wiki/read · 禁止访问外网 · 并发隔离 DSH）"]
+        Platform --> Gateway
         Platform --> Data
         Platform <-->|"冻结运行清单、结果和证据"| Worker
         Platform -->|"实验配置"| RSI
@@ -31,11 +33,14 @@ flowchart LR
         Worker -->|"拉起隔离沙箱容器"| Eval
     end
     Host -->|"HTTPS 登录、版本、语料、授权同步和维护台"| Platform
-    Local -->|"模型输入经授权发送"| Model["配置的模型端点"]
+    Local -->|"默认模式：标准化请求经网关"| Gateway
+    Local -->|"LOCAL_ENDPOINT / BYOK：直连本机或白名单端点"| Model["配置的模型端点"]
+    Gateway -->|"转发、只记用量元数据"| Model
 ```
 
 - **用户设备。** Windows 优先验证 DSH 桌面宿主，以社区版 Next 安装包开展首轮联调，Linux 通过本机 `dsh web` 启动。同一插件注册 DSH 侧栏和主面板。Benchmark 复用宿主的 React、组件及主题。Host 侧插件处理设备授权、资料导入和本机任务，并用 HTTPS 调用云端平台。Windows 独立 Electron 备选启动兼容的 DSH Web Host，复用同一插件。DSH 运行器使用论文专用 profile，进程与 UI 分开。[载体调研与验证条件](design.md#dsh-插件与桌面载体调研)
 - **云端容器化。** Docker Compose 部署一个 Spring Boot Benchmark 平台应用，统一管理账号、Agent 目录与发布版本、语料、批准同步的信息和评测审计。客户端通过平台 HTTPS 访问云端。评测执行器作为后台进程按需启动 Docker 沙箱，平台在执行器或沙箱不可用时继续提供登录、用例和历史报告。
+- **模型接入。** `model-gateway` 是同一 Spring Boot 应用内的受控转发模块，不是独立服务：校验会话与设备、按人核算配额、转发到清单内的标准模型，只落 `userId`/`modelId`/Token 数/耗时，不保留正文。默认 `PLATFORM_GATEWAY` 模式与云端考场使用同一模型版本；`LOCAL_ENDPOINT` 与 `BYOK` 模式由本机运行器直连用户配置的端点，不经过云端。账号或 Agent 停用时网关同步熔断，避免「平台已停用但仍能调用模型」的空窗。[网关接口](development/agent-access/api.md#模型透传网关方案-c)
 - **离线评测和 RSI。** Benchmark 执行器从平台领取冻结清单，按需拉起受限 Docker 沙箱（只读挂载 `wiki/read`、禁止外网访问、资源与并发隔离）运行云端用例，汇总评分和证据并写回平台。RSI 执行器沿用同一套 Docker 沙箱评测链，提交经登记和校验的实验候选，跑出不同版本的 Skill 与提示词后交由平台发布。论文 Agent 的客户端制品和云端评测制品共享指令及 Skills。平台能在用户设备离线时运行评测和查看报告。
 
 ## Agent 版本登记、知识库与停用
@@ -57,7 +62,7 @@ flowchart LR
 
 ## 仓库目录
 
-以下为目标目录和模块职责。阶段 4 沿用现有 `services/benchmark-platform/platform-app/` Spring Boot 启动模块构建平台镜像。平台 Web、业务和存储模块随同一个应用部署，论文 Agent 目录提供 DSH 资源和评测镜像。[平台 Maven 模块](../../../services/benchmark-platform/platform-app/pom.xml)
+以下为**目标目录**和模块职责。**现状与目标不同**：仓库目前只有 `services/benchmark-platform/pom.xml`（聚合 POM，`spring-boot 4.0.0`、JDK 21）与 `platform-app` 一个启动模块（依赖 `starter-webmvc`、`actuator`、`nacos-discovery`），`platform-web`、`platform-core`、`platform-infrastructure`、`benchmark-worker` 以及 `apps/`、`clients/local-runtime/`、`contracts/`、`db/schema/`、`deploy/` 均尚未创建。阶段 4 沿用现有 `platform-app` 构建平台镜像，并先清理聚合 POM 中的 `spring-cloud` 与 `nacos-discovery` 依赖（与「不再引入 Nacos」一致）。平台 Web、业务和存储模块随同一个应用部署，论文 Agent 目录提供 DSH 资源和评测镜像。[平台 Maven 模块](../../../services/benchmark-platform/platform-app/pom.xml)
 
 ```text
 paper-agent-benchmark/
@@ -100,7 +105,7 @@ paper-agent-benchmark/
 │   ├── benchmark-platform/
 │   │   ├── platform-app/                      Spring Boot 启动与容器构建入口
 │   │   ├── platform-web/                      HTTP API、权限校验和请求契约
-│   │   ├── platform-core/                     账号、版本、知识库、评测与 RSI 业务
+│   │   ├── platform-core/                     账号、版本、知识库、模型网关配额、评测与 RSI 业务
 │   │   ├── platform-infrastructure/           MySQL、Redis 与对象存储适配
 │   │   └── benchmark-worker/                  Docker 调度、逐例评分与结果回写
 │   └── agents/
