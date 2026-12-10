@@ -36,12 +36,13 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 | 方法与路径 | 请求 | 响应 |
 | --- | --- | --- |
 | `GET /api/v1/agents` | 当前会话 | Agent、能力、契约版本及云端可用状态 |
-| `GET /api/v1/agents/{agentKey}/release-manifest` | 设备标识、平台、运行器与协议版本、可选原会话发布 ID | 签名发布清单、发布 ID、摘要、能力、下载引用和本机执行许可有效期 |
+| `GET /api/v1/agents/{agentKey}/release-manifest` | 设备标识、平台、运行器与协议版本、可选原会话发布 ID | 签名发布清单、发布 ID、摘要、能力、下载引用、`signature`（Ed25519）、`signingKeyId` 与本机执行许可 `lease`（`leaseId`、`expiresAt`、`heartbeatIntervalSeconds`） |
 | `GET /api/v1/agents/{agentKey}/corpora` | Agent 标识 | 可选库、默认库及当前修订 |
 | `GET /api/v1/corpora/{id}/revisions/{revisionId}/snapshot` | 语料标识、修订和经授权的 Agent | 快照下载入口、大小及校验摘要 |
 | `GET /api/v1/papers` | `agentKey`、`corpusId`、修订、关键词和分页 | 可访问的云端论文目录和来源定位 |
+| `POST /api/v1/lease/heartbeat` | 当前会话、`deviceId`、当前 `leaseId` 与已加载发布 ID | 续期后的 `lease`，或 `AGENT_DISABLED`／`RELEASE_LEASE_EXPIRED` 及原因 |
 
-本机 Host 检查发布签名、摘要、兼容范围及执行许可有效期。运行器不可用时显示 `AGENT_UNAVAILABLE`。给现有本机会话续发许可时，使用该会话绑定的兼容发布。任务实际加载的语料和版本来自本机已校验快照。
+本机 Host 检查发布签名、摘要、兼容范围及执行许可有效期。签名校验使用客户端内置的主、备双公钥，按 `signingKeyId` 选择，任一把验签通过即视为有效；校验失败返回 `AGENT_UNAVAILABLE`。在线会话按 `heartbeatIntervalSeconds`（默认 5 分钟）调用心跳续期，心跳返回停用状态时停止受理新任务，已排队任务置 `CANCELLED` 并记录原因；离线许可默认 24 小时，本地时钟回拨超过 5 分钟时强制联网刷新。运行器不可用时显示 `AGENT_UNAVAILABLE`。给现有本机会话续发许可时，使用该会话绑定的兼容发布。任务实际加载的语料和版本来自本机已校验快照。
 
 ## 论文问答、文件导入与草稿
 
@@ -73,6 +74,20 @@ React 通过 Host 发起共享或撤销并查看同步状态。Host 本机保留
 
 本机先在事务中持久化待同步操作，再发起云端请求。服务器按账户、设备和 `clientOpId` 去重，并在确认前核验上传对象。撤销后停止签发新的下载授权，旧授权按短有效期失效。云端历史投影和已共享副本可跨设备查阅。正在执行的本机任务、访问路径、完整 DSH 日志和凭据只由原设备管理。
 
+## 模型透传网关（方案 C）
+
+默认模式下本机运行器不直连外部供应商，而是经平台的无状态透传接口调用与云端考场同一版本的标准模型。网关只做鉴权、配额与转发，**不写用户提问或模型回答正文**：日志和数据库仅记录 `userId`、`modelId`、Token 数量、耗时与状态。
+
+| 方法与路径 | 请求 | 响应 |
+| --- | --- | --- |
+| `POST /api/v1/model-gateway/chat/completions` | 当前会话、`deviceId`、`modelId`、标准化的 `messages`、生成参数与幂等键 | 流式或一次性补全，响应头回传本次 `modelMode`、`modelProvider`、`modelId` 与用量 |
+| `GET /api/v1/model-gateway/quota` | 当前会话 | 当前计费周期内的 Token 上限、已用量、剩余量与重置时间 |
+
+- **模式取值。** `modelMode` 为 `PLATFORM_GATEWAY`（默认网关）、`LOCAL_ENDPOINT`（本机 `127.0.0.1` 开源模型）或 `BYOK`（白名单自备 Key）；`modelProvider` 为供应商标识，`modelId` 为实际部署型号。三种模式下的回答都必须在 `local_message_meta` 与反馈中记录这三个字段，供评测与反馈归因。
+- **准入与熔断。** 请求须携带有效会话与设备绑定；账号被停用、Agent 入口停用或发布许可失效时返回 `403 AGENT_DISABLED`／`RELEASE_LEASE_EXPIRED`，网关不做排队补偿。个人配额或限流超限返回 `429 MODEL_QUOTA_EXCEEDED`，响应给出重置时间，客户端提示等待或切换到 `LOCAL_ENDPOINT`／`BYOK`。
+- **转发边界。** 网关只接受清单内 `modelId`，拒绝任意上游 URL；请求体不落盘、不进入链路日志与错误详情。`BYOK` 与 `LOCAL_ENDPOINT` 模式不经过该接口，由本机运行器直连用户配置的端点，Key 仅存本机凭据库。
+- **审计。** 平台保存按 `(principalType, principalId, periodKey, modelId)` 聚合的用量记录，`principalType` 区分 `USER` 与 `WORKER`，不含正文；用户配额与评测/RSI 执行器配额分开核算，互不占用。
+
 ## 评测执行器与 Docker 沙箱契约
 
 - 平台冻结运行清单，记录 Agent 发布或候选、运行镜像、模型配置、语料修订、用例、评分规则、版本、用途和访问权限。常规评测使用已登记发布制品，RSI 候选限所属实验。执行器仅能领取授权运行并访问清单内的制品、语料和证据。
@@ -84,12 +99,12 @@ React 通过 Host 发起共享或撤销并查看同步状态。Host 本机保留
 | 方法与路径 | 请求 | 响应 |
 | --- | --- | --- |
 | `GET /api/v1/admin/agents` | 状态、可选 `suiteVersionId` 及分页游标 | 论文 Agent 的登记、发布和可用状态，包含已停用状态 |
-| `POST /api/v1/admin/agents/{agentKey}/releases` | 发布标识、制品摘要、契约版本 | `201`，经契约检查的发布记录及运行能力 |
+| `POST /api/v1/admin/agents/{agentKey}/releases` | 发布标识、制品摘要、契约版本、`signature`、`signingKeyId` | `201`，经契约检查的发布记录及运行能力 |
 | `PUT /api/v1/admin/agents/{agentKey}/availability` | `enabled`、操作理由 | 启用或停用状态及操作记录 |
 | `GET /api/v1/admin/agents/{agentKey}/corpora` | Agent 标识 | 当前绑定及默认知识库 |
 | `PUT /api/v1/admin/agents/{agentKey}/corpora` | 绑定的 `corpusIds`、可选 `defaultCorpusId` | 校验后的绑定和默认库 |
 
-首期由部署配置和平台数据库登记论文 Agent，维护台管理其发布、客户端入口启停和知识库绑定。登记或启用发布时校验清单签名、AgentBundle 和评测镜像摘要，以及制品的版本兼容性。后续 Agent 沿用 `agentKey`、签名发布清单和镜像契约。本机提交须使用获准清单及有效的知识库绑定。未配置默认库时，请求显式选择 `corpusId`。提交不属于所选库或冻结修订的来源时返回 `422 CORPUS_SOURCE_MISMATCH`。
+首期由部署配置和平台数据库登记论文 Agent，维护台管理其发布、客户端入口启停和知识库绑定。登记或启用发布时校验清单签名、AgentBundle 和评测镜像摘要，以及制品的版本兼容性：`signature` 须能由 `signingKeyId` 对应的公钥验证，该 `signingKeyId` 必须属于当前生效的双公钥集合（主、备），轮换时新旧公钥并存不少于一个许可周期，客户端按 `signingKeyId` 选钥验签。后续 Agent 沿用 `agentKey`、签名发布清单和镜像契约。本机提交须使用获准清单及有效的知识库绑定。未配置默认库时，请求显式选择 `corpusId`。提交不属于所选库或冻结修订的来源时返回 `422 CORPUS_SOURCE_MISMATCH`。
 
 客户端获知停用或执行许可到期时，新任务返回 `AGENT_DISABLED` 或 `RELEASE_LEASE_EXPIRED`，对应尚未开始的任务标记为 `CANCELLED` 并记录原因。已经开始的任务按本机时限收尾。本机历史和云端报告仍可查，云端评测以其自身的冻结配置和授权为准。
 
@@ -166,7 +181,7 @@ Benchmark 面板经 DSH 本机 Host 访问下列平台管理接口。UI 发送�
 | `PUT /api/v1/admin/benchmark-baselines/{agentKey}/suites/{suiteVersionId}` | 已完成的 `runId`，匹配路径中的 Agent 与评测集 | 当前基线和审计记录 |
 | `GET /api/v1/admin/benchmark-comparisons` | `baselineRunId`、`candidateRunId`、可选差异类型及分页游标 | 可比性、条件差异、汇总和逐例改善、退化、持平或不可比结果 |
 
-逐例判定为 `PASSED`、`FAILED`、`INFRA_ERROR`、`PENDING_REVIEW` 或 `NOT_RUN`。通过率为通过数除以可判定数，覆盖率为可判定数除以总用例数。可判定数包含通过、未达标两类。复核只接受待复核的记录，完成后的判定作为历史证据。首期常规回归对照在同一评测集版本、语料、评分和执行条件下比较论文 Agent 的两个发布版本。条件或可判定用例集合有差异时返回差异详情，汇总通过率变化仅对可比运行提供。
+逐例判定为 `PASSED`、`FAILED`、`INFRA_ERROR`、`PENDING_REVIEW` 或 `NOT_RUN`。**可判定数固定为 `PASSED` 与 `FAILED` 之和，凡出现「已判定用例数」字样处一律等同此定义，不得改用其他分母。** 报告与趋势统一输出 `totalCount`（用例总数）、`decidableCount`（可判定数）、`passRate = PASSED / decidableCount`、`coverageRate = decidableCount / totalCount` 与 `outcomeCounts`（五态计数），比例取值 `0`–`1`，`decidableCount` 为 `0` 时两个比例均返回 `null` 而非 `0`。复核只接受待复核的记录，完成后的判定作为历史证据，并同步修正 `decidableCount`。首期常规回归对照在同一评测集版本、语料、评分和执行条件下比较论文 Agent 的两个发布版本。条件或可判定用例集合有差异时返回差异详情，汇总通过率变化仅对可比运行提供。
 
 ## Benchmark 图表数据
 
@@ -182,11 +197,11 @@ Benchmark 面板经 DSH 本机 Host 访问下列平台管理接口。UI 发送�
 
 | 方法与路径 | 请求 | 响应 |
 | --- | --- | --- |
-| `PUT /api/v1/workspaces/{id}/feedback/{messageId}` | `deviceId`、`clientOpId`、本机回答 ID 对应的 `agentReleaseId` 和语料修订、`rating`、确认共享的可选原因及证据 | 当前评价及同步确认，以账号和回答归属去重 |
-| `GET /api/v1/admin/feedback` | 分页及审核状态 | 可审核反馈及授权范围内的证据 |
+| `PUT /api/v1/workspaces/{id}/feedback/{messageId}` | `deviceId`、`clientOpId`、本机回答 ID 对应的 `agentReleaseId` 和语料修订、`rating`、**必填的模型归因 `modelMode`／`modelProvider`／`modelId`**、确认共享的可选原因及证据 | 当前评价及同步确认，以账号和回答归属去重 |
+| `GET /api/v1/admin/feedback` | 分页及审核状态 | 可审核反馈及授权范围内的证据，含该条回答的 `modelMode`／`modelProvider`／`modelId` |
 | `POST /api/v1/admin/feedback/{id}/benchmark-case` | 脱敏后的输入、来源与验收条件 | 待审核用例及版本 ID |
 
-React 通过本机 Host 保存和更新评价，Host 在原账户的同步队列中记录评价及用户确认分享的范围。用户可以只提交评价和版本信息。客户端在共享原因或证据前展示将发送的内容。云端以工作空间和回答标识定位当前评价，提交重试按设备及 `clientOpId` 去重。管理员只可读取许可范围内的证据。
+React 通过本机 Host 保存和更新评价，Host 在原账户的同步队列中记录评价及用户确认分享的范围。用户可以只提交评价和版本信息。客户端在共享原因或证据前展示将发送的内容。**模型归因三元组由客户端从 `local_message_meta` 取实际值强制提交，不信任 UI 传入**；缺失或与本机记录不一致时本机拒绝提交并返回 `422 INVALID_MODEL_ATTRIBUTION`。云端以工作空间和回答标识定位当前评价，提交重试按设备及 `clientOpId` 去重。管理员只可读取许可范围内的证据，并在审核页区分「标准网关模型」与「用户自选非标模型」，避免把非标模型的失败计入同一条版本归因曲线。
 
 ## RSI 实验与 Agent 版本采用
 
@@ -195,8 +210,9 @@ React 通过本机 Host 保存和更新评价，Host 在原账户的同步队列
 | `POST /api/v1/admin/rsi-experiments` | 基线发布 ID、固定的训练集、验证集、独立测试集版本、允许改动的范围及预算 | 实验 ID 和状态。逻辑用例 ID 跨集合重复时拒绝创建并指出重复项 |
 | `GET /api/v1/admin/rsi-experiments` | 分页及实验状态 | 实验记录、当前轮次和状态 |
 | `GET /api/v1/admin/rsi-experiments/{id}` | 实验 ID | 迭代记录、候选差异及独立测试结果 |
+| `POST /api/v1/admin/rsi-experiments/{id}/cancel` | 实验 ID、中止理由 | `CANCELLING` 或 `CANCELLED`，附已跑轮次、候选与证据的保留说明；中断后不自动续跑 |
 | `PUT /api/v1/admin/agents/{agentKey}/active-release` | 通过发布检查的 `releaseId` 及理由 | 新会话的签名发布版本及操作记录，客户端刷新并完成验签后生效 |
 
-创建实验时，改动范围限于 Target 授权的论文 Agent 行为 Prompt 和指定 Skill，可选择其中一类或两类。候选差异随迭代记录查询。[首期优化范围](../../design.md#首期优化范围)
+创建实验时，改动范围限于 Target 授权的论文 Agent 行为 Prompt 和指定 Skill，可选择其中一类或两类。候选差异随迭代记录查询。实验状态为 `QUEUED`、`RUNNING`、`INDEPENDENT_TESTING`、`COMPLETED`、`COMPLETED_INCOMPLETE_TEST`、`BUDGET_EXHAUSTED`、`CANCELLING`、`CANCELLED`、`FAILED`；晋级判定须同时满足可比、覆盖率不降、原通过题零退化与通过率严格提高，结论写入每轮的 `selectorReason`。[首期优化范围](../../design.md#首期优化范围)
 
 本机 Host 与云端执行流见[本机和云端接口设计](../../design.md#本机和云端接口)。整体验收后，将本章归并至 `openspec/development/agent-access/api.md`，并按验收通过的实现更新端口与接口契约。
