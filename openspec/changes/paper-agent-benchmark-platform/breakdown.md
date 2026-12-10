@@ -14,7 +14,7 @@
 | R06 | 3 | 多轮 RSI 与独立测试。用受控论文用例运行至少两轮实验，核对候选选择、版本化训练经验、预算停止及独立测试对照。 | [多轮离线改进](specs/agent-improvement/spec.md#requirement-从失败样本运行多轮离线改进)、[版本化训练经验](specs/agent-improvement/spec.md#requirement-改进过程使用版本化训练经验)、[离线候选验证与采用](specs/agent-improvement/spec.md#requirement-离线候选验证与采用)，任务 5.3、5.4、5.5 的离线评测 | R05 | 待规格 |
 | R07 | 4 | Spring Boot 单体平台与容器化部署。沿用 `platform-app` 构建平台镜像，用 Compose 验证业务 API 由同一个应用提供，并联调 MySQL、Redis、S3、已有数据迁移和执行器缺席时的启动。 | [Agent 入口与发布契约](specs/agent-access/spec.md#requirement-统一的-agent-入口与容器化发布契约)、[版本发布与故障隔离](specs/agent-access/spec.md#requirement-agent-版本独立发布与故障隔离)，任务 1.3 的平台与存储 | — | 待规格 |
 | R08 | 4 | 账号权限及插件 API。普通用户进入自己的工作区，管理员经 Host 调用获准的维护台接口，角色或会话变化后更新入口并清理旧数据。 | [按角色开放工作空间与 Benchmark](specs/agent-access/spec.md#requirement-按角色开放工作空间与-benchmark)，任务 1.2、1.5 的身份和平台接口 | R02、R07 | 待规格 |
-| R09 | 4 | Agent 版本发布。登记和分发签名版本，验证启用、停用、许可到期、回退及历史可追溯。 | [Agent 入口与发布契约](specs/agent-access/spec.md#requirement-统一的-agent-入口与容器化发布契约)、[版本发布与故障隔离](specs/agent-access/spec.md#requirement-agent-版本独立发布与故障隔离)，任务 1.3 的版本发布、3.2 的许可 | R08 | 待规格 |
+| R09 | 4 | Agent 版本发布。登记、分发和验证 ES384 签名清单与许可，测试 P-384 主备轮换、无效签名拒绝、启用、停用、许可到期、回退及历史可追溯。 | [Agent 入口与发布契约](specs/agent-access/spec.md#requirement-统一的-agent-入口与容器化发布契约)、[版本发布与故障隔离](specs/agent-access/spec.md#requirement-agent-版本独立发布与故障隔离)，任务 1.3 的版本发布、3.2 的验签与许可 | R08 | 待规格 |
 | R10 | 4 | 知识库与语料修订。导入两份知识库并绑定 Agent，按授权选择修订，更新后可回查历史来源。 | [知识库登记与绑定](specs/paper-knowledge/spec.md#requirement-多知识库登记与-agent-绑定)、[固定修订获取](specs/paper-knowledge/spec.md#requirement-从指定修订获取论文资料)、[历史修订](specs/paper-knowledge/spec.md#requirement-保留知识库更新前的可复核内容)、[设备侧修订](specs/paper-knowledge/spec.md#requirement-在设备使用固定语料修订)，任务 2.1、2.3 | R09 | 待规格 |
 | R11 | 4 | 本机工作空间隔离。用两个账户验证同名文件、目录、任务和凭据隔离，迁移及恢复时可继续读取本机历史。 | [工作空间和任务访问隔离](specs/workspace-execution/spec.md#requirement-工作空间和任务访问隔离)，任务 3.1、3.6 | R08 | 待规格 |
 | R12 | 4 | 本机论文问答。用已授权语料回答问题，显示可追溯引用与实际版本，证据不足时给出提示。 | [可核查的论文回答](specs/agent-access/spec.md#requirement-可核查的论文回答)、[设备侧修订](specs/paper-knowledge/spec.md#requirement-在设备使用固定语料修订)，任务 2.2 | R10、R11 | 待规格 |
@@ -26,7 +26,7 @@
 | R18 | 4 | 双入口、基线和回归图表。通过两个入口查看各自的基线与指标，用两个版本检验回归差异、不可比原因和图表联动。 | [按 Agent 与评测集管理评测](specs/benchmark-evaluation/spec.md#requirement-按-agent-与按评测集管理评测)、[在一致条件下比较版本](specs/benchmark-evaluation/spec.md#requirement-在一致条件下比较版本)、[评测图表与报告一致](specs/benchmark-evaluation/spec.md#requirement-评测图表与报告一致)，任务 4.4 的对照、4.5、4.6 | R17 | 待规格 |
 | R19 | 4 | 反馈授权与转用例。核对点赞点踩的版本归因，验证共享预览、脱敏、最小同步及转用例。 | [可追溯的回答评价](specs/agent-improvement/spec.md#requirement-可追溯的回答评价)、[显式共享反馈材料](specs/agent-improvement/spec.md#requirement-显式共享反馈材料)，任务 5.1 | R12、R15 | 待规格 |
 | R20 | 4 | Windows 桌面载体适配。用同一插件对照 Windows 和 Linux，核对页面挂载、文件桥接、受控执行及重启。承载 **DEC-01 完整 5 项硬准入**；阶段 1 的 `Task 1.0` 只做前 2 项冒烟。 | [Windows 与 Linux 本机入口](specs/agent-access/spec.md#requirement-windows-与-linux-本机入口)，任务 1.6 | R02、R13 | 待规格 |
-| R21 | 5 | 论文工具链与候选版本采用。挂载选定工具及进化后的 Skill 和 Prompt，验证采用与回退对新旧会话及实际工具调用的影响。 | [离线候选验证与采用](specs/agent-improvement/spec.md#requirement-离线候选验证与采用)、[版本发布与故障隔离](specs/agent-access/spec.md#requirement-agent-版本独立发布与故障隔离)，任务 3.2 的工具与 profile、5.5 的采用和回退、5.6 | R06、R12、R20 | 待规格 |
+| R21 | 5 | 论文工具链与候选版本采用。挂载选定工具及进化后的 Skill 和 Prompt，验证按 R09 契约签名发布，以及采用与回退对新旧会话和实际工具调用的影响。 | [离线候选验证与采用](specs/agent-improvement/spec.md#requirement-离线候选验证与采用)、[版本发布与故障隔离](specs/agent-access/spec.md#requirement-agent-版本独立发布与故障隔离)，任务 3.2 的工具与 profile、5.5 的采用和回退、5.6 | R06、R12、R20 | 待规格 |
 
 阶段 1 开发从 R01 的实际宿主入口开始，`Task 1.0` 的载体冒烟与 R01 并行。R01 与 R02 的挂载方式、页面组件和验收步骤在同一份设计中说明。[阶段 1 详细设计](../../../docs/design/phase1-dsh-benchmark-plugin.md)
 

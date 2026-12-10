@@ -36,13 +36,21 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 | 方法与路径 | 请求 | 响应 |
 | --- | --- | --- |
 | `GET /api/v1/agents` | 当前会话 | Agent、能力、契约版本及云端可用状态 |
-| `GET /api/v1/agents/{agentKey}/release-manifest` | 设备标识、平台、运行器与协议版本、可选原会话发布 ID | 签名发布清单、发布 ID、摘要、能力、下载引用、`signature`（Ed25519）、`signingKeyId` 与本机执行许可 `lease`（`leaseId`、`expiresAt`、`heartbeatIntervalSeconds`） |
+| `GET /api/v1/agents/{agentKey}/release-manifest` | 设备标识、平台、运行器与协议版本、可选原会话发布 ID | ES384 签名发布清单（含发布 ID、摘要、能力、兼容范围、`signature`、`signingKeyId`）、下载引用和独立签名的本机执行许可 `lease` |
 | `GET /api/v1/agents/{agentKey}/corpora` | Agent 标识 | 可选库、默认库及当前修订 |
 | `GET /api/v1/corpora/{id}/revisions/{revisionId}/snapshot` | 语料标识、修订和经授权的 Agent | 快照下载入口、大小及校验摘要 |
 | `GET /api/v1/papers` | `agentKey`、`corpusId`、修订、关键词和分页 | 可访问的云端论文目录和来源定位 |
-| `POST /api/v1/lease/heartbeat` | 当前会话、`deviceId`、当前 `leaseId` 与已加载发布 ID | 续期后的 `lease`，或 `AGENT_DISABLED`／`RELEASE_LEASE_EXPIRED` 及原因 |
+| `POST /api/v1/lease/heartbeat` | 当前会话、`deviceId`、当前 `leaseId` 与已加载发布 ID | 续期后重新签名的 `lease`，或 `AGENT_DISABLED`／`RELEASE_LEASE_EXPIRED` 及原因 |
 
-本机 Host 检查发布签名、摘要、兼容范围及执行许可有效期。签名校验使用客户端内置的主、备双公钥，按 `signingKeyId` 选择，任一把验签通过即视为有效；校验失败返回 `AGENT_UNAVAILABLE`。在线会话按 `heartbeatIntervalSeconds`（默认 5 分钟）调用心跳续期，心跳返回停用状态时停止受理新任务，已排队任务置 `CANCELLED` 并记录原因；离线许可默认 24 小时，本地时钟回拨超过 5 分钟时强制联网刷新。运行器不可用时显示 `AGENT_UNAVAILABLE`。给现有本机会话续发许可时，使用该会话绑定的兼容发布。任务实际加载的语料和版本来自本机已校验快照。
+### 发布清单与执行许可签名
+
+发布清单与 `lease` 分别使用 ES384（ECDSA P-384，即 `secp384r1`，配合 SHA-384）签名。签发方和验签方将对应 JSON 对象去除 `signature` 后按 RFC 8785 规范化，以所得 UTF-8 字节作为签名输入。发布清单覆盖 `agentKey`、`releaseId`、`bundleDigest`、评测镜像摘要、能力、`contractVersion`、兼容范围和 `signingKeyId`。`lease` 覆盖 `leaseId`、`agentKey`、`releaseId`、`deviceId`、`issuedAt`、`expiresAt`、`heartbeatIntervalSeconds` 和 `signingKeyId`。[RFC 8785](https://www.rfc-editor.org/rfc/rfc8785)
+
+`signature` 将 `r` 与 `s` 各编码为 48 字节大端整数，按 `r`、`s` 顺序拼接为 96 字节，再做无填充 Base64url 编码。KMS 返回 ASN.1 DER 签名时，由签发端转换为该格式。[RFC 7518 §3.4](https://www.rfc-editor.org/rfc/rfc7518#section-3.4)
+
+本机 Host 根据签名用途及 `signingKeyId` 选择唯一受信的 P-384 公钥。发布清单使用客户端内置的主、备公钥。未知密钥、曲线不符、格式错误或验签失败时，Host 返回 `AGENT_UNAVAILABLE` 并拒绝对应清单或许可。Host 还核对制品摘要、兼容范围、许可绑定的 Agent、发布版本和设备，以及许可有效期。
+
+在线会话按 `heartbeatIntervalSeconds`（默认 5 分钟）调用心跳续期。心跳返回停用状态时停止受理新任务，已排队任务置 `CANCELLED` 并记录原因。离线许可默认 24 小时，本地时钟回拨超过 5 分钟时强制联网刷新。运行器不可用时显示 `AGENT_UNAVAILABLE`。给现有本机会话续发许可时，使用该会话绑定的兼容发布。任务实际加载的语料和版本来自本机已校验快照。
 
 ## 论文问答、文件导入与草稿
 
@@ -99,12 +107,12 @@ React 通过 Host 发起共享或撤销并查看同步状态。Host 本机保留
 | 方法与路径 | 请求 | 响应 |
 | --- | --- | --- |
 | `GET /api/v1/admin/agents` | 状态、可选 `suiteVersionId` 及分页游标 | 论文 Agent 的登记、发布和可用状态，包含已停用状态 |
-| `POST /api/v1/admin/agents/{agentKey}/releases` | 发布标识、制品摘要、契约版本、`signature`、`signingKeyId` | `201`，经契约检查的发布记录及运行能力 |
+| `POST /api/v1/admin/agents/{agentKey}/releases` | ES384 签名发布清单，含发布标识、制品摘要、契约版本、`signature` 和 `signingKeyId` | `201`，经契约检查的发布记录及运行能力 |
 | `PUT /api/v1/admin/agents/{agentKey}/availability` | `enabled`、操作理由 | 启用或停用状态及操作记录 |
 | `GET /api/v1/admin/agents/{agentKey}/corpora` | Agent 标识 | 当前绑定及默认知识库 |
 | `PUT /api/v1/admin/agents/{agentKey}/corpora` | 绑定的 `corpusIds`、可选 `defaultCorpusId` | 校验后的绑定和默认库 |
 
-首期由部署配置和平台数据库登记论文 Agent，维护台管理其发布、客户端入口启停和知识库绑定。登记或启用发布时校验清单签名、AgentBundle 和评测镜像摘要，以及制品的版本兼容性：`signature` 须能由 `signingKeyId` 对应的公钥验证，该 `signingKeyId` 必须属于当前生效的双公钥集合（主、备），轮换时新旧公钥并存不少于一个许可周期，客户端按 `signingKeyId` 选钥验签。后续 Agent 沿用 `agentKey`、签名发布清单和镜像契约。本机提交须使用获准清单及有效的知识库绑定。未配置默认库时，请求显式选择 `corpusId`。提交不属于所选库或冻结修订的来源时返回 `422 CORPUS_SOURCE_MISMATCH`。
+首期由部署配置和平台数据库登记论文 Agent，维护台管理其发布、客户端入口启停和知识库绑定。登记或启用发布时，平台按清单中的 `signingKeyId` 从生效的主、备 P-384 公钥中选择对应公钥，并按上述契约验签，同时校验 AgentBundle、评测镜像摘要和制品版本兼容性。轮换时新旧公钥并存不少于一个许可周期。后续 Agent 沿用 `agentKey`、签名发布清单和镜像契约。本机提交须使用获准清单及有效的知识库绑定。未配置默认库时，请求显式选择 `corpusId`。提交不属于所选库或冻结修订的来源时返回 `422 CORPUS_SOURCE_MISMATCH`。
 
 客户端获知停用或执行许可到期时，新任务返回 `AGENT_DISABLED` 或 `RELEASE_LEASE_EXPIRED`，对应尚未开始的任务标记为 `CANCELLED` 并记录原因。已经开始的任务按本机时限收尾。本机历史和云端报告仍可查，云端评测以其自身的冻结配置和授权为准。
 

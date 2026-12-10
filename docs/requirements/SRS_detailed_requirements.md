@@ -38,7 +38,7 @@ Paper Agent Benchmark 是一个面向科研论文场景的**「本机执行助�
 | --- | --- |
 | **DSH（DeepSeek Harness）** | 本项目锁定的开源 Agent 运行框架（`vendor/dsh/`，`0.2.2-rc.5`），提供 Cordis 插件宿主、原生 Skill 按需加载、会话持久化与 SDK。 |
 | **本机执行 vs 模型推理** | **本机执行**指 DSH 运行器、本地文件读写、语料快照检索和会话存储在用户电脑完成；**模型推理**指 LLM Token 生成，可由平台默认无状态网关、白名单外部 API 或本机 `127.0.0.1` 开源模型提供。 |
-| **AgentBundle** | 可校验、可计算摘要与 Ed25519 签名的 Agent 交付包，封装清单、插件、指令与 81 项按需加载 Skills（4 项项目核心 Skill + 77 项 ARIS 适配 Skill）。 |
+| **AgentBundle** | 以制品摘要和 ES384 签名发布清单校验的 Agent 交付包，封装清单、插件、指令与 81 项按需加载 Skills（4 项项目核心 Skill + 77 项 ARIS 适配 Skill）。 |
 | **OKF 修订（Corpus Revision）** | 知识库在特定 Git SHA 下生成的冻结只读快照与索引，确保引用与评测可永久回溯。 |
 | **执行许可（Release Lease）** | 平台签发给已绑定设备的有时限本机运行授权（离线默认 TTL 24h），用于控制 Agent 启停、版本合规与离线有效期。 |
 | **Outbox 队列** | 客户端本机 SQLite 维护的按账户隔离持久化待同步队列，统一承载工作空间选择性同步与回答评价同步。 |
@@ -82,7 +82,7 @@ Paper Agent Benchmark 是一个面向科研论文场景的**「本机执行助�
 | --- | --- | --- |
 | `user_account`、`user_role`、`workspace`、`client_device` | `userId`、`username`、`role`(`USER`/`ADMIN`)、`workspaceId`、`deviceId`、`installId` | 首期预置账号；设备按 `(userId, installId)` 绑定 |
 | `model_quota_usage`（云端模型网关） | `principalType`(`USER`/`WORKER`)、`userId`/`executorId`、`periodKey`、`inputTokens`、`outputTokens`、`requestCount`、`modelId` | **仅存元数据用量与限额，严禁落盘任何用户 Prompt 或模型响应正文**；用户配额与评测/RSI 执行器配额分开核算，互不占用 |
-| `agent_registration`、`agent_release`、`agent_corpus_binding` | `agentKey`、`enabled`、`releaseId`、`activeReleaseId`、`bundleDigest`、评测镜像摘要、`signature`(Ed25519)、`signingKeyId`、`contractVersion`、`corpusId`、`isDefault`、`versionLock` | 按发布制品登记。启停和版本切换写入 `release_audit`，支持双公钥轮换，使用乐观锁防并发覆盖 |
+| `agent_registration`、`agent_release`、`agent_corpus_binding` | `agentKey`、`enabled`、`releaseId`、`activeReleaseId`、`bundleDigest`、评测镜像摘要、`signature`（ES384）、`signingKeyId`、`contractVersion`、`corpusId`、`isDefault`、`versionLock` | 按发布制品登记。启停和版本切换写入 `release_audit`，支持双公钥轮换，使用乐观锁防并发覆盖 |
 | `corpus_source`、`corpus_revision`、`paper_source` | `corpusId`、`adapterType`、`gitSha`、`revisionId`、`importStatus`、`snapshotObjectKey`、`snapshotSha256`、`licenseScope`、`isActive` | 仅 `VALIDATED` 可激活；历史修订与快照按保留策略保留以支持复跑 |
 | `workspace_sync_item`、`workspace_sync_event`、`answer_feedback` | `itemId`、`workspaceId`、`deviceId`、`clientOpId`、`resourceVersion`、`objectKey`、`sha256`、`consentScope`、`status`、`rating`、`messageId`、`modelMode`、`modelProvider`、`modelId` | `answer_feedback` 以 `(workspaceId, messageId)` 唯一；记录实际模型用于归因；未提交暂存对象按 24h 清理 |
 | `benchmark_case`、`benchmark_case_version` | `caseId`(逻辑 ID)、`caseVersionId`、`kind`(`QA`/`TASK`)、`corpusRevisionId`、`sourceIds`、`inputJson`、`expectationJson`、`rubricJson`、`reviewStatus`、`reviewReason` | `APPROVED` 后永久不可变；修改新建版本 |
@@ -114,8 +114,8 @@ sequenceDiagram
     Cloud-->>Host: "deviceId + 设备授权 + 默认模型网关配置"
     Host->>Host: "按账户隔离保存凭据；按角色决定是否挂载 Benchmark 插槽"
     Host->>Cloud: "GET /api/v1/agents/{agentKey}/release-manifest"
-    Cloud-->>Host: "Ed25519 签名清单 + 摘要 + 24h 执行许可 (Lease)"
-    Host->>Host: "内置公钥验签、核对摘要与运行器兼容性"
+    Cloud-->>Host: "ES384 签名清单 + 摘要 + ES384 签名的 24h 执行许可 (Lease)"
+    Host->>Host: "按 signingKeyId 验签、核对摘要与运行器兼容性"
     Host->>Cloud: "GET /api/v1/corpora/{id}/revisions/{rev}/snapshot"
     Cloud-->>Host: "短期下载授权 + 预期 sha256"
     Host->>S3: "下载冻结语料快照"
@@ -196,7 +196,7 @@ flowchart TD
     L9 -- "否" --> L1
     L9 -- "是" --> T1["进入 INDEPENDENT_TESTING：用硬预留预算在 RSI_TEST 盲测 H0 与 H_T"]
     T1 --> T2["管理员审阅目标失败样本与独立测试回归报告"]
-    T2 -- "决定采用" --> T3["触发 M2 打包、Ed25519 签名、登记 agent_release、切换 active-release"]
+    T2 -- "决定采用" --> T3["触发 M2 打包、ES384 签名、登记 agent_release、切换 active-release"]
     T2 -- "发现退化/放弃" --> T4["维持当前线上版本"]
     T3 --> T5["支持随时一键回退至上一兼容发布（新会话生效，老会话保留原版本）"]
 ```
@@ -259,15 +259,15 @@ flowchart TD
 * 平台以冻结清单授予评测执行权限。`benchmark-worker` 仅可领取已授权的运行，访问该运行获准的发布制品、语料和证据，并回写对应的进度、结果与取消状态。跨运行或跨实验越权请求返回 `403 FORBIDDEN`。
 * 客户端访问平台 HTTPS。内部存储和沙箱留在云端，沙箱无对外监听端口。其他 Agent 沿用 `agentKey`、发布制品和运行镜像契约登记。
 
-#### `FR-M2-03` Ed25519 发布签名、双公钥轮换与版本登记切换
-* **拍板基线（DEC-06）**：采用 **Ed25519** 对发布清单（含 `releaseId`、`bundleDigest`、兼容范围、`signingKeyId`）进行数字签名；私钥托管于受控发布流水线或 KMS，绝不落入普通开发者本机或代码库；客户端内置验签公钥并支持**双公钥平滑轮换**（过渡期同时信任新旧公钥以兼容历史会话验签）。
+#### `FR-M2-03` ES384 发布签名、双公钥轮换与版本登记切换
+* **DEC-06** 规定发布清单采用 **ES384（ECDSA P-384 `secp384r1` 与 SHA-384）** 签名，覆盖 `agentKey`、`releaseId`、`bundleDigest`、评测镜像摘要、能力、`contractVersion`、兼容范围和 `signingKeyId`。私钥限于受控发布流水线或 KMS。平台和客户端按 `signingKeyId` 选择受信的 P-384 公钥，发布密钥轮换时新旧公钥并存至少一个许可周期。[签名与验签契约](../../openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md#发布清单与执行许可签名)
 * **接口**：`POST/GET /api/v1/admin/agents/{agentKey}/releases`、`PUT /api/v1/admin/agents/{agentKey}/active-release`、`GET /api/v1/agents/{agentKey}/release-manifest`。
 * 管理员登记新版本或切换 `active-release`（含 M6 候选转正发布）须填写理由写入 `release_audit`（带乐观锁，冲突返 `409 CONCURRENT_MODIFICATION`）。客户端验签、核对摘要或兼容性任一失败时返回 `503 AGENT_UNAVAILABLE` 并阻断加载。
 
 #### `FR-M2-04` 新旧会话隔离、5 分钟在线心跳与 24h 离线反时钟回拨
 * **拍板基线（DEC-06）**：
   * **在线刷新**：客户端在每次提交本机新任务前执行轻量状态校验，并在后台按 **5 分钟**周期心跳刷新可用状态与执行许可；
-  * **离线许可（Lease）**：默认有效期 **24 小时**，包含 `issuedAt`、`expiresAt` 与签名；客户端记录「单调时钟锚点 + 最近已知云端时间下界」，断云校验时若发现本地系统时钟回拨超过 **5 分钟**容忍窗口，立即判定许可失效（`403 RELEASE_LEASE_EXPIRED`）并要求联网刷新；
+  * 平台用独立的 P-384 许可密钥首次签发和续签**离线执行许可（Lease）**。客户端校验 ES384 签名、设备与发布绑定及 `issuedAt`、`expiresAt`，默认有效期 **24 小时**。客户端记录单调时钟锚点和最近已知云端时间下界。断云时本地系统时钟回拨超过 **5 分钟**即判定许可失效（`403 RELEASE_LEASE_EXPIRED`）并要求联网刷新。
   * **新旧会话隔离**：新会话采用当前 `active-release`，老会话继续沿用创建时绑定的兼容 `releaseId`（续期传原 `releaseId`）。
 
 #### `FR-M2-05` Agent 停用控制与网关秒级熔断联动
@@ -279,7 +279,7 @@ flowchart TD
 | 用例编号 | 关联 FR | Given（前置） | When（操作） | Then（预期可量化结果） |
 | --- | --- | --- | --- | --- |
 | `AC-M2-01` | FR-M2-01/02 | 评测执行器未启动，已有历史运行 | 启动平台并登录、查看用例与历史。登记有效发布，启动执行器运行评测，再模拟沙箱启动失败和越权领取 | 平台在同一进程中保持可用。有效运行可执行，沙箱失败记录为基础设施异常，越权领取返回 `403` |
-| `AC-M2-02` | FR-M2-03 | 客户端内置主/备双 Ed25519 公钥 | 分别验证正常签名清单、轮换新私钥签名清单、篡改 1 字节摘要清单 | 前两者验签通过，篡改清单返回 `503 AGENT_UNAVAILABLE` |
+| `AC-M2-02` | FR-M2-03/04 | 平台与客户端信任主、备两把 P-384 发布公钥及执行许可公钥 | 登记并加载主、备签名发布，获取并续期许可。篡改摘要或许可字段，换用未知或不匹配的 `signingKeyId`、其他曲线或签名哈希 | 有效签名按对应公钥通过。平台拒绝无效的发布，Host 拒绝对应清单或许可并返回 `503 AGENT_UNAVAILABLE` |
 | `AC-M2-03` | FR-M2-04/05 | 客户端有 V1 老会话与排队任务 | (1) 切 V2 为生效版并建新会话；(2) 管理员停用 Agent；(3) 断云回拨系统时钟 10 分钟；(4) 重新启用并回退 V1 | 新会话用 V2 老会话留 V1；停用后网关秒级拒调用且排队置 `CANCELLED`、云端复跑仍可用；回拨 10 分钟触发 `RELEASE_LEASE_EXPIRED`；回退生效 |
 
 ---
@@ -472,9 +472,9 @@ flowchart TD
 * **Memory**：每轮训练后仅基于授权 `RSI_TRAIN` 证据提炼跨轮经验文本快照（存实验目录，与论文知识库隔离），记录后续提议读取的 `memoryVersion`。
 * **Reflection（可选开关）**：轮末仅基于 `RSI_TRAIN` 证据修订许可的优化器自身资源，校验激活后记录 `reflectionVersion` 及使用它的调用记录。
 
-#### `FR-M6-07` 独立测试盲测、人工采用触发 M2 Ed25519 签名发布与回退
+#### `FR-M6-07` 独立测试盲测、人工采用触发 M2 ES384 签名发布与回退
 * 在 `INDEPENDENT_TESTING` 阶段用硬预留预算在冻结 `RSI_TEST` 同条件盲测 $H_0$ 与 $H_T$，报告 $\Delta_{\mathrm{test}} = S_{\mathrm{test}}(H_T) - S_{\mathrm{test}}(H_0)$ 与逐例对照；若独立测试中途异常中断，实验置 `COMPLETED_INCOMPLETE_TEST` 并在报告顶部警示「独立测试验证未完成」。
-* 严禁自动上线；管理员审阅目标样本与独立测试报告后点击采用，触发 M2 将选定 `agent_candidate` 打包构建、生成摘要与 **Ed25519 签名**、登记 `agent_release` 并切换 `active-release`（或随时回退至上一兼容发布）。
+* 仅在管理员审阅目标样本与独立测试报告并点击采用后，M2 才打包选定 `agent_candidate`、生成摘要、用 **ES384** 签署发布清单、登记 `agent_release` 并切换 `active-release`。管理员可回退至上一兼容发布。
 * 若 ARSI 自定义 Evaluator 桥接验证存在底层契约限制，保留由独立实验执行器直接调用本项目 Benchmark Evaluator 实现等价 WikiSkill 循环的降级方案。
 
 #### M6 验收测试用例
@@ -483,7 +483,7 @@ flowchart TD
 | `AC-M6-01` | FR-M6-01/02 | 分别用平台网关和本机模型产生的回答 | 断云赞改踩并共享片段 → 联网同步 → 再改评取消共享；管理员查看反馈并脱敏转用例 | 反馈准确显示 `modelMode/modelId`；取消共享后管理员不可见私有片段；脱敏后成功生成待审核用例 |
 | `AC-M6-02` | FR-M6-03/04 | 含重复逻辑用例 ID / 预算不足 / 越界候选 | (1) 创建违规实验；(2) 提交纯 Prompt、纯 Skill、改 `index.js`、超字节上限 4 类候选；(3) 并发提 2 场实验 | (1) 返 `422`；(2) 前两者 DSH 实效，后两者拦截；(3) 第 2 场进入 `QUEUED` 排队不争抢资源 |
 | `AC-M6-03` | FR-M6-03/06 | 运行 2 轮含 Memory 与 Reflection 实验 | 审计优化器全部输入快照与 M5 证据访问日志 | 零条 `RSI_VAL`/`RSI_TEST` 证据泄露，越权返 `403`；`memoryVersion`/`reflectionVersion` 可溯 |
-| `AC-M6-04` | FR-M6-05/07 | R1 提分且 0 退化，R2 提分但有 1 例老题退化 | 跑完实验（另测一次独立测试中断与一次手动取消）；采用 $H_T$ 后客户端新建会话再回退 | R1 晋级，R2 因触犯 0 退化被拒留 R1；中断置 `COMPLETED_INCOMPLETE_TEST`；采用触发 Ed25519 签名发布、新会话切新版老会话留旧版、回退恢复基线 |
+| `AC-M6-04` | FR-M6-05/07 | R1 提分且 0 退化，R2 提分但有 1 例老题退化 | 跑完实验（另测一次独立测试中断与一次手动取消）。采用 $H_T$ 后客户端新建会话再回退 | R1 晋级，R2 因触犯 0 退化被拒留 R1。中断置 `COMPLETED_INCOMPLETE_TEST`。采用触发 ES384 签名发布，新会话切新版，老会话留旧版，回退恢复基线 |
 
 ---
 
@@ -541,7 +541,7 @@ flowchart TD
 | `413` / `415` | `FILE_TOO_LARGE` / `UNSUPPORTED_FILE_TYPE` | 导入单文件 > 20 MB、工作空间 > 500 MB 或非白名单/伪装类型 | 否 | M4 |
 | `422` | `CORPUS_SOURCE_MISMATCH` / `AGENT_SUITE_INCOMPATIBLE` / `INVALID_MODEL_ATTRIBUTION` | 越库来源、Agent 与评测集不兼容、非法评测集、RSI 三集重复/预算不足/Target 越界、非白名单 BYOK URL、反馈缺少模型归因或与 `local_message_meta` 不一致 | 否（修正配置） | M3, M4, M5, M6 |
 | `429` | `QUEUE_FULL` / `MODEL_QUOTA_EXCEEDED` | 本机等待队列已满 / 平台模型网关个人配额或限流超限 | 队列满可退避重试；配额超限提示等待或切高级端点 | M4 |
-| `503` | `AGENT_UNAVAILABLE` | 本机运行器不可用，或 AgentBundle 验签、摘要、兼容性检查失败 | 仅网络瞬断可有限重试，制品校验失败应更换或重新获取制品 | M2, M4 |
+| `503` | `AGENT_UNAVAILABLE` | 本机运行器不可用，发布清单或执行许可验签失败，或制品摘要、兼容性检查失败 | 仅网络瞬断可有限重试，校验失败应重新获取受信的清单、许可或制品 | M2, M4 |
 
 ---
 
@@ -567,7 +567,7 @@ flowchart TD
 3. **双角色与外观一致**：验证 `USER`/`ADMIN` 权限边界，以及宿主主题/字体切换后全部界面与 ECharts 同步更新。
 4. **容器隔离与发布**：评测执行器未就绪时先启动平台并查阅历史。验证受限 Docker 沙箱执行和故障隔离，再完成版本登记、升级、停用和回退。停用触发网关秒级拒绝与本机待执行任务取消，平台保持同一进程，历史报告和已授权复跑可用。
 5. **多语料与双入口回归**：两份语料 + 多评测集 + 两版论文 Agent 完成双入口、基线对照与知识库升级后原配置复跑。
-6. **端到端 RSI 进化**：授权点踩（含模型归因核验）→ 脱敏建题 → 至少 2 轮 RSI 迭代（含 0 退化守卫与防泄漏反向审计）→ 独立测试对照 → 人工采用转 Ed25519 签名发布 → 客户端新旧会话核验 → 一键回退。
+6. 验收**端到端 RSI 进化**时，从核验模型归因的授权点踩开始，完成脱敏建题、至少 2 轮含 0 退化守卫与防泄漏反向审计的 RSI 迭代，以及独立测试对照。人工采用触发 ES384 签名发布，随后在客户端核验新旧会话并执行一键回退。
 
 ---
 
@@ -582,7 +582,7 @@ flowchart TD
 | **DEC-03** | 本机文件白名单与配额 | 首期支持 `.pdf`/`.md`/`.txt`/`.tex`/`.bib`（扩展名 + MIME/魔数双检）；单文件 ≤ 20 MB，单工作空间 ≤ 500 MB | `FR-M4-02` |
 | **DEC-04** | LLM-as-a-Judge 策略 | 首期禁用 LLM-as-a-Judge 参与正式判分，全面采用可核查规则判分 + 人工复核；仅离线拿人工标注样本验证一致性 | `FR-M5-05` |
 | **DEC-05** | RSI 晋级门槛与状态机 | 验证集默认「可比 + 覆盖率不降 + 0 退化」且通过率严格提高才晋级；硬预留 `2 × RSI_TEST` 预算；锁定 8 态 RSI 实验状态机且首期中断不自动续跑 | `FR-M6-03`、`FR-M6-05`、第 5 章 |
-| **DEC-06** | 签名、心跳与离线 Lease | Ed25519 签名 + 发布流水线/KMS 托管私钥 + 客户端双公钥轮换；在线提交前校验 + 5 分钟心跳；离线 Lease 默认 24h，时钟回拨容忍 ≤ 5 分钟 | `FR-M2-03`、`FR-M2-04` |
+| **DEC-06** | 签名、心跳与离线 Lease | 发布清单和执行许可分别用 ES384 签名。发布流水线或 KMS 托管发布私钥，客户端用双公钥兼容发布轮换。在线提交前校验，每 5 分钟心跳。离线 Lease 默认 24 小时，时钟回拨容忍 ≤ 5 分钟 | `FR-M2-03`、`FR-M2-04` |
 
 ### 8.2 仅剩 3 项实施/联调期工程校准项
 
