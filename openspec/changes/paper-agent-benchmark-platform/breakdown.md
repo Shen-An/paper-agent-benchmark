@@ -25,14 +25,16 @@
 | R17 | 4 | 报告与人工复核。查看逐例证据，提交人工判定后核对状态、计数、通过率、覆盖率和审核记录。 | [评测报告和评分复核](specs/benchmark-evaluation/spec.md#requirement-评测报告和评分复核)，任务 4.4 的报告与复核 | R16 | 待规格 |
 | R18 | 4 | 双入口、基线和回归图表。通过两个入口查看各自的基线与指标，用两个版本检验回归差异、不可比原因和图表联动。 | [按 Agent 与评测集管理评测](specs/benchmark-evaluation/spec.md#requirement-按-agent-与按评测集管理评测)、[在一致条件下比较版本](specs/benchmark-evaluation/spec.md#requirement-在一致条件下比较版本)、[评测图表与报告一致](specs/benchmark-evaluation/spec.md#requirement-评测图表与报告一致)，任务 4.4 的对照、4.5、4.6 | R17 | 待规格 |
 | R19 | 4 | 反馈授权与转用例。核对点赞点踩的版本归因，验证共享预览、脱敏、最小同步及转用例。 | [可追溯的回答评价](specs/agent-improvement/spec.md#requirement-可追溯的回答评价)、[显式共享反馈材料](specs/agent-improvement/spec.md#requirement-显式共享反馈材料)，任务 5.1 | R12、R15 | 待规格 |
-| R20 | 4 | Windows 桌面载体适配。用同一插件对照 Windows 和 Linux，核对页面挂载、文件桥接、受控执行及重启。 | [Windows 与 Linux 本机入口](specs/agent-access/spec.md#requirement-windows-与-linux-本机入口)，任务 1.6 | R13 | 待规格 |
+| R20 | 4 | Windows 桌面载体适配。用同一插件对照 Windows 和 Linux，核对页面挂载、文件桥接、受控执行及重启。承载 **DEC-01 完整 5 项硬准入**；阶段 1 的 `Task 1.0` 只做前 2 项冒烟。 | [Windows 与 Linux 本机入口](specs/agent-access/spec.md#requirement-windows-与-linux-本机入口)，任务 1.6 | R02、R13 | 待规格 |
 | R21 | 5 | 论文工具链与候选版本采用。挂载选定工具及进化后的 Skill 和 Prompt，验证采用与回退对新旧会话及实际工具调用的影响。 | [离线候选验证与采用](specs/agent-improvement/spec.md#requirement-离线候选验证与采用)、[版本发布与故障隔离](specs/agent-access/spec.md#requirement-agent-版本独立发布与故障隔离)，任务 3.2 的工具与 profile、5.5 的采用和回退、5.6 | R06、R12、R20 | 待规格 |
 
-阶段 1 开发从 R01 的实际宿主入口开始。R01 与 R02 的挂载方式、页面组件和验收步骤在同一份设计中说明。[阶段 1 详细设计](../../../docs/design/phase1-dsh-benchmark-plugin.md)
+阶段 1 开发从 R01 的实际宿主入口开始，`Task 1.0` 的载体冒烟与 R01 并行。R01 与 R02 的挂载方式、页面组件和验收步骤在同一份设计中说明。[阶段 1 详细设计](../../../docs/design/phase1-dsh-benchmark-plugin.md)
+
+**阶段与首期的关系**：R01–R21 全部交付才算首期完成；阶段 1 只覆盖 R01、R02，不承担首期功能验收。
 
 ## 整体验收
 
-- **阶段 1** 在一个本机 DSH Web 宿主装载插件，从宿主侧栏进入，依次打开论文 Agent 前台与 Benchmark 后台，确认两页都显示对应的预览内容。
+- **阶段 1** 在一个本机 DSH Web 宿主装载插件，从宿主侧栏进入，依次打开论文 Agent 前台与 Benchmark 后台，确认两页都显示对应的预览内容；另在 Windows 社区安装包完成 2 项载体冒烟。阶段 1 不验证账号权限、本机任务、评测与 RSI。
 - **全项目** 在对应子需求交付后验证双端的本机执行和同步、知识库更新与评测复跑、授权反馈到 RSI 采用及回退、并发容量和评测对照。容量以 R07、R13 和 R16 为基础，统一按任务 6.4 验收。[整体验收任务](tasks.md#6-整体验收)
 
 ## 总文档影响
