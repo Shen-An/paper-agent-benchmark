@@ -14,12 +14,15 @@
 
 ## 2. 架构
 
-使用项目锁定的 DSH `0.2.2-rc.5`。本机 Host 按 Cordis 补丁启用插件，浏览器从同一插件包加载 Browser 模块。Browser 模块复用宿主 React，两页通过 `--dsw-*` 变量沿用宿主主题和字体。切换视图时保留同一个 `AppShell` 主面板实例。[阶段 1 详细设计](../../docs/design/phase1-dsh-benchmark-plugin.md)
+使用项目锁定的 DSH `0.2.2-rc.5`。R01 将 `clients/dsh-plugin/` 的预览原型迁到 `packages/dsh-plugin/`，交付包含 Host 和 Browser 入口的外部插件包。包内 Cordis 补丁负责安装注册和共用默认值，项目 Web 覆盖放在 `profiles/web/cordis.patch.yml`。维护者从仓库根目录将插件链接到临时 DSH home 的 `web` profile，通过 `dsh --profile web --patch` 显式传入项目配置。[插件目录与启动命令](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
+
+Browser 模块复用宿主 React，两页通过 `--dsw-*` 变量沿用宿主主题和字体。切换视图时保留同一个 `AppShell` 主面板实例。[阶段 1 页面设计](../../docs/design/phase1-dsh-benchmark-plugin.md#模块)
 
 ```mermaid
 flowchart TB
+    profiles["项目 Web 覆盖 · profiles/web/cordis.patch.yml"]
     host["本机 DSH Host"]
-    plugin["项目 Cordis 插件包"]
+    plugin["项目 Cordis 插件包 · packages/dsh-plugin"]
     subgraph web["DSH Web 浏览器界面"]
         entry["Browser 入口"]
         sidebar["宿主侧栏 · sidebar.panellist"]
@@ -33,7 +36,8 @@ flowchart TB
         panel -->|渲染| benchmark
         panel -->|渲染| workspace
     end
-    host -->|按补丁启用| plugin
+    profiles -->|"--patch"| host
+    host -->|按包内补丁启用| plugin
     plugin -->|提供 Browser 模块| entry
 ```
 
@@ -54,7 +58,7 @@ flowchart TB
 
 | 编号 | 功能需求 | 用例 |
 | --- | --- | --- |
-| R01 / FR-001 | 项目插件必须能在本机 DSH Web 装载，并在宿主侧栏提供可打开主面板的入口。 | UC-01 |
+| R01 / FR-001 | 本机 DSH Web 必须通过官方入口装载项目插件包和 Web 覆盖配置，并在宿主侧栏提供可打开主面板的入口。项目插件和覆盖配置随 Paper Agent 仓库维护，DSH 子模块源码以版本锁为准。 | UC-01 |
 | R01 / FR-002 | 主面板必须显示 Benchmark 后台标题和静态评测区域。 | UC-01 |
 | R02 | 在同一主面板打开论文工作空间预览，并能切回 Benchmark 后台。 | UC-02 |
 
@@ -75,9 +79,9 @@ flowchart LR
 
 | 用例 | 前置条件 | 操作 | 预期结果 |
 | --- | --- | --- | --- |
-| UC-01 · R01 后台预览 | 锁定版 DSH Web 和临时 DSH home 可用。 | 安装或链接插件，启动 DSH Web，从宿主侧栏进入主面板。 | 显示 Benchmark 标题和评测区域，满足 R01 / SC-001。 |
+| UC-01 · R01 后台预览 | 锁定版 DSH Web、`PATH` 上的 `pnpm`、临时 DSH home、项目包与 Web 覆盖文件可用。 | 通过 `web` profile 链接插件，用 `--patch` 加载项目文件。用 `--dump-config` 核对生效配置来源，启动后从宿主侧栏进入主面板。 | 配置中可识别项目插件和 Web 覆盖来源，主面板显示 Benchmark 标题和静态评测区域，`vendor/dsh/` 工作树与锁定提交一致，满足 R01 / SC-001。 |
 | UC-02 · R02 前后台切换 | R01 已通过验收，插件主面板已打开。 | 在同一次 DSH Web 会话中打开论文 Agent 前台，再切回 Benchmark 后台。 | 前台显示工作空间标题与问答区域，切回后台后显示 Benchmark 标题与评测区域，满足 R02 / SC-001。 |
 
-**DSH Web 阶段验收** 执行 UC-01 和 UC-02，确认浏览器控制台零报错，切换前后台后页面仍随宿主主题更新。记录实测 DSH 版本、插件提交、前后台各一张截图及检查结果。[本机验证入口](../../workers/rsi/README.md#加载-dsh-原型插件)
+**DSH Web 阶段验收** 执行 UC-01 和 UC-02，确认浏览器控制台零报错，切换前后台后页面仍随宿主主题更新。记录实测 DSH 版本、插件提交、Web 覆盖文件及其加载结果、前后台各一张截图。[本机验证入口](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
 
 **Windows 载体验证（Task 1.0）** 可与 R01 并行。首次启动并退出同版本官方 DSH Desktop Windows x64 后，用 `desktop` profile 安装同一插件并重启。验证侧栏和主面板插槽、宿主 React、主题及字体联动，记录安装包、签名和实测版本。[阶段 1 验收要求](../../docs/design/phase1-dsh-benchmark-plugin.md#实施顺序与验收)
