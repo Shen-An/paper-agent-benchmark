@@ -5,7 +5,7 @@ ARSI 上游的 DSH WikiSkill、Harness² 和 GEPA 示例通过 `application.agen
 | 路径 | 当前入口 |
 | --- | --- |
 | `services/benchmark-platform/platform-app/` | 早期平台验证骨架，开发端口 `8080`。 |
-| `services/agents/paper-agent/paper-agent-app/` | 早期 Agent 验证骨架，开发端口 `8081`。 |
+| `services/agents/paper-agent/paper-agent-app/` | 早期 Agent 验证骨架，开发端口 `8081`（架构收敛前的遗留微服务骨架，目标架构不再部署，由阶段 4 `R07`／任务 `1.3` 移除）。 |
 | `services/agents/paper-agent/` | 论文 Agent 的 `AGENTS.md`、`.dsh/skills/` 和 AgentBundle 模板。 |
 | `clients/dsh-plugin/` | DSH Cordis 开发预览，用于验证侧栏和主面板插槽。 |
 | `wiki/transferattack-wiki/wiki/` | 本机 TransferAttack Wiki 语料根，版本由项目的 Wiki 来源清单固定。 |
@@ -27,7 +27,7 @@ java -jar services/benchmark-platform/platform-app/target/platform-app-0.1.0-SNA
 java -jar services/agents/paper-agent/paper-agent-app/target/paper-agent-app-0.1.0-SNAPSHOT.jar
 ```
 
-服务默认监听本机回环，分别用 `curl -fsS http://127.0.0.1:8080/actuator/health` 和 `curl -fsS http://127.0.0.1:8081/actuator/health` 检查。现行云端部署采用单体 Benchmark 平台和受限 Docker 沙箱。[目标架构](../../openspec/changes/paper-agent-benchmark-platform/architecture.md)
+服务默认监听本机回环，分别用 `curl -fsS http://127.0.0.1:8080/actuator/health` 和 `curl -fsS http://127.0.0.1:8081/actuator/health` 检查。现行目标架构已收敛为单体 Benchmark 平台和受限 Docker 沙箱，不再部署独立的 `8081` Agent Java 服务；`paper-agent-app` 仅作早期骨架留存，由阶段 4（`R07`／任务 `1.3`）随 Nacos 依赖一并清理退役。[目标架构](../../openspec/changes/paper-agent-benchmark-platform/architecture.md)
 
 ## 加载 DSH 原型插件
 
