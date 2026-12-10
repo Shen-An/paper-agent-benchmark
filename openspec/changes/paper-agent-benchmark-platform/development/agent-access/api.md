@@ -7,7 +7,7 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 | 组件 | 默认端口或通道 | 联调入口 |
 | --- | --- | --- |
 | Linux DSH Web | `127.0.0.1:3080` | `dsh web` 本机入口，可覆盖或用 `--port 0` 分配测试端口。 |
-| Windows DSH 桌面宿主 | 本机回环动态端口 | 由桌面壳和私有 IPC 协商；生产 UI 从已打包资产加载。独立 Electron 备选启动同一 DSH Web Host，并加载同一插件面板。 |
+| Windows 官方 DSH Desktop | 本机回环动态端口 | Electron 通过私有 IPC 获取 Host 就绪状态，从 `dsh-app://app/` 加载已打包 Web 资源，由 `desktop` profile 装载插件。自带 Electron 备选启动同版 DSH Web Host 并加载同一插件。 |
 | Spring Boot 单体 Benchmark 平台 | `8080` | 本地接口测试用 `http://localhost:8080/api/v1`。 |
 | Docker 评测沙箱 | 无对外监听端口 | 评测执行器按冻结清单启动受限容器，Benchmark 与 RSI 共用执行链。 |
 | MySQL / Redis / 对象存储 | `3306` / `6379` / `8333` | Compose 内部。客户端 SQLite 和 DSH 会话目录不监听端口。 |

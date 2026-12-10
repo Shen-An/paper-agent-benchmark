@@ -4,13 +4,13 @@
 
 ## 1. 客户端载体验证与平台接入
 
-- [ ] 1.0 **载体冒烟（DEC-01 前置）** 在社区 `DSH-NEXT-2.0.24-next` Windows 安装包上验证 5 项硬准入中的前 2 项：插件注册 `sidebar.panellist` 与 `main` 插槽、宿主 React 与 `--dsw-*` 主题/字体联动。冒烟不通过当周切换自带 Electron 壳；通过则 R20 再验完整 5 项。[M1 载体要求](design.md#dsh-插件与桌面载体调研)
-- [ ] 1.1 在本机 DSH Web 加载项目 Cordis 插件，从宿主侧栏进入主面板，分别打开论文 Agent 前台与 Benchmark 后台预览。使用静态样例或占位验证两页显示（前半＝后台预览，对应 `R01`；后半＝前台预览，对应 `R02`，两段分别验收）。**本任务不包含 Windows 载体准入**（见 1.0 冒烟与 1.6 完整验证），阶段 1 验收不得作为「沿用社区安装包」的证据。[阶段 1 设计](../../../docs/design/phase1-dsh-benchmark-plugin.md)
+- [ ] 1.0 **载体冒烟（DEC-01 前置）** 在项目锁版本的官方 DSH Desktop Windows x64 安装版用 `desktop` profile 加载项目插件。验证 `sidebar.panellist` 与 `main` 插槽、宿主 React 与 `--dsw-*` 主题及字体联动。记录安装包、签名和实测版本，遇到阻塞时用同版官方源码定位。[M1 载体要求](design.md#dsh-插件与桌面载体调研)
+- [ ] 1.1 在本机 DSH Web 加载项目 Cordis 插件，从宿主侧栏进入主面板，分别打开论文 Agent 前台和 Benchmark 后台预览。使用静态样例或占位验证两页显示（前半＝后台预览，对应 `R01`；后半＝前台预览，对应 `R02`，两段分别验收）。Windows 载体另按 1.0 冒烟和 1.6 实机准入验收。[阶段 1 设计](../../../docs/design/phase1-dsh-benchmark-plugin.md)
 - [ ] 1.2 实现 React 业务外壳，验证普通用户工作空间入口、管理员维护台、离线/连接状态及兼容性提示。
 - [ ] 1.3 沿用 `services/benchmark-platform/platform-app/` 构建 Spring Boot 单体平台镜像，清理平台骨架中的 Spring Cloud 和 Nacos 服务发现依赖与配置。通过 Compose 验证业务 API 和 Agent 能力、发布登记均由同一个平台应用提供。用空库和已有数据验证 MySQL 编号 SQL，联调 Redis 和对象存储。验证平台在执行器与沙箱未就绪时仍可登录和查看历史，并完成版本登记、升级、停用和回退。接入 ES384 发布签名和许可签发，验证主、备 P-384 公钥轮换及无效发布签名拒绝。
 - [ ] 1.4 用样例冻结运行清单启动受限 Docker 沙箱，验证固定 `wiki/read` 只读、禁止直接访问外网、CPU 与内存限额、并发工作目录隔离和容器故障清理。
 - [ ] 1.5 交付[本机与云端 API](development/agent-access/api.md)约定的契约，验证从 DSH 面板经 Host 调用平台管理接口、设备绑定、账号切换、云端 CSRF 和管理权限、本机进度订阅及回环授权。
-- [ ] 1.6 在候选社区版 Next Windows 安装包和匹配的 Linux 本机 DSH Web 加载同一插件，完成 **DEC-01 完整 5 项硬准入**（1.0 只验证其中 2 项冒烟）。用测试文件和受控 DSH profile 核对页面挂载、宿主主题、认证、本机文件选择、任务执行、卸载和重启恢复。记录制品与兼容版本，按[载体决定条件](design.md#dsh-插件与桌面载体调研)确定 Windows 桌面宿主，使用独立 Electron 时验证其能启动兼容 Host 并加载同一插件。
+- [ ] 1.6 在同版本的官方 Windows DSH Desktop 和 Linux 本机 DSH Web 加载同一插件，完成 **DEC-01 完整 5 项硬准入**。用测试文件和受控 DSH profile 核对插槽挂载、宿主主题、ECharts 生命周期、认证、本机文件选择、任务执行、卸载和重启恢复。记录制品 SHA-512、Windows 发布者签名与兼容版本。按[载体决定条件](design.md#dsh-插件与桌面载体调研)选定实际发布的宿主，启用备选时同样验收其安装版。
 
 ## 2. 论文知识库和问答
 

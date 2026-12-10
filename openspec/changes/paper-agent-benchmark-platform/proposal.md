@@ -13,7 +13,7 @@
 
 ### 首期交付范围
 
-1. **客户端和本机执行。** Windows 提供桌面安装入口并使用 Web 技术渲染界面。Linux 用本机 DSH Web 和浏览器。用同一 DSH 插件承载 React 页面，直接复用 DSH 已提供的控件、布局及主题。Benchmark 通过侧栏和主面板插槽接入，图表使用 ECharts。Windows 原型参考社区 DSH Desktop Next，独立 Electron 备选承载同一套 DSH Web 插件。用户工作空间的问答、文件处理和写作均由所在设备上的 DSH 执行。[客户端调研](design.md#dsh-插件与桌面载体调研)
+1. **客户端和本机执行。** Windows 优先通过与项目锁版本一致的官方 DSH Desktop 提供安装入口。Linux 用同版的本机 DSH Web 和浏览器。用同一 DSH 插件承载 React 页面，直接复用 DSH 已提供的控件、布局及主题。Benchmark 通过侧栏和主面板插槽接入，图表使用 ECharts。Windows 自带 Electron 壳作为备选，启动同版 DSH Web Host。用户工作空间的问答、文件处理和写作均由所在设备上的 DSH 执行。[客户端调研](design.md#dsh-插件与桌面载体调研)
 2. **容器化平台与沙箱隔离。** 一个 Spring Boot Benchmark 平台应用统一管理账号、Agent 发布目录、知识库、评测与 RSI 记录，通过 Docker Compose 部署。Benchmark 执行器按冻结清单直接调度受限 Docker 沙箱，只读挂载固定 `wiki/read`，禁止直接访问外网，并隔离并发运行实例。RSI 候选复用同一评测链。客户端通过平台 API 获取授权和版本配置，在本机执行用户任务。其他 Agent 沿用 `agentKey`、发布制品与容器镜像契约。[系统架构](architecture.md)
 3. **本机工作空间与云端数据。** 本机保存完整会话、选中的原始资料、任务及产物。云端保存账户、权限、共享知识库、Agent 版本和评测数据。同步经允许的业务记录和用户明确选中的资料或产物，展示待同步、冲突和拒绝状态。反馈进入云端前预览共享内容，维护者按权限审核和脱敏。
 4. **多知识库。** TransferAttack Wiki 是首个只读语料来源。可登记兼容库并独立发布修订。本机会话和任务选择一个绑定知识库并固定修订。历史引用、云端用例和报告能追溯原语料。

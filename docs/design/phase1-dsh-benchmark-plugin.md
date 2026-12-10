@@ -21,7 +21,7 @@
 
 ## 实施顺序与验收
 
-1. **Task 1.0（载体冒烟，可与 R01 并行）** 在社区 `DSH-NEXT-2.0.24-next` Windows 安装包上验证 5 项硬准入中的前 2 项（插件挂载、宿主主题）。冒烟失败当周切 Electron 壳。
+1. **Task 1.0（载体冒烟，可与 R01 并行）** 用项目锁定的官方 DSH Desktop `0.2.2-rc.5` Windows x64 安装包。先启动并退出 Desktop，再用其自带的 `dsh plugin --profile desktop add <插件包>` 安装插件，重启后验证插槽挂载与宿主主题。遇到阻塞时用同版官方源码定位。[官方制品与装载方式](../../openspec/changes/paper-agent-benchmark-platform/design.md#dsh-插件与桌面载体调研)
 2. **R01** 在本机 DSH Web 装载项目插件，从侧栏进入主面板，看到 Benchmark 后台预览。[R01 规格](../../specs/001-dsh-benchmark-console/spec.md)
 3. **R02** 在同一个插件面板加入论文 Agent 前台预览。在宿主里依次打开前台、后台，两页均呈现对应标题和内容。[R02 规格](../../specs/002-dsh-workspace-preview/spec.md)
 

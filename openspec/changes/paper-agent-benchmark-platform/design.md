@@ -16,30 +16,30 @@
 
 ### DSH 插件与桌面载体调研
 
-**官方桌面实现。** 上游仓库含 `apps/desktop` Electron 壳、`apps/desktop-host` 和 Windows x64 打包流程。Electron 启动本机 Host，通过 `dsh-app://app` 加载共用的 React Web 界面。调研版 `0.2.3-alpha.4` 的 GitHub Release 列出源码和发布证明。Linux 可直接用 `dsh web`，默认监听 `127.0.0.1:3080`。两端分别通过各自 profile 管理 Cordis bundles。[官方桌面实现](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/desktop/README.md) · [官方打包说明](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/desktop/packaging/README.md) · [官方 Release 附件](https://github.com/deepseek-ai/deepseek-harness/releases/expanded_assets/dsh-v0.2.3-alpha.4)
+DeepSeek Harness 官方 tag `dsh-v0.2.2-rc.5` 对应提交 `9c2670d3bce5275e0d1610272958121af87787bb`，源码树与 `vendor/dsh/` 一致。`apps/desktop` 提供 MIT 许可下的 Electron 壳与 Windows x64 打包流程。Electron 启动 `apps/desktop-host`，通过 `dsh-app://app/` 加载与 `dsh web` 共用的 React Web 界面。[项目版本锁](../../../vendor/dsh.lock.json) · [官方 Desktop 源码](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/apps/desktop) · [官方 Desktop Host](https://github.com/deepseek-ai/deepseek-harness/tree/dsh-v0.2.2-rc.5/apps/desktop-host)
 
-**社区版 Next 的可复用做法。** 在社区提交 `94054e281e99`，Next 的 Electron main 加载官方 Web 资产，以 Electron Node 模式子进程启动本机 DSH Host，沿用上游 profile 启动逻辑。Host 使用动态回环端口，main 附加本次 Host 认证并转发 HTTP 与 WebSocket。社区包通过 Cordis profile 加入自己的插件，客户端 bundle 将 React 与 DSH 模块标为外部依赖。Windows 由 electron-builder 打包 x64 NSIS 安装程序，打包前锁定运行时与原生依赖，打包后校验资源清单。我们参考进程生命周期、回环认证和最小安装包验证。[社区启动与打包说明](https://github.com/anywhere-labs/dsh-desktop/blob/94054e281e99767111961ed0bd67ce02b94ad5e0/dsh-desktop-next/README.md) · [Host 进程](https://github.com/anywhere-labs/dsh-desktop/blob/94054e281e99767111961ed0bd67ce02b94ad5e0/dsh-desktop-next/src/host-process.ts) · [客户端构建](https://github.com/anywhere-labs/dsh-desktop/blob/94054e281e99767111961ed0bd67ce02b94ad5e0/dsh-desktop-next/vite.client.config.ts) · [打包后检查](https://github.com/anywhere-labs/dsh-desktop/blob/94054e281e99767111961ed0bd67ce02b94ad5e0/dsh-desktop-next/scripts/verify-packaged.ts)
+2026-12-10 核对的官方 Windows x64 `stable.yml` 指向 `deepseek-harness-0.2.2-rc.5-win-x64.exe`，包含 SHA-512，下载端点返回 HTTP 200 和与清单一致的大小 `299594368` 字节。GitHub Release 提供源码归档和发布证明，安装包由 DeepSeek 下载站分发。Windows 冒烟使用 `stable.yml` 中与项目锁版本匹配的制品，记录下载地址、SHA-512 和 Authenticode 验签结果。[官方更新清单](https://download.deepseek.com/dsh-desk/feeds/win-x64/stable.yml) · [同版官方安装包](https://download.deepseek.com/dsh-desk/bin/win-x64/stable/deepseek-harness-0.2.2-rc.5-win-x64.exe) · [GitHub Release 附件](https://github.com/deepseek-ai/deepseek-harness/releases/expanded_assets/dsh-v0.2.2-rc.5)
 
-**Windows 原型基线。** 社区 Release `v2.0.24-next` 已发布 `DSH-NEXT-2.0.24-next-x64-Setup.exe` 和 SHA256 清单。该 tag 固定 DSH `0.2.2-rc.5`、React `18.3.1` 和 Electron `44.7.0`。社区源码的调研提交已换到 DSH `0.2.3-alpha.3` 和 React `19.3.1`。首轮可以用社区发布包与同版 Linux DSH 检查插件。在确定项目支持的 Windows 制品之前，分别记录安装包、DSH、React、插件和 SDK 的实际版本。[社区 Release 附件](https://github.com/anywhere-labs/dsh-desktop/releases/expanded_assets/v2.0.24-next) · [发布 tag 依赖](https://github.com/anywhere-labs/dsh-desktop/blob/1224167a8b480cbdd143197051a60bcb9039d7d8/dsh-desktop-next/package.json) · [社区调研提交依赖](https://github.com/anywhere-labs/dsh-desktop/blob/94054e281e99767111961ed0bd67ce02b94ad5e0/dsh-desktop-next/package.json)
+官方 Desktop 首次启动会初始化 `desktop` profile。退出后用安装版自带的 `dsh plugin --profile desktop add <插件包>` 加载 Paper Agent 插件，再启动 Desktop。Linux 在 `web` profile 安装同一插件，通过本机 `dsh web` 打开。需从源码定位时，使用锁定提交的 `pnpm run dev:desktop`。项目需要自行打包时优先复用同一提交的官方 Windows 打包流程。[官方插件管理](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/desktop/README.zh.md#bundled-command-runtime) · [官方打包说明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/desktop/packaging/README.zh.md)
 
 | 验证内容 | 本项目做法 |
 | --- | --- |
-| 承载整页 | 论文插件直接向 `sidebar.panellist` 和 `main` 注册 React 组件。浏览器模块声明 `dsh.client.platform: web` 并导出 `./client`。按宿主模块表解析 React、React DOM 和 DSH 共享 UI 组件。DSH `0.2.2-rc.5` 和 `0.2.3-alpha.4` 的源码均有这两个插槽。[rc.5 注册实现](https://github.com/deepseek-ai/deepseek-harness/blob/9c2670d3bce5275e0d1610272958121af87787bb/packages/client/ui-plugin-manager/src/client/index.ts) · [alpha.4 注册实现](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/client/ui-plugin-manager/src/client/index.ts) · [共享模块](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/client/web/README.md#the-shared-module-table) |
-| Host 与本机任务 | Host 侧 Cordis 插件负责账户、同步和本机任务控制。工作空间走已认证的 RPC。用受控 DSH SDK profile 运行论文任务，单独配置会话目录和工具权限。[Host 路由与授权](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/host/webserver/README.md) · [DSH SDK 启动](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/docs/architecture.md#application-launch) |
-| Windows 安装与隔离 | 实机验证安装、论文文件选择、受控运行、SQLite 与重启恢复。若启用自带 Electron 壳，沿用经认证的动态回环通道启动兼容的 DSH Web Host，参考社区版的安装包结构。文件和进程权限由本机运行器及操作系统约束。[Windows 沙箱](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/sandbox/sandbox-local/README.md) |
+| 承载整页 | 论文插件直接向 `sidebar.panellist` 和 `main` 注册 React 组件。浏览器模块声明 `dsh.client.platform: web` 并导出 `./client`。按锁定版本的宿主模块表解析 React、React DOM 和 DSH 共享 UI 组件。[官方插槽用法](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/client/ui-plugin-manager/src/client/index.ts) · [共享模块](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/client/web/README.md#the-shared-module-table) |
+| Host 与本机任务 | Host 侧 Cordis 插件负责账户、同步和本机任务控制。工作空间走已认证的 RPC。用受控 DSH SDK profile 运行论文任务，单独配置会话目录和工具权限。[Host 路由与授权](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/host/webserver/README.md) · [DSH SDK 启动](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/docs/architecture.md#application-launch) |
+| Windows 安装与隔离 | 实机验证安装、论文文件选择、受控运行、SQLite 与重启恢复。官方 Desktop 使用带认证的动态回环 Host 及私有 IPC。若启用自带 Electron 壳，沿用这些边界启动同版 DSH Web Host。文件和进程权限由本机运行器及操作系统约束。[官方 Desktop 运行方式](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/desktop/README.zh.md#application-overview) · [Windows 沙箱](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/packages/sandbox/sandbox-local/README.md) |
 
-**桌面载体的决定条件。** 在桌面适配子需求中，把同一个论文插件挂到社区 Windows 安装版和匹配的 Linux 本机 DSH Web。验收 DSH 共享控件与主题、页面插槽、文件桥接及重启恢复。若 Windows 桌面壳或分发方式需要替换，由项目自带 Electron 壳启动通过验证的 DSH Web Host 并继续承载同一个插件。各宿主的图表和插件接口兼容性随对应业务及整体验收验证。
+阶段 1 的 `Task 1.0` 在官方 Windows 安装版冒烟验证插件插槽和宿主主题。`R20` 在该安装版与同版 Linux DSH Web 验收完整 5 项准入条件，并记录安装包、DSH 运行时、React、插件和 SDK 的实际版本。官方扩展点及打包路径仍有无法解决的准入或分发问题时，采用项目自带 Electron 壳启动同版 DSH Web Host，并对该安装版执行同样的验收。此前调研过的社区 Next 安装包记录可用于对照。[R20 验收范围](breakdown.md) · [社区版历史参考](https://github.com/anywhere-labs/dsh-desktop/releases/tag/v2.0.24-next)
 
-**版本一致红线。** 插件契约以 `vendor/dsh/` 锁定的 `0.2.2-rc.5`（React 18）为准。若启用自带 Electron 壳，壳内 Host 必须固定 `0.2.2-rc.5`，**不得直接采用社区调研提交的 `0.2.3-alpha.3` / React 19 组合**——共享模块表与 `dsh.client` 解析规则可能不兼容，表现为组件找不到或主题变量缺失。改用社区安装包时，以其 Release tag 固定的 `0.2.2-rc.5` 为准，不跟随其源码分支。升级 DSH 需同步升级插件契约、重跑 `R20` 载体验收并更新 `vendor/dsh.lock.json`。
+Windows Host 和 Linux Web 以 `vendor/dsh.lock.json` 固定的 `0.2.2-rc.5` 为联调基线。该版本的官方 Desktop 锁定 React `18.3.1` 和 Electron `44.7.0`。升级 DSH 时同步检查共享模块表、`dsh.client` 装载和插件兼容性，更新版本锁并重跑 `R20` 载体验收。[官方依赖锁](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/pnpm-lock.yaml)
 
-**现有实测。** Linux 上曾用 npm `0.2.2-rc.5` 和临时 DSH home 启动 `dsh web --host 127.0.0.1 --port 0 --no-open`，认证入口返回 HTTP 200 和页面 HTML。本次以 `0.2.2-rc.5` 的内置 Plugins 页源码核对了整页插件及共享组件的用法。Benchmark 插件装载、主题切换、平台 API 端到端调用和 Windows 安装仍待原型联调。
+Linux 上曾用 npm `0.2.2-rc.5` 和临时 DSH home 启动 `dsh web --host 127.0.0.1 --port 0 --no-open`，认证入口返回 HTTP 200 和页面 HTML。整页插件及共享组件的用法已与锁定版本的内置 Plugins 页源码核对。Windows 安装包的本地哈希、发布者签名、安装和插件装载仍待实机验证。
 
 ### 技术选型与构建基线
 
 | 层 | 首期选型 | 用途 |
 | --- | --- | --- |
 | 客户端 Web 界面 | React、TypeScript、DSH 共享组件与主题、ECharts | 工作空间、问答、写作、同步状态及管理员图表。由 Cordis 插件注册到宿主，界面按锁定版本的 DSH Loader 契约打包。 |
-| 客户端宿主 | Windows DSH 桌面宿主，Linux 本机 `dsh web`，Windows 独立 Electron 备选 | 使用本机 Web UI。插件分为浏览器侧 UI 入口和 Node Host 侧服务，由版本化本机接口连接。 |
+| 客户端宿主 | Windows 官方 DSH Desktop，Linux 本机 `dsh web`，Windows 自带 Electron 壳备选 | 使用本机 Web UI。插件分为浏览器侧 UI 入口和 Node Host 侧服务，由版本化本机接口连接。 |
 | 本机运行 | Node.js、DSH TypeScript SDK、SQLite、文件工作目录 | 本机控制器以 stdio JSON-RPC 驱动锁定的 DSH 子进程。SQLite 持久化业务任务、工作空间索引及待同步记录。在实际 Electron Node 和 Linux Node 中验证驱动，优先核对内置 `node:sqlite`。[TypeScript SDK](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/sdk/client/README.md) |
 | 云端平台 | Spring Boot、JDK 21、Maven | 沿用 `services/benchmark-platform/platform-app/` 构建一个平台镜像，统一承载账号、版本发布、语料、Benchmark 与 RSI API。 |
 | 沙箱与容器化 | Docker、Docker Compose | 云端隔离评测沙箱（只读挂载 `wiki/read`、禁用外网、并发 runtime 隔离）与平台依赖编排；不再引入 Nacos / Spring Cloud 微服务治理。 |
@@ -47,7 +47,7 @@
 | 云端评测与进化 | Docker 沙箱内的固定版 DSH、ARSI WikiSkill、独立执行器 | 用受限 Linux 容器运行已审核用例，独立分配执行资源，产出候选 Skill/Prompt 后回交平台发布。 |
 | 验证与部署 | Docker Compose、Vitest、Playwright、Windows 实机 | 验证本地宿主、容器隔离性、系统级文件边界以及安装升级。 |
 
-DSH 本次调研基线是 `da0d9842537f`，对应 npm `alpha` 的 `0.2.3-alpha.4`。npm `latest` 查询为 `0.2.2-rc.5`。调研基线要求 Node `^24.22.3 || >=26.13.1`，仓库清单使用 `pnpm@11.28.5`。实施锁定实际通过验收的 DSH、SDK、插件包、Electron 壳和运行工具及摘要，分别验证安装版和 Linux Web。ARSI 继续以 `25905ecc6af6` 为调研基线，构建时核对其 Node 与依赖约束。[DSH 清单](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/package.json) · [DSH CLI](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/apps/cli/package.json) · [ARSI 清单](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/package.json)
+DSH 以官方 `dsh-v0.2.2-rc.5` 为源码和宿主联调基线。该版本的源码构建要求 Node `>=24.9.0`，固定 `pnpm@11.28.5`。实施锁定实际通过验收的 DSH、SDK、插件包、Electron 壳和运行工具及摘要，分别验证 Windows 安装版和 Linux Web。ARSI 以 `25905ecc6af6` 为调研基线，构建时核对其 Node 与依赖约束。[DSH 清单](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/package.json) · [DSH CLI](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/cli/package.json) · [ARSI 清单](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/package.json)
 
 开发快照从已经用于插件预览和 AgentBundle 试装的 `0.2.2-rc.5` 开始，固定在 `vendor/dsh/`。更新 `dsh-mirror` 只同步官方历史。切换项目使用版本时，同步更新锁定文件和相关制品配置，并复验客户端插件、论文运行器和云端评测。[DSH 版本与维护方式](../../../vendor/README.md)
 
@@ -225,7 +225,7 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 ### 部署和回退
 
 1. 云端通过 Docker Compose 部署 Spring Boot 单体 Benchmark 平台、MySQL、Redis、S3 兼容存储和后台执行器。评测容器由执行器按需启动，客户端只访问平台的 HTTPS。阶段 4 验证平台镜像和部署配置，核对业务 API 由同一个 Spring Boot 应用提供，并在平台内登记 Agent 能力和发布版本。
-2. Windows 发布经实际安装验证的 DSH 桌面宿主或项目自带 Electron 壳，两种载体均加载同一项目插件。Linux 发布适用于锁定 DSH Web 版本的插件。安装时自检兼容性，启动时校验已签名 Agent 制品及摘要。更新在两端分别走前向和回退验证，已有历史所需的版本保留至达到保留期限。
+2. Windows 优先由通过 `R20` 的官方 DSH Desktop 承载项目插件，启用备选时使用通过相同验收的项目 Electron 壳。Linux 使用匹配锁定版本的 DSH Web 装载同一插件。安装时自检兼容性，启动时校验已签名 Agent 制品及摘要。更新在两端分别走前向和回退验证，已有历史所需的版本保留至达到保留期限。
 3. 云端应用 `db/schema/` 编号 SQL 并验证已有数据。客户端 SQLite 迁移前备份，同步失败与迁移失败给出明确状态。恢复后核对本机工作空间与 DSH home、云端对象摘要及已同步条目。
 4. 关联请求 ID、任务 ID、设备和实际 Agent 版本。记录本地启动时延、队列和失败原因、同步重试和冲突、评测覆盖与 RSI 预算。日志只保留诊断所需元数据。
 

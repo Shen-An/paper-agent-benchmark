@@ -117,7 +117,7 @@
 
 ### Requirement: Windows 与 Linux 本机入口
 
-Windows SHALL 提供采用 Web 界面的桌面安装入口。Linux SHALL 通过本机 DSH Web 提供入口。客户端 SHALL 在本机执行问答、文件处理和写作，提供本机任务状态和明确的版本兼容提示。
+Windows SHALL 提供采用 Web 界面的桌面安装入口，优先采用与项目锁定版本相同且通过实机准入的官方 DSH Desktop。Linux SHALL 通过同版的本机 DSH Web 提供入口。客户端 SHALL 在本机执行问答、文件处理和写作，提供本机任务状态和明确的版本兼容提示。
 
 #### Scenario: 在桌面和本机 Web 加载同一插件
 
