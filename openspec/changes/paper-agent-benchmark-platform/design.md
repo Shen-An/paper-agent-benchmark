@@ -30,6 +30,8 @@
 
 **桌面载体的决定条件。** 在桌面适配子需求中，把同一个论文插件挂到社区 Windows 安装版和匹配的 Linux 本机 DSH Web。验收 DSH 共享控件与主题、页面插槽、文件桥接及重启恢复。若 Windows 桌面壳或分发方式需要替换，由项目自带 Electron 壳启动通过验证的 DSH Web Host 并继续承载同一个插件。各宿主的图表和插件接口兼容性随对应业务及整体验收验证。
 
+**版本一致红线。** 插件契约以 `vendor/dsh/` 锁定的 `0.2.2-rc.5`（React 18）为准。若启用自带 Electron 壳，壳内 Host 必须固定 `0.2.2-rc.5`，**不得直接采用社区调研提交的 `0.2.3-alpha.3` / React 19 组合**——共享模块表与 `dsh.client` 解析规则可能不兼容，表现为组件找不到或主题变量缺失。改用社区安装包时，以其 Release tag 固定的 `0.2.2-rc.5` 为准，不跟随其源码分支。升级 DSH 需同步升级插件契约、重跑 `R20` 载体验收并更新 `vendor/dsh.lock.json`。
+
 **现有实测。** Linux 上曾用 npm `0.2.2-rc.5` 和临时 DSH home 启动 `dsh web --host 127.0.0.1 --port 0 --no-open`，认证入口返回 HTTP 200 和页面 HTML。本次以 `0.2.2-rc.5` 的内置 Plugins 页源码核对了整页插件及共享组件的用法。Benchmark 插件装载、主题切换、平台 API 端到端调用和 Windows 安装仍待原型联调。
 
 ### 技术选型与构建基线
@@ -115,6 +117,18 @@ React 插件经本机 Host 的账号桥接读取 `GET /api/v1/me`。根据当前
 
 DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）访问工作空间、任务、订阅以及 Benchmark。Host 将明确声明的 Benchmark 操作映射到平台的 `/api/v1/admin/**`，经 HTTPS 携带当前账户的会话与 CSRF 令牌。平台校验管理角色和访问范围。Windows 和 Linux 的 DSH Host 只监听回环。云端评测由 Benchmark/RSI 执行器按冻结清单拉起受限 Docker 沙箱完成。[接口与端口](development/agent-access/api.md)
 
+### 模型透传网关（方案 C）
+
+默认模式下本机运行器不直连外部供应商，而是经平台的 `/api/v1/model-gateway/**` 调用与云端考场同版本的标准模型。模式取值为 `PLATFORM_GATEWAY`（默认）、`LOCAL_ENDPOINT`、`BYOK`，写入 `modelMode` 字段；网关属于同一个 Spring Boot 应用，是一个受控转发模块，不是独立服务，也不引入消息队列或本地缓存。
+
+1. **鉴权与准入。** 校验宿主会话、设备绑定和账户状态，再按 Agent 入口启停与发布许可决定是否放行。账号停用、入口停用或许可失效一律 `403 AGENT_DISABLED`／`RELEASE_LEASE_EXPIRED`，不排队、不降级到其他模型。
+2. **配额与限流。** 按 `(userId, periodKey, modelId)` 聚合 Token 用量并与限额比较，超限返回 `429 MODEL_QUOTA_EXCEEDED` 及重置时间。账户级与模型级限额分开配置，评测与 RSI 使用执行器配额，不占用户额度。
+3. **转发与脱敏边界。** 只接受清单内 `modelId`，不接受任意上游 URL 或透传的供应商私有字段；请求与响应正文在内存中转发，不写入日志、审计表、错误详情或链路追踪字段。落库的只有用量元数据。
+4. **归因回传。** 响应头回传本次实际 `modelMode`／`modelProvider`／`modelId`，本机写入 `local_message_meta`，反馈提交时强制携带，形成「回答—版本—模型」三元组，避免非标模型的结果混进标准模型曲线。
+5. **非默认模式。** `LOCAL_ENDPOINT`（`127.0.0.1`）与 `BYOK`（白名单供应商）由本机运行器直连，Key 仅存系统凭据库，不上传云端；切换前展示将发送的材料清单。非白名单中转站直接拒绝。
+
+网关不承担会话记忆、Prompt 拼装和工具编排，这些仍在本机。云端评测的模型调用由执行器的受控通道完成，不复用用户配额链路。[网关接口](development/agent-access/api.md#模型透传网关方案-c)
+
 ### 首期容量与排队
 
 - 维持约 100 名首期用户，按 20 个活跃客户端验证云端目录、历史投影、授权同步与管理查询。测 15 分钟，目标目录与历史读取的 P95 ≤ 1 秒，上传按字节量单独记录。模型调用和离线评测限额独立验证。
@@ -157,7 +171,7 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 - **用例、评测集和基线数据。** 用例使用稳定 ID，版本关联审核状态、来源和评分规则。评测集版本固定同一个语料修订，通过 `suite_case` 引用确定的用例版本并冻结顺序。使用 `benchmark_baseline` 记录同一 `agent_key` 和评测集版本下的当前基线运行、选择人和时间，变更记录进入审计。历史对照继续通过具体运行 ID 复查。
 - **受理、复跑和取消。** 提交时保存运行清单，记录 AgentBundle、镜像、模型版本、语料、评测集、规则、评测器版本、权限和预算。运行状态包括排队、执行、待评分复核、完成、故障、取消中和已取消。取消保留已提交的逐例结果，未执行项标为未完成。复跑复制原清单并关联原运行；依赖已失效时返回具体依赖及处置结果。
 - **执行与评分。** 评测执行器在 Docker 沙箱内启动固定版本的 DSH，每次执行使用独立工作目录。问答按参考要点和引用支撑性评分，执行按任务终态和产物规则评分。需要人工复核的用例先显示待复核，复核保存判定、理由、操作者和证据。完成后的结果与运行清单保留供历史查询。
-- **指标与比较。** 通过率使用可判定用例为分母，覆盖率使用已判定用例数除以用例总数。运行异常、待复核与未完成分别显示，分母为零时标明无可用结果。论文 Agent 的版本回归固定评测集版本、语料、评分、覆盖和外部执行条件，逐例按用例版本匹配，同时展示被测发布及其模型配置。覆盖是否一致按可判定用例集合比较。条件不同或集合不一致时展示具体差异，仅在可比时展示汇总通过率变化。不同评测集的指标分别呈现。
+- **指标与比较。** 通过率使用可判定用例为分母，覆盖率使用**可判定用例数**除以用例总数（可判定固定为 `PASSED` + `FAILED`，不含 `INFRA_ERROR`、`PENDING_REVIEW`、`NOT_RUN`；凡文档中出现「已判定用例数」一律指此数，不得改用其他分母）。运行异常、待复核与未完成分别显示，分母为零时标明无可用结果。论文 Agent 的版本回归固定评测集版本、语料、评分、覆盖和外部执行条件，逐例按用例版本匹配，同时展示被测发布及其模型配置。覆盖是否一致按可判定用例集合比较。条件不同或集合不一致时展示具体差异，仅在可比时展示汇总通过率变化。不同评测集的指标分别呈现。
 
 [Benchmark 开发接口](development/agent-access/api.md#评测运行)
 
@@ -181,7 +195,7 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 
 1. **定义可改动的 Agent。** Recipe 连接基线、Target、Policy、优化 Agent 和 Evaluator，并设定实验预算。Application 把 DSH AgentBundle 基线保存为初始候选。DSH WikiSkill 的 Target 允许创建、修改和删除指定位置的 `SKILL.md`，并保护基础提示词、加载代码、清单和依赖锁。候选改动针对 DSH 加载的资源文件，模型版本由评测配置指定。[DSH WikiSkill Recipe](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/examples/harness/dsh-wikiskill/recipe.yaml#L1-L28) · [Target](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/examples/harness/dsh-wikiskill/target.yaml#L1-L21)
 2. **生成并验证候选。** Proposer 把父版本、目标及授权的评测证据交给优化 Agent。它将结构化修改应用到父版本的临时副本，再由 Application 检查路径和改动限制、校验 Skill 与 Bundle，登记候选、父版本和差异。无有效变化时可返回现有版本。Evaluator 使用候选实例执行指定用例，保存 Measurement，包含评测状态和可授权引用的证据。优化调用与被测 Agent 的执行有各自角色。[Proposer](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/plugins/proposer-agent/service.ts#L140-L203) · [候选提交](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/plugins/shared/file-application/files.ts#L162-L215) · [Bundle 校验](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/plugins/application-agentbundle/service.ts#L14-L41) · [Evaluator](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/plugins/evaluator-agentbench/service.ts#L35-L128)
-3. **让选择结果进入下一轮。** WikiSkill 先用固定验证集测基线。每轮在训练集运行当前版本，Proposer 据此提出改动，再用同一个验证集测候选。默认 Selector 比较通过率，只有严格提升才更新当前版本，持平时继续用原版本。按轮次上限或目标分数结束，可把最终版本送入独立测试集。Harness² 的 DSH 示例采用另一种策略，每项任务都从固定基线运行，分别探索通用执行改动和领域改动，组合后重新运行，并对组合产物做匿名比较。这两条策略的跨轮状态不同。[WikiSkill Policy](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/policies/wikiskill/policy.yaml#L79-L187) · [指标选择](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/plugins/selector-metrics/service.ts#L12-L37) · [Harness² Policy](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/policies/harness2/policy.yaml#L79-L213)
+3. **让选择结果进入下一轮。** WikiSkill 先用固定验证集测基线。每轮在训练集运行当前版本，Proposer 据此提出改动，再用同一个验证集测候选。默认 Selector 比较通过率，只有严格提升才更新当前版本，持平时继续用原版本。按轮次上限或目标分数结束，可把最终版本送入独立测试集。**本项目不直接沿用该默认选择器**：它只比较通过率，无法保证「覆盖率不降」和「原通过题零退化」，必须实现自定义 Selector，改为同时校验三条件后才晋级，判定口径见 `DEC-05` 与下节第 2 条。Harness² 的 DSH 示例采用另一种策略，每项任务都从固定基线运行，分别探索通用执行改动和领域改动，组合后重新运行，并对组合产物做匿名比较。这两条策略的跨轮状态不同。[WikiSkill Policy](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/policies/wikiskill/policy.yaml#L79-L187) · [指标选择](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/plugins/selector-metrics/service.ts#L12-L37) · [Harness² Policy](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/policies/harness2/policy.yaml#L79-L213)
 
 #### Memory 和 Reflection 如何改变后续提议
 
@@ -190,8 +204,8 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 
 #### 首期接入方式
 
-1. **把点踩变成训练任务。** 维护者从错误引用等反馈中提炼可复跑的问题、论文证据、预期和评分条件，经审核后进入训练集。每次实验冻结相互独立的训练集、验证集、独立测试集及各自的论文修订，以逻辑用例 ID 校验三组用例互斥。优化 Agent、Memory 和 Reflection 只读取授权的训练证据。按用例归属和证据权限分别校验，验证与独立测试的样本、原始输出和评分细节保留在评测侧。
-2. **运行 WikiSkill 式循环。** 从实验指定的已登记基线发布快照初始化离线父版本。实验通过 Target 校验获准的行为 Prompt 和 Skill 路径。项目为 WikiSkill 的 Proposer 提供自己的提议指令，根据训练证据选择改行为 Prompt 或 Skill。上游默认指令只提议 Skill 改动，因此首期同时配置 Target 和提议指令，并验证纯 Prompt 候选可以生成且在 DSH 实际生效。每轮运行训练、生成候选、检查差异、执行同条件验证并记录选择理由。改进且满足防退化条件的候选成为下一轮父版本。持平、退化、结果不可比较或无有效改动时保留父版本。耗尽轮次、评测次数或时间预算后返回当前最优的有效版本。每轮保存父版本、候选、差异、证据、实际模型、验证结果及 Memory 版本。Reflection 可以单独启用，修订限于优化器资源，记录其版本及使用它的后续调用。[上游默认提议指令](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/policies/wikiskill/proposer.md)
+1. **把点踩变成训练任务。** 维护者从错误引用等反馈中提炼可复跑的问题、论文证据、预期和评分条件，经审核后进入训练集。每次实验冻结相互独立的训练集、验证集、独立测试集，以逻辑用例 ID 校验三组用例互斥。**三个集合各自固定语料修订**：可比性只要求同一集合内基线与候选使用同一修订（验证集内部、独立测试集内部各自成立），跨集合修订可不同但必须在运行清单和报告中显式记录，且不得据此跨集比较通过率。优化 Agent、Memory 和 Reflection 只读取授权的训练证据。按用例归属和证据权限分别校验，验证与独立测试的样本、原始输出和评分细节保留在评测侧。
+2. **运行 WikiSkill 式循环。** 从实验指定的已登记基线发布快照初始化离线父版本。实验通过 Target 校验获准的行为 Prompt 和 Skill 路径。项目为 WikiSkill 的 Proposer 提供自己的提议指令，根据训练证据选择改行为 Prompt 或 Skill。上游默认指令只提议 Skill 改动，因此首期同时配置 Target 和提议指令，并验证纯 Prompt 候选可以生成且在 DSH 实际生效。每轮运行训练、生成候选、检查差异、执行同条件验证并记录选择理由。候选须**同时满足四项**才成为下一轮父版本：可比（评测集版本、语料、评分、执行条件一致）、覆盖率不降、原通过题零退化、通过率严格提高；四项判定逐条写入 `selectorReason`，任一不满足即保留父版本并记录原因。持平、退化、结果不可比较或无有效改动时保留父版本。耗尽轮次、评测次数或时间预算后返回当前最优的有效版本。每轮保存父版本、候选、差异、证据、实际模型、验证结果及 Memory 版本。Reflection 可以单独启用，修订限于优化器资源，记录其版本及使用它的后续调用。[上游默认提议指令](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/policies/wikiskill/proposer.md)
 3. **对照并交付候选。** 为最终验证预留评测预算，在冻结的独立测试集上运行初始基线和最终候选，展示问答、引用和产物等逐例结果。独立测试中断时，报告标明验证未完成。维护者确认后，通过平台发布新签名清单或指回上一版本。客户端刷新后检查兼容性并按实际加载版本执行新会话。历史会话和评测记录保留原版本。
 4. **验证集成契约。** 优先验证 ARSI 自定义 Evaluator 能否调用本项目 Benchmark 执行器，并将候选版本、用例、状态和逐例证据映射到 Measurement。也验证离线候选与客户端使用同一版 AgentBundle、论文工具行为和语料契约。记录 OS、模型与运行 profile 的差异。若评测接入契约无法满足这些条件，则沿用论文 Benchmark 的 Evaluator，通过独立的实验执行器实现上述 WikiSkill 循环。单体 Benchmark 平台负责发起实验和保存结果，实验执行器管理候选与轮次。
 
@@ -224,6 +238,8 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 | 容器化与隔离 | 验证固定语料只读挂载、外网隔离、资源限额及并发工作卷隔离。联调冻结的模型配置和受控调用通道。在执行器未就绪、沙箱故障和 Agent 停用时验证单体平台继续提供登录、用例管理与历史查询。 |
 | 持久化与容量 | 在真实 MySQL 和 S3 兼容服务验证 SQL、对象确认及清理。用 100 个账号和 20 个活跃客户端测云端读写，单机测本机排队与重启恢复。 |
 | Benchmark 与 RSI | 冻结语料与执行环境，按两种入口对比两个发布版本，核对可比性、图表和报告。完成 ARSI 对接验证、候选迭代、独立测试及客户端采用和回退。 |
+| 模型网关与归因 | 经默认网关完成问答后审计应用日志、访问日志与数据库，确认无提问或回答正文；打满个人配额核对 `429` 与重置时间；停用 Agent 后确认网关立即拒绝。再切 `LOCAL_ENDPOINT` 与白名单 `BYOK`，核对每次回答与反馈写入的 `modelMode`／`modelProvider`／`modelId` 与实际端点一致，篡改归因时本机拒绝提交。 |
+| 签名与执行许可 | 用主、备两把私钥各签一次发布清单，确认客户端均验签通过；篡改 1 字节摘要应阻断加载。在线会话观察 5 分钟心跳续期，停用后新任务被拒且排队任务置 `CANCELLED`；断网 24 小时内仍可执行，回拨时钟 10 分钟触发 `RELEASE_LEASE_EXPIRED`。 |
 
 ## Open Questions
 
