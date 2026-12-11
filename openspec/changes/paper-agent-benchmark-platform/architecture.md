@@ -82,7 +82,7 @@ dsh --profile web --patch "$PWD/profiles/web/cordis.patch.yml" --no-open --host 
 
 ## 仓库目录
 
-以下为**目标目录**和模块职责。**现状与目标不同**：仓库目前只有 `services/benchmark-platform/pom.xml`（聚合 POM，`spring-boot 4.0.0`、JDK 21）与 `platform-app` 一个启动模块（依赖 `starter-webmvc`、`actuator`、`nacos-discovery`），`platform-web`、`platform-core`、`platform-infrastructure`、`benchmark-worker` 以及 `apps/`、`clients/local-runtime/`、`contracts/`、`db/schema/`、`deploy/` 均尚未创建。阶段 4 沿用现有 `platform-app` 构建平台镜像，并先清理聚合 POM 中的 `spring-cloud` 与 `nacos-discovery` 依赖（与「不再引入 Nacos」一致）。平台 Web、业务和存储模块随同一个应用部署，论文 Agent 目录提供 DSH 资源和评测镜像。[平台 Maven 模块](../../../services/benchmark-platform/platform-app/pom.xml)
+以下为**目标目录**和模块职责。**现状与目标不同**：仓库目前除 `services/benchmark-platform/pom.xml`（聚合 POM，`spring-boot 4.0.0`、JDK 21）与 `platform-app` 一个启动模块（依赖 `starter-webmvc`、`actuator`、`nacos-discovery`）外，`services/agents/paper-agent/` 下还保留着架构收敛前的 `pom.xml` 与 `paper-agent-app`（`8081` 独立 Agent 微服务骨架，同样含 `nacos-discovery`）；而目标目录中的 `platform-web`、`platform-core`、`platform-infrastructure`、`benchmark-worker` 以及 `apps/`、`clients/local-runtime/`、`contracts/`、`db/schema/`、`deploy/` 均尚未创建。阶段 4（`R07`／任务 `1.3`）沿用现有 `platform-app` 构建单体平台镜像，清理平台 POM 与配置中的 `spring-cloud`、`nacos-discovery` 依赖，并同步移除已废弃的 `services/agents/paper-agent/pom.xml` 与 `paper-agent-app/`（与「不再引入 Nacos 或独立 Agent 微服务」一致）。平台 Web、业务和存储模块随同一个应用部署，论文 Agent 目录仅提供 DSH 指令、Skills、AgentBundle 和评测镜像。[平台 Maven 模块](../../../services/benchmark-platform/platform-app/pom.xml)
 
 ```text
 paper-agent-benchmark/

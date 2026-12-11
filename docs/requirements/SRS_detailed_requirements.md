@@ -364,6 +364,7 @@ flowchart TD
 * **默认模式：`PLATFORM_GATEWAY`（平台托管无状态透传网关）**
   * 客户端凭已认证会话/短期网关凭证通过 HTTPS 调用平台模型透传接口（`POST /api/v1/model-gateway/chat/completions` 等 OpenAI 兼容协议）；
   * 网关执行四项强制职责：① 校验账户会话与目标 `agentKey` 未被停用（停用时秒级返回 `403 AGENT_DISABLED`）；② 按人头/周期校验配额与并发限流（超额返回 `429 MODEL_QUOTA_EXCEEDED`）；③ 路由至与云端 Benchmark/RSI 考场一致的固定标准模型版本；④ **严格无状态零落盘原则**——仅记录 Token 计数、耗时、状态码等元数据至 `model_quota_usage`，**严禁在日志、数据库或对象存储中持久化用户 Prompt 正文、附件摘录或模型输出正文**。
+  * **归因与流式用量记账**：HTTP 响应头在首包发出前回传本次 `modelMode`、`modelProvider`、`modelId`；Token 用量在一次性响应体 `usage` 或 SSE 流尾最终 `usage` 事件块回传（不依赖流式 HTTP 响应头）。客户端中途断开 SSE 流或上游提前结束时，网关按本次输入与已下发输出分片核算实际消耗并记入 `model_quota_usage`，防止提前断流绕过配额扣减。
 * **高级可选模式（客户端设置页切换）**：
   1. **`LOCAL_ENDPOINT`（本机开源模型）**：仅允许指向回环地址（`127.0.0.1` / `localhost`）的 OpenAI 兼容服务（如 Ollama / vLLM），实现数据与算力 100% 不出本机；
   2. **`BYOK`（受控自备 API Key）**：仅允许选择经客户端/平台白名单认证的官方模型服务商（默认禁止任意未审核中转站 URL，若团队确需放开须由管理员级配置显式授权）；用户 API Key 按应用账户加密存于本地系统凭据库，**永不上传云端**，且仅允许本机模型推理通道访问，严禁 Agent 工具层发起到该端点的任意请求（防 SSRF）。
@@ -376,7 +377,7 @@ flowchart TD
 | `AC-M4-02` | FR-M4-02 | 导入目录埋恶意 `AGENTS.md` 与同名 `.dsh/skills/citation-check`；准备伪装 `.pdf`（实为 `.exe`）、21 MB PDF、符号链接/重解析点 | 分别执行导入与任务并抓包 | 恶意指令被忽略、同名 Skill 仍走 Bundle 版本；伪装后缀返 `415`、21 MB 返 `413`、总容量超 500 MB 被拒；越界与 Shell 全被拦；无非必要遥测；权限不可建 fail-closed |
 | `AC-M4-03` | FR-M4-04 | 执行槽占满 | 测队满、幂等重试、同键异内容、取消三态、超时、强杀重启 | `429 QUEUE_FULL`、复用、`409`、准确终态、重启标 `INTERRUPTED` 且零自动重放 |
 | `AC-M4-04` | FR-M4-05/06 | 两账户 + 两设备 + 历史 SQLite | 同名文件隔离、切换账户不串发 Outbox、两阶段同步、异内容 `409`、冲突处理、撤销共享、SQLite 升级恢复 | 隔离/幂等/冲突/撤销全达标；SQLite 升级前自动备份且恢复后全部历史可读 |
-| `AC-M4-05` | FR-M4-07 | 默认网关 + 本机模拟 Ollama + 白名单 BYOK | (1) 经默认网关问答后审计云端日志与 DB；(2) 打满配额；(3) 切本机 `127.0.0.1` 与 BYOK；(4) 填非白名单中转 URL | (1) 网关日志与 DB 零正文泄露；(2) 返 `429 MODEL_QUOTA_EXCEEDED`；(3) 正常切换且消息/反馈记准 `modelMode/modelId`、BYOK Key 仅留本机凭据库；(4) 非白名单被拒 |
+| `AC-M4-05` | FR-M4-07 | 默认网关 + 本机模拟 Ollama + 白名单 BYOK | (1) 经默认网关执行流式/非流式问答及中途断流后审计响应头、尾帧 `usage`、日志与 DB；(2) 打满配额；(3) 切本机 `127.0.0.1` 与 BYOK；(4) 填非白名单中转 URL | (1) 响应头含归因、SSE 尾帧含用量、中途断流照常扣减已产生配额且日志与 DB 零正文泄露；(2) 返 `429 MODEL_QUOTA_EXCEEDED`；(3) 正常切换且消息/反馈记准 `modelMode/modelId`、BYOK Key 仅留本机凭据库；(4) 非白名单被拒 |
 
 ---
 

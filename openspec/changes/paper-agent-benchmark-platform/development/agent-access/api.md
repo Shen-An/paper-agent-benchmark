@@ -88,13 +88,13 @@ React 通过 Host 发起共享或撤销并查看同步状态。Host 本机保留
 
 | 方法与路径 | 请求 | 响应 |
 | --- | --- | --- |
-| `POST /api/v1/model-gateway/chat/completions` | 当前会话、`deviceId`、`modelId`、标准化的 `messages`、生成参数与幂等键 | 流式或一次性补全，响应头回传本次 `modelMode`、`modelProvider`、`modelId` 与用量 |
+| `POST /api/v1/model-gateway/chat/completions` | 当前会话、`deviceId`、`modelId`、标准化的 `messages`、生成参数与幂等键 | 流式或一次性补全；响应头回传本次 `modelMode`、`modelProvider`、`modelId`，Token 用量在一次性响应体 `usage` 或 SSE 流尾最终 `usage` 事件块回传 |
 | `GET /api/v1/model-gateway/quota` | 当前会话 | 当前计费周期内的 Token 上限、已用量、剩余量与重置时间 |
 
 - **模式取值。** `modelMode` 为 `PLATFORM_GATEWAY`（默认网关）、`LOCAL_ENDPOINT`（本机 `127.0.0.1` 开源模型）或 `BYOK`（白名单自备 Key）；`modelProvider` 为供应商标识，`modelId` 为实际部署型号。三种模式下的回答都必须在 `local_message_meta` 与反馈中记录这三个字段，供评测与反馈归因。
 - **准入与熔断。** 请求须携带有效会话与设备绑定；账号被停用、Agent 入口停用或发布许可失效时返回 `403 AGENT_DISABLED`／`RELEASE_LEASE_EXPIRED`，网关不做排队补偿。个人配额或限流超限返回 `429 MODEL_QUOTA_EXCEEDED`，响应给出重置时间，客户端提示等待或切换到 `LOCAL_ENDPOINT`／`BYOK`。
 - **转发边界。** 网关只接受清单内 `modelId`，拒绝任意上游 URL；请求体不落盘、不进入链路日志与错误详情。`BYOK` 与 `LOCAL_ENDPOINT` 模式不经过该接口，由本机运行器直连用户配置的端点，Key 仅存本机凭据库。
-- **审计。** 平台保存按 `(principalType, principalId, periodKey, modelId)` 聚合的用量记录，`principalType` 区分 `USER` 与 `WORKER`，不含正文；用户配额与评测/RSI 执行器配额分开核算，互不占用。
+- **审计与断流记账。** 平台保存按 `(principalType, principalId, periodKey, modelId)` 聚合的用量记录，`principalType` 区分 `USER` 与 `WORKER`，不含正文；流式补全在客户端中途断开连接或上游流提前终止时，按本次输入与已转发输出分片结算实际消耗并落库，防止提前断流绕过配额统计。用户配额与评测/RSI 执行器配额分开核算，互不占用。
 
 ## 评测执行器与 Docker 沙箱契约
 
