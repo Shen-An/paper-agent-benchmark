@@ -4,11 +4,11 @@
 
 **Created** 2026-12-09
 
-**Status** 待实施规划
+**Status** 已验证（DSH Web `0.2.2-rc.5` 实机通过，插件提交 `a909208124`，前后台切换、明暗主题与零控制台报错均已核验）
 
 **关联变更** `paper-agent-benchmark-platform / R02`
 
-阶段 1 在 R01 的同一插件中添加论文 Agent 工作空间前台预览。[R01 规格](../001-dsh-benchmark-console/spec.md) · [阶段 1 设计](../../docs/design/phase1-dsh-benchmark-plugin.md)
+阶段 1 在 R01 的同一插件包（`packages/dsh-plugin/src/client/index.js`）中添加论文 Agent 工作空间前台预览，由同一 `AppShell` 主面板实例通过宿主 React `useState` 管理 `benchmark` / `workspace` 视图切换，并复用 DSH `--dsw-alias-*` 主题与字体变量。[R01 规格](../001-dsh-benchmark-console/spec.md) · [插件 Browser 入口](../../packages/dsh-plugin/src/client/index.js) · [阶段 1 设计](../../docs/design/phase1-dsh-benchmark-plugin.md)
 
 ## User Scenarios & Testing *(mandatory)*
 

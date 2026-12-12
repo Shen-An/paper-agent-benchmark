@@ -4,7 +4,7 @@
 
 **决定** 在 R01 注册的 `main` 条目中渲染 `AppShell`，由同一实例的 React 状态选择 `PreviewWorkspace` 或 `PreviewBenchmark`。初始显示 Benchmark，延续 R01 从侧栏进入后的行为。
 
-**依据** R01 使用同一个 `paper-benchmark-preview` 关联侧栏 `id` 与主面板 `key`。DSH 按侧栏的活动标识选择主面板。R02 的切换发生在这个主面板内部，选择值的生命周期与 `AppShell` 实例一致。[现有插件入口](../../clients/dsh-plugin/client.js) · [宿主侧栏](../../vendor/dsh/packages/client/ui-sidebar/src/client/index.ts) · [宿主主面板](../../vendor/dsh/packages/client/ui-layout/src/client/AppFrame.tsx) · [阶段 1 设计](../../docs/design/phase1-dsh-benchmark-plugin.md)
+**依据** R01 使用同一个 `paper-benchmark-preview` 关联侧栏 `id` 与主面板 `key`。DSH 按侧栏的活动标识选择主面板。R02 的切换发生在这个主面板内部，选择值的生命周期与 `AppShell` 实例一致。[插件 Browser 入口](../../packages/dsh-plugin/src/client/index.js) · [阶段 1 设计](../../docs/design/phase1-dsh-benchmark-plugin.md)
 
 ## 共享 React 和主题
 

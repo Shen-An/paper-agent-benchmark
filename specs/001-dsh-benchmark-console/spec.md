@@ -4,19 +4,21 @@
 
 **Created** 2026-12-09
 
-**Status** 待实施规划
+**Status** 已验证（DSH Web `0.2.2-rc.5` 实机通过，插件提交 `a909208124`；Windows Task 1.0 冒烟另行跟踪）
 
 **关联变更** `paper-agent-benchmark-platform / R01`
 
 ## 1. 背景
 
-仓库已有 DSH 插件原型，包含宿主侧栏入口和 Benchmark 开发占位页。阶段 1 要在本机 DSH Web 验证插件装载和两页的展示路径，为论文工作空间与 Benchmark 后台建立共同入口。两页展示静态样例或占位内容，已登录账号均可打开后台预览。[现有插件原型](../../clients/dsh-plugin/client.js) · [OpenSpec 父需求](../../openspec/changes/paper-agent-benchmark-platform/specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)
+仓库原有的 `clients/dsh-plugin/` 插件原型仅包含宿主侧栏入口和最小占位页。阶段 1 要在本机 DSH Web 验证正式外部插件包的装载、项目级 Web 配置覆盖以及前后台两页的展示路径，为论文工作空间与 Benchmark 后台建立共同入口。两页展示随包交付的静态样例内容，已登录账号均可打开后台预览，不执行真实后端或评测操作。[插件源码入口](../../packages/dsh-plugin/src/client/index.js) · [OpenSpec 父需求](../../openspec/changes/paper-agent-benchmark-platform/specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)
 
 ## 2. 架构
 
-使用项目锁定的 DSH `0.2.2-rc.5`。R01 将 `clients/dsh-plugin/` 的预览原型整理为 `packages/` 下的外部插件包。客户端源码放在包内的 `src/client/`，包清单与随包注册补丁放在包根，项目 Web 覆盖放在仓库根目录的 `profiles/`。架构以 `packages/dsh-plugin/` 和 `profiles/web/cordis.patch.yml` 为例。维护者按实际路径将插件链接到临时 DSH home 的 `web` profile，通过 `dsh --profile web --patch` 显式传入覆盖文件。[插件与配置目录示例](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
+使用项目锁定的 DSH `0.2.2-rc.5`。R01 已将原 `clients/dsh-plugin/` 原型整理迁入 `packages/dsh-plugin/` 外部插件包，并在仓库根目录新增 `profiles/web/cordis.patch.yml` 存放项目 Web 覆盖配置：
 
-Browser 模块复用宿主 React，两页通过 `--dsw-*` 变量沿用宿主主题和字体。切换视图时保留同一个 `AppShell` 主面板实例。[阶段 1 页面设计](../../docs/design/phase1-dsh-benchmark-plugin.md#模块)
+- **包清单与随包补丁**：`packages/dsh-plugin/package.json`（包名 `@paper-agent/dsh-benchmark-preview`，`.` 指向 `./index.js`，`./client` 指向 `./src/client/index.js`，`dsh.bundle.patch` 指向 `./cordis.patch.yml`，`dsh.client.platform: web`）；`packages/dsh-plugin/cordis.patch.yml` 负责安装注册及 Web/Desktop 共用默认值（`profile: shared`、`defaultView: benchmark`）。
+- **Host 激活入口与项目覆盖**：`packages/dsh-plugin/index.js` 导出 `name`、`DEFAULT_CONFIG`、`resolvePluginConfig` 与 `apply(ctx, config)`，零外部依赖接收 Cordis 传入的配置；`profiles/web/cordis.patch.yml` 按 `id: paper-benchmark-preview` 重写完整 `config`（`profile: web`、`defaultView: benchmark`），启动时通过 `dsh --profile web --patch` 显式传入。
+- **Browser 模块与主题隔离**：DSH `0.2.2-rc.5` 通过 `/plugins/??...` 经典脚本路由直接下发 `./client`，因此 `packages/dsh-plugin/src/client/index.js` 采用零构建、无 ESM `import`/`export` 的经典脚本格式调用 `window.__ModuleLoader__.load(...)`，复用宿主 React（`createElement`、`useState`）与 `slots`。插件通过 `ctx.effect` 挂载和卸载作用域 `<style data-paper-agent-plugin-style="@paper-agent/dsh-benchmark-preview">`，颜色、边框与字体全部引用宿主已核验的 `--dsw-alias-*` 与 `--dsw-font*`/`--dsh-content-font-size` 变量（零硬编码色值），主面板外层采用 `flex: 1; min-height: 0; overflow-y: auto` 适配 DSH `AppFrame` 的 `.mainPanel` 滚动容器。切换视图时保留同一个 `AppShell` 主面板实例。[插件与配置目录示例](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置) · [阶段 1 页面设计](../../docs/design/phase1-dsh-benchmark-plugin.md#模块)
 
 ```mermaid
 flowchart TB

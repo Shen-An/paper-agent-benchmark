@@ -78,8 +78,8 @@ benchmark-console.html?page=overview|cases|suites|runs|report|rsi
 
 | 原型里的东西 | 真实实现位置 |
 | --- | --- |
-| 左侧栏「面板」区两条 | `ctx.slots.inject('sidebar.panellist')`（`clients/dsh-plugin/client.js:8-33`） |
-| 主区整块内容 | `ctx.slots.inject('main')`，当前是 `PreviewPanel` 占位 |
+| 左侧栏「面板」区入口 | `ctx.slots.inject('sidebar.panellist')`（`packages/dsh-plugin/src/client/index.js`） |
+| 主区整块内容 | `ctx.slots.inject('main')`，阶段 1 由 `AppShell` 切换 `PreviewBenchmark` 与 `PreviewWorkspace` |
 | `--bg / --fg / --border / --accent` 等变量 | 宿主 `--dsw-*` 语义变量，跟随明暗主题 |
 | 分段标签、Tag、Modal、Toast | DSH `SegmentedTabs`、`Tag`、`Modal`、`Toast` |
 | 折线 / 柱状图 | ECharts（原型用内联 SVG 模拟，接真数据后换 ECharts） |
