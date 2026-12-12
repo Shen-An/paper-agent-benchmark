@@ -164,12 +164,14 @@ GitHub 不能内嵌交互 HTML，所以上面是静态预览、点击进入 HTML
 
 ## 项目文档
 
+从源码构建 DSH 前，在项目根目录运行 `git submodule update --init --recursive -- vendor/dsh`，检出项目固定的官方版本。
+
 - [需求与验收目标](openspec/changes/paper-agent-benchmark-platform/proposal.md)
 - [详细设计](openspec/changes/paper-agent-benchmark-platform/design.md)
 - [本机与云端 API、开发端口](openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md)
 - [本机知识库与语料版本](wiki/README.md)
 - [骨架启动与 ARSI 验证](workers/rsi/README.md)
-- [DSH 源码版本与镜像维护](vendor/README.md)
+- [DSH 子模块初始化、升级与镜像维护](vendor/README.md)
 
 ### 项目开发规范
 
@@ -181,4 +183,4 @@ GitHub 不能内嵌交互 HTML，所以上面是静态预览、点击进入 HTML
 
 Paper Agent 自有代码采用 **PolyForm Strict License 1.0.0**。该许可允许非商业使用。商业使用、修改和再分发（含转售）需另行取得权利人的授权。[完整许可正文](LICENSE)
 
-`vendor/dsh/` 中的 DSH 官方代码适用原有 MIT 许可。随附的第三方组件和外部资料分别适用各自的许可或授权条款。[DSH 许可证](vendor/dsh/LICENSE) · [DSH 第三方声明](vendor/dsh/THIRD_PARTY_NOTICES.md)
+`vendor/dsh/` 中的 DSH 官方代码适用原有 MIT 许可。随附的第三方组件和外部资料分别适用各自的许可或授权条款。[DSH 许可证](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/LICENSE) · [DSH 第三方声明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/THIRD_PARTY_NOTICES.md)
