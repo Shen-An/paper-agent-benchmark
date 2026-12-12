@@ -12,14 +12,14 @@
 
 | 项目 | 计划 |
 | --- | --- |
-| Language/Version | 现有 Browser 模块内的 JavaScript ESM。 |
+| Language/Version | 现有 Browser 模块内的零构建经典脚本 JavaScript（无 ESM `import`/`export`，通过 `window.__ModuleLoader__.load` 注册）。 |
 | Primary Dependencies | R01 的插件包与插槽注册、DSH `0.2.2-rc.5` 的共享 React 和主题变量、宿主 `workspaces` 服务的只读列表。 |
 | Storage | 当前视图与所选工作区存于 `AppShell` 实例内存。LaTeX、渲染占位和聊天样例随插件包交付。 |
-| Testing | 检查 Browser 入口语法，在一次本机 DSH Web 会话执行 R02 的 SC-001 至 SC-004 和阶段主题检查。 |
+| Testing | `node --check` 校验语法、`node --test` 校验切换与工作区选择，并在一次本机 DSH Web 会话执行 R02 的 SC-001 至 SC-004 和阶段主题检查。 |
 | Target Platform | 已通过 R01 验收的 Linux 本机 DSH Web。 |
 | Project Type | 同一 DSH Cordis 插件的主面板与静态视图。 |
 | Performance Goals | 通过当前面板状态切换页面与工作区，保留现有插件和面板实例；工作区切换不触发文件读取或编译。 |
-| Constraints | 沿用 R01 的侧栏标识、主面板插槽和启动入口；所有颜色、间距和字体引用宿主 `--dsw-*` 变量；不引入 TeX 引擎、编辑器依赖或对 `vendor/dsh/` 的改动。 |
+| Constraints | 沿用 R01 的侧栏标识、主面板插槽和启动入口（`profiles/web/cordis.patch.yml`）；所有颜色、间距和字体引用宿主 `--dsw-*` 变量；不引入 TeX 引擎、编辑器依赖或对 `vendor/dsh/` 的改动。 |
 | Scale/Scope | 两个页面选择、一个三段式工作台视图、一个读取宿主工作区列表的只读选择器。 |
 
 ## Constitution Check
@@ -47,12 +47,16 @@ specs/002-dsh-workspace-preview/
 ### Source Code (repository root)
 
 ```text
-clients/dsh-plugin/
-├── client.js
-└── workspace-samples.js
+packages/dsh-plugin/
+├── src/
+│   └── client/
+│       ├── index.js
+│       └── workspace-samples.js
+└── tests/
+    └── plugin.test.mjs
 ```
 
-**Structure Decision** 在现有 Browser 模块中组织 `AppShell` 与三段式工作台组件，同用 R01 的宿主挂载契约；样例内容（LaTeX 源码、渲染占位、聊天记录）放到独立模块，避免预览组件与样例文本混在一处。[当前 Browser 入口](../../clients/dsh-plugin/client.js)
+**Structure Decision** 在 R01 迁移后的 `packages/dsh-plugin/src/client/index.js` 经典脚本 Browser 模块中组织 `AppShell` 与三段式工作台组件，同用 R01 的宿主挂载契约与作用域 `--dsw-alias-*` 样式；样例内容（LaTeX 源码、渲染占位、聊天记录）放在同目录的 `workspace-samples.js`，避免预览组件与样例文本混在一处，并复用 `packages/dsh-plugin/tests/plugin.test.mjs` 验证切换与工作区选择。[Browser 入口](../../packages/dsh-plugin/src/client/index.js)
 
 ## Implementation Approach
 

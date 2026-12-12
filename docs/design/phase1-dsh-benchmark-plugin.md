@@ -1,6 +1,6 @@
 # 阶段 1 详细设计 · DSH 插件前后台页面
 
-在本机 DSH Web 中加载 `clients/dsh-plugin/` 的项目 Cordis 插件。从宿主侧栏进入主面板，可打开论文 Agent 工作空间前台预览和 Benchmark 后台预览。论文前台是三段式工作台：上方左侧是论文的 LaTeX 源码，上方右侧是渲染结果，下方是带工作区选择的聊天框。渲染结果在阶段 1 是静态排版占位，两页均**不提供任何真实业务操作**。[六阶段路线图](README.md) · [OpenSpec 子需求拆分](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md)
+在本机 DSH Web 中加载 `packages/dsh-plugin/` 的项目 Cordis 插件，并通过 `profiles/web/cordis.patch.yml` 显式传入项目级 Web 覆盖。从宿主侧栏进入主面板，可打开论文 Agent 工作空间前台预览和 Benchmark 后台预览。论文前台是三段式工作台：上方左侧是论文的 LaTeX 源码，上方右侧是渲染结果，下方是带工作区选择的聊天框。渲染结果在阶段 1 是静态排版占位，两页均**不提供任何真实业务操作**。[六阶段路线图](README.md) · [OpenSpec 子需求拆分](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md)
 
 ## 模块
 
@@ -11,7 +11,7 @@
 | 论文 Agent 前台 | 三段式工作台：左侧 LaTeX 源码区（只读样例）、右侧渲染结果区（静态排版占位，标注未编译）、下方聊天框（工作区选择器 + 静态对话记录 + 占位输入）。 |
 | Benchmark 后台 | 显示 Benchmark 标题和评测区域预览。 |
 
-两页使用同一个插件包和同一个主面板。页面各自提供预览组件，Browser 入口根据当前选择渲染对应组件。挂载方式以现有预览和锁定的 DSH `0.2.2-rc.5` 为准。[插件清单](../../clients/dsh-plugin/package.json) · [Browser 入口](../../clients/dsh-plugin/client.js) · [DSH 锁文件](../../vendor/dsh.lock.json)
+两页使用同一个插件包和同一个主面板。页面各自提供预览组件，Browser 入口根据当前选择渲染对应组件。挂载方式以锁定的 DSH `0.2.2-rc.5` 为准。[插件清单](../../packages/dsh-plugin/package.json) · [Browser 入口](../../packages/dsh-plugin/src/client/index.js) · [项目 Web 覆盖](../../profiles/web/cordis.patch.yml) · [DSH 锁文件](../../vendor/dsh.lock.json)
 
 **组件与状态约定。** 阶段 1 只有一组组件：`AppShell`（主面板外壳，持有当前视图与当前工作区状态）、`WorkspaceWorkbench`（论文前台三段式外壳）、`LatexSource`（只读源码区）、`RenderedPreview`（渲染占位区）、`ChatComposer`（聊天框与工作区选择器）、`PreviewBenchmark`（Benchmark 后台占位）。视图与工作区切换状态保存在 `AppShell` 内，切换不重建插件、不重置外壳；所有颜色、间距和字体引用宿主 `--dsw-*` 变量，不写死主题色值。工作区选项只读自宿主 `workspaces` 服务的列表快照，插件卸载时释放订阅；前台不创建、重命名或删除工作区，也不读取工作区目录下的真实文件。后台入口的可见性暂不做角色门控，阶段 4 由 `R08` 补齐。
 

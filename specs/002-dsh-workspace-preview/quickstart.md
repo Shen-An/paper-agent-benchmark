@@ -5,8 +5,9 @@
 以已通过 SC-001 的 R01 为前置，在包含 R02 的插件版本上运行验收。从仓库根目录检查 Browser 入口语法，再按 R01 指南使用 DSH `0.2.2-rc.5` 和临时 DSH home 启动本机 Web。[R01 启动步骤](../001-dsh-benchmark-console/quickstart.md#启动本机-dsh-web)
 
 ```bash
-node --check clients/dsh-plugin/client.js
-node --check clients/dsh-plugin/workspace-samples.js
+node --check packages/dsh-plugin/src/client/index.js
+node --check packages/dsh-plugin/src/client/workspace-samples.js
+node --test packages/dsh-plugin/tests/plugin.test.mjs
 ```
 
 ## 验收三段式前台与页面切换

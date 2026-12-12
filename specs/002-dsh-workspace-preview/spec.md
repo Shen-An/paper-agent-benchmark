@@ -4,11 +4,11 @@
 
 **Created** 2026-12-09
 
-**Status** 待实施规划
+**Status** 待实现（`a909208124` 已验证的旧前台为「标题 + 问答占位」；本规格的三段式工作台与工作区选择尚未实现）
 
 **关联变更** `paper-agent-benchmark-platform / R02`
 
-阶段 1 在 R01 的同一插件中添加论文 Agent 前台预览。前台是一个三段式工作台：左侧显示论文的 LaTeX 源码，右侧显示渲染结果，下方是带工作区选择的聊天框。[R01 规格](../001-dsh-benchmark-console/spec.md) · [阶段 1 设计](../../docs/design/phase1-dsh-benchmark-plugin.md)
+阶段 1 在 R01 的同一插件包（`packages/dsh-plugin/src/client/index.js`）中添加论文 Agent 前台预览。前台是一个三段式工作台：左侧显示论文的 LaTeX 源码，右侧显示渲染结果，下方是带工作区选择的聊天框。由同一 `AppShell` 主面板实例通过宿主 React `useState` 管理 `benchmark` / `workspace` 视图切换，并复用 DSH `--dsw-alias-*` 主题与字体变量。[R01 规格](../001-dsh-benchmark-console/spec.md) · [插件 Browser 入口](../../packages/dsh-plugin/src/client/index.js) · [阶段 1 设计](../../docs/design/phase1-dsh-benchmark-plugin.md)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -83,6 +83,7 @@
 ## Assumptions
 
 - 复用 R01 已装载的插件和本机测试 Host。[OpenSpec 父需求](../../openspec/changes/paper-agent-benchmark-platform/specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)
+- 插件提交 `a909208124` 已在 DSH Web `0.2.2-rc.5` 实机验证旧前台（工作空间标题 + 问答占位）的前后台双向切换、明暗主题联动与零控制台报错；本规格改版后需按 SC-001 至 SC-004 重新验收。
 - 阶段 1 的渲染结果是静态排版占位，不代表真实 LaTeX 编译产物；真实编译、编辑与写回文件在后续阶段交付。
 - 宿主工作区列表由宿主自身注册，前台只读取列表，不创建、重命名或删除工作区。
 - 工作区切换只改变页面上展示的样例内容，不读取该工作区目录下的真实论文文件。

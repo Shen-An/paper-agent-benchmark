@@ -4,17 +4,17 @@
 
 **Created** 2026-12-09
 
-**Status** 待实施规划
+**Status** 已验证（DSH Web `0.2.2-rc.5` 实机通过，插件提交 `a909208124`；Windows Task 1.0 冒烟另行跟踪）
 
 **关联变更** `paper-agent-benchmark-platform / R01`
 
 ## 1. 背景
 
-仓库已有 DSH 插件原型，包含宿主侧栏入口和 Benchmark 开发占位页。阶段 1 要在本机 DSH Web 验证插件装载和两页的展示路径，为论文工作空间与 Benchmark 后台建立共同入口。论文前台是三段式工作台（左 LaTeX 源码、右渲染占位、下方带工作区选择的聊天框），Benchmark 后台展示静态评测区域；两页内容均为静态样例或占位，已登录账号均可打开后台预览。[现有插件原型](../../clients/dsh-plugin/client.js) · [OpenSpec 父需求](../../openspec/changes/paper-agent-benchmark-platform/specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)
+仓库原有的 `clients/dsh-plugin/` 插件原型仅包含宿主侧栏入口和最小占位页，R01 已将其整理迁入 `packages/dsh-plugin/` 外部插件包。阶段 1 要在本机 DSH Web 验证插件装载和两页的展示路径，为论文工作空间与 Benchmark 后台建立共同入口。论文前台是三段式工作台（左 LaTeX 源码、右渲染占位、下方带工作区选择的聊天框），Benchmark 后台展示静态评测区域；两页内容均为静态样例或占位，已登录账号均可打开后台预览。[插件源码入口](../../packages/dsh-plugin/src/client/index.js) · [OpenSpec 父需求](../../openspec/changes/paper-agent-benchmark-platform/specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)
 
 ## 2. 架构
 
-使用项目锁定的 DSH `0.2.2-rc.5`。R01 将 `clients/dsh-plugin/` 的预览原型整理为 `packages/` 下的外部插件包。客户端源码放在包内的 `src/client/`，包清单与随包注册补丁放在包根，项目 Web 覆盖放在仓库根目录的 `profiles/`。架构以 `packages/dsh-plugin/` 和 `profiles/web/cordis.patch.yml` 为例。维护者按实际路径将插件链接到临时 DSH home 的 `web` profile，通过 `dsh --profile web --patch` 显式传入覆盖文件。[插件与配置目录示例](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
+使用项目锁定的 DSH `0.2.2-rc.5`。R01 已将 `clients/dsh-plugin/` 的预览原型整理迁入 `packages/dsh-plugin/` 外部插件包。客户端源码放在包内的 `src/client/`，包清单与随包注册补丁放在包根，项目 Web 覆盖放在仓库根目录的 `profiles/`。架构以 `packages/dsh-plugin/` 和 `profiles/web/cordis.patch.yml` 为例。维护者按实际路径将插件链接到临时 DSH home 的 `web` profile，通过 `dsh --profile web --patch` 显式传入覆盖文件。[插件与配置目录示例](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
 
 Browser 模块复用宿主 React，两页通过 `--dsw-*` 变量沿用宿主主题和字体。切换视图时保留同一个 `AppShell` 主面板实例。[阶段 1 页面设计](../../docs/design/phase1-dsh-benchmark-plugin.md#模块)
 

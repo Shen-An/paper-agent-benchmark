@@ -44,8 +44,8 @@ git log -1 --oneline dsh-mirror
 export DSH_HOME="$(mktemp -d)"
 CI=true pnpm --dir vendor/dsh install --frozen-lockfile
 pnpm --dir vendor/dsh run build
-pnpm --dir vendor/dsh dsh plugin --profile web add "link:$(pwd)/clients/dsh-plugin"
-pnpm --dir vendor/dsh dsh web
+pnpm --dir vendor/dsh dsh plugin --profile web add "link:$(pwd)/packages/dsh-plugin"
+pnpm --dir vendor/dsh dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --no-open --host 127.0.0.1 --port 0
 ```
 
 ## 维护项目补丁

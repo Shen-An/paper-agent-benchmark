@@ -1,0 +1,10 @@
+# Project-level Cordis Web override for Stage 1 DSH Web startup:
+#   dsh --profile web --patch "$PWD/profiles/web/cordis.patch.yml" --dump-config
+#   dsh --profile web --patch "$PWD/profiles/web/cordis.patch.yml" --no-open --host 127.0.0.1 --port 0
+#
+# Cordis replaces the targeted row's entire `config` object when applying a patch,
+# so every configuration key owned by `paper-benchmark-preview` is restated here.
+- id: paper-benchmark-preview
+  config:
+    profile: web
+    defaultView: benchmark

@@ -4,12 +4,12 @@
 
 ## Phase 1 · 环境准备
 
-- [ ] T001 [P] 核对 `openspec/changes/paper-agent-benchmark-platform/breakdown.md` 的 R01 验收记录，确认 SC-001 通过并定位已验证的插件提交。 [R01 任务清单](../001-dsh-benchmark-console/tasks.md)
-- [ ] T002 [P] 核对 `vendor/dsh.lock.json` 与本机 DSH CLI 版本，为 `specs/002-dsh-workspace-preview/quickstart.md` 中的 Web 验收准备临时 DSH home，并准备两个工作区与一个单工作区 home 供 SC-002、SC-003 使用。 [R02 验收指南](quickstart.md)
+- [X] T001 [P] 核对 `openspec/changes/paper-agent-benchmark-platform/breakdown.md` 的 R01 验收记录，确认 SC-001 通过并定位已验证的插件提交 `a909208124`。 [R01 任务清单](../001-dsh-benchmark-console/tasks.md)
+- [X] T002 [P] 已按 `vendor/dsh.lock.json` 核对本机 DSH CLI 为 `0.2.2-rc.5`，并复用临时 DSH home 完成 R01 的 Web 实机验收；SC-002、SC-003 仍需另备两个工作区与一个只注册单个工作区的 home。 [R02 验收指南](quickstart.md)
 
 ## Phase 2 · 复用 R01 基线
 
-- [ ] T003 在 `clients/dsh-plugin/client.js` 核对 R01 的侧栏与主面板关联、宿主 React 入口和 `PreviewBenchmark` 组件，确定沿用的插槽注册和后台内容。 [R01 宿主契约](../001-dsh-benchmark-console/contracts/host-ui.md)
+- [X] T003 在 `packages/dsh-plugin/src/client/index.js` 核对 R01 的侧栏与主面板关联、宿主 React 入口和 `PreviewBenchmark` 组件，确定沿用的插槽注册和后台内容。 [R01 宿主契约](../001-dsh-benchmark-console/contracts/host-ui.md)
 
 ## Phase 3 · User Story 1（P1）· 查看三段式论文工作台
 
@@ -17,9 +17,9 @@
 
 **独立验收** 以已验收的 R01 为前置，在一次本机 DSH Web 会话中打开前台再切回后台。前台三段同时可见，后台显示 R01 的预览，满足 SC-001。[R02 规格](spec.md)
 
-- [ ] T004 [US1] 新增 `clients/dsh-plugin/workspace-samples.js`，存放 FR-003、FR-004、FR-005 需要的样例：LaTeX 源码文本、对应的渲染占位内容、聊天记录样例，以及按工作区映射样例的默认表。实现前打开亮暗主题原型 PNG，参考主面板标题层级、内容留白和容器边界。 [data-model.md](data-model.md) · [亮色版式参考](../../docs/prototype/overview.png) · [暗色版式参考](../../docs/prototype/dark.png)
-- [ ] T005 [US1] 在 `clients/dsh-plugin/client.js` 添加 `WorkspaceWorkbench`、`LatexSource`、`RenderedPreview`、`ChatComposer` 四个组件，按 FR-002 组织上中下三段布局，按 FR-003 至 FR-005 呈现只读源码、带「未编译」标注的渲染占位和含静态记录的聊天框。样式引用宿主 `--dsw-*` 变量。 [主面板视图契约](contracts/host-ui.md)
-- [ ] T006 [US1] 在 `clients/dsh-plugin/client.js` 的原 `main` 条目挂载 `AppShell`，使用宿主 React 的 `useState` 实现 `AppShell.当前视图`，在同一个面板实例提供前后台选择，覆盖 FR-001。 [data-model.md](data-model.md)
+- [ ] T004 [US1] 新增 `packages/dsh-plugin/src/client/workspace-samples.js`，存放 FR-003、FR-004、FR-005 需要的样例：LaTeX 源码文本、对应的渲染占位内容、聊天记录样例，以及按工作区映射样例的默认表。实现前打开亮暗主题原型 PNG，参考主面板标题层级、内容留白和容器边界。 [data-model.md](data-model.md) · [亮色版式参考](../../docs/prototype/overview.png) · [暗色版式参考](../../docs/prototype/dark.png)
+- [ ] T005 [US1] 在 `packages/dsh-plugin/src/client/index.js` 添加 `WorkspaceWorkbench`、`LatexSource`、`RenderedPreview`、`ChatComposer` 四个组件，按 FR-002 组织上中下三段布局，按 FR-003 至 FR-005 呈现只读源码、带「未编译」标注的渲染占位和含静态记录的聊天框。样式引用宿主 `--dsw-*` 变量。 [主面板视图契约](contracts/host-ui.md)
+- [ ] T006 [US1] 在 `packages/dsh-plugin/src/client/index.js` 的原 `main` 条目挂载 `AppShell`，使用宿主 React 的 `useState` 实现 `AppShell.当前视图`，在同一个面板实例提供前后台选择，覆盖 FR-001。 [data-model.md](data-model.md)
 
 ## Phase 4 · User Story 2（P2）· 工作区选择
 
@@ -27,9 +27,9 @@
 
 **独立验收** 在宿主注册两个以上工作区的会话中切换选择器，LaTeX 区与渲染区内容随之变化；单工作区与列表失败时回退到默认样例，满足 SC-002、SC-003。[R02 规格](spec.md)
 
-- [ ] T007 [US2] 在 `clients/dsh-plugin/client.js` 声明对宿主 `workspaces` 服务的依赖，读取其只读列表快照并订阅变化，用 `useSyncExternalStore` 驱动选择器，插件卸载时释放订阅，覆盖 FR-006。 [工作区服务](../../vendor/dsh/packages/api/workspace-controller/src/client/service.ts)
+- [ ] T007 [US2] 在 `packages/dsh-plugin/src/client/index.js` 声明对宿主 `workspaces` 服务的依赖，读取其只读列表快照并订阅变化，用 `useSyncExternalStore` 驱动选择器，插件卸载时释放订阅，覆盖 FR-006。 [工作区服务](../../vendor/dsh/packages/api/workspace-controller/src/client/service.ts)
 - [ ] T008 [US2] 实现 `AppShell.当前工作区`：默认取宿主当前工作区，切换后按所选工作区从样例表取内容；列表为空、未就绪或失败时回退到默认样例并显示可辨认的状态，覆盖 FR-006、FR-007。 [data-model.md](data-model.md)
-- [ ] T009 [US2] 对 `clients/dsh-plugin/client.js` 和 `clients/dsh-plugin/workspace-samples.js` 运行 `node --check`，再按 `specs/002-dsh-workspace-preview/quickstart.md` 第 5 至 7 步核对工作区切换与回退。 [SC-002 验收步骤](quickstart.md#验收工作区切换)
+- [ ] T009 [US2] 对 `packages/dsh-plugin/src/client/index.js` 和 `packages/dsh-plugin/src/client/workspace-samples.js` 运行 `node --check` 与 `node --test`，再按 `specs/002-dsh-workspace-preview/quickstart.md` 第 5 至 7 步核对工作区切换与回退。 [SC-002 验收步骤](quickstart.md#验收工作区切换)
 
 ## Phase 5 · User Story 3（P3）· 窄窗口与主题联动
 
@@ -56,7 +56,7 @@ flowchart LR
     T009 --> T010 --> T011 --> T012
 ```
 
-T001 核对 R01 基线时，可并行准备 T002 的验证环境。T004 至 T011 同改 `clients/dsh-plugin/`，按顺序完成。阶段 1 的 Windows 冒烟使用 OpenSpec Task 1.0 的独立记录。 [OpenSpec 整体验收](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md#整体验收)
+T001 核对 R01 基线时，可并行准备 T002 的验证环境。T004 至 T011 同改 `packages/dsh-plugin/`，按顺序完成。阶段 1 的 Windows 冒烟使用 OpenSpec Task 1.0 的独立记录。 [OpenSpec 整体验收](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md#整体验收)
 
 ## Implementation Strategy
 

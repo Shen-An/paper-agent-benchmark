@@ -1,0 +1,32 @@
+{
+  "name": "@paper-agent/dsh-benchmark-preview",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Stage 1 DSH Cordis plugin providing Benchmark console and Paper Agent workspace static previews.",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./src/client/index.js"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "src/client/index.js"
+  ],
+  "scripts": {
+    "check": "node --check index.js && node --check src/client/index.js",
+    "test": "node --test tests/plugin.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  }
+}
