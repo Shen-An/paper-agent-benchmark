@@ -1,0 +1,8 @@
+# Bundle-shipped Cordis registration patch for @paper-agent/dsh-benchmark-preview.
+# Provides plugin registration and shared defaults for both DSH Web and DSH Desktop profiles.
+- insert:
+    - id: paper-benchmark-preview
+      name: '@paper-agent/dsh-benchmark-preview'
+      config:
+        profile: shared
+        defaultView: benchmark
