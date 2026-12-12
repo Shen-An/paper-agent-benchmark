@@ -38,10 +38,30 @@ flowchart LR
     Gateway -->|"转发、只记用量元数据"| Model
 ```
 
-- **用户设备。** Windows 优先验证 DSH 桌面宿主，以社区版 Next 安装包开展首轮联调，Linux 通过本机 `dsh web` 启动。同一插件注册 DSH 侧栏和主面板。Benchmark 复用宿主的 React、组件及主题。Host 侧插件处理设备授权、资料导入和本机任务，并用 HTTPS 调用云端平台。Windows 独立 Electron 备选启动兼容的 DSH Web Host，复用同一插件。DSH 运行器使用论文专用 profile，进程与 UI 分开。[载体调研与验证条件](design.md#dsh-插件与桌面载体调研)
+- **用户设备。** Windows 优先使用与项目版本锁一致的官方 DSH Desktop，通过 `desktop` profile 加载项目插件。Linux 通过同版的本机 `dsh web` 和 `web` profile 加载同一插件。插件注册 DSH 侧栏和主面板，Benchmark 复用宿主的 React、组件及主题。Host 侧插件处理设备授权、资料导入和本机任务，并用 HTTPS 调用云端平台。Windows 备选 Electron 壳启动同版 DSH Web Host。DSH 运行器使用论文专用 profile，进程与 UI 分开。[载体调研与验证条件](design.md#dsh-插件与桌面载体调研)
 - **云端容器化。** Docker Compose 部署一个 Spring Boot Benchmark 平台应用，统一管理账号、Agent 目录与发布版本、语料、批准同步的信息和评测审计。客户端通过平台 HTTPS 访问云端。评测执行器作为后台进程按需启动 Docker 沙箱，平台在执行器或沙箱不可用时继续提供登录、用例和历史报告。
 - **模型接入。** `model-gateway` 是同一 Spring Boot 应用内的受控转发模块，不是独立服务：校验会话与设备、按人核算配额、转发到清单内的标准模型，只落 `userId`/`modelId`/Token 数/耗时，不保留正文。默认 `PLATFORM_GATEWAY` 模式与云端考场使用同一模型版本；`LOCAL_ENDPOINT` 与 `BYOK` 模式由本机运行器直连用户配置的端点，不经过云端。账号或 Agent 停用时网关同步熔断，避免「平台已停用但仍能调用模型」的空窗。[网关接口](development/agent-access/api.md#模型透传网关方案-c)
 - **离线评测和 RSI。** Benchmark 执行器从平台领取冻结清单，按需拉起受限 Docker 沙箱（只读挂载 `wiki/read`、禁止外网访问、资源与并发隔离）运行云端用例，汇总评分和证据并写回平台。RSI 执行器沿用同一套 Docker 沙箱评测链，提交经登记和校验的实验候选，跑出不同版本的 Skill 与提示词后交由平台发布。论文 Agent 的客户端制品和云端评测制品共享指令及 Skills。平台能在用户设备离线时运行评测和查看报告。
+
+## DSH 外部插件与项目配置
+
+Paper Agent 的插件代码放在仓库根目录的 `packages/`，按宿主使用的 Cordis 配置放在 `profiles/`。DSH `0.2.2-rc.5` 通过官方插件管理和配置覆盖入口加载两者，`vendor/dsh/` 提供锁定的官方运行时源码。[DSH 组合包与配置层](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/docs/architecture.zh.md#profile-与组合包) · [官方 CLI 参考](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/cli/reference/README.zh.md)
+
+- R01 将现有预览原型整理成 `packages/` 下的外部插件包。包内 `src/client/` 存放客户端源码，包根存放 `package.json` 和随包交付的 `cordis.patch.yml`。沿用包名 `@paper-agent/dsh-benchmark-preview`、Host 出口 `.`、Browser 出口 `./client` 和 `dsh.client.platform: web`。Browser 出口指向客户端入口或其构建产物，`dsh.bundle.patch` 指向包内注册补丁。R02 在同一个包内增加前台预览。[现有插件清单](../../../clients/dsh-plugin/package.json) · [R01 规格](../../../specs/001-dsh-benchmark-console/spec.md)
+- 项目级 Cordis 覆盖放在仓库根目录的 `profiles/`，Web 启动命令通过 `--patch` 显式加载。DSH 依次应用组合包、运行时 profile 补丁、home 补丁和项目覆盖。覆盖条目通过 `id` 定位，更新 `config` 时提供该条目所需的完整配置。插件安装记录、运行时依赖、设备偏好及凭据由 `$DSH_HOME` 或系统凭据库管理。[配置层顺序与检查命令](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/cli/reference/README.zh.md)
+
+下列命令使用 `packages/dsh-plugin/` 和 `profiles/web/cordis.patch.yml` 作为示例。R01 实施后，用锁定版 DSH 和 `PATH` 上的 `pnpm`，从仓库根目录在临时 DSH home 按实际路径运行。`--dump-config` 会显示生效条目及其来源。
+
+```bash
+export DSH_HOME="$(mktemp -d)"
+dsh plugin --profile web add "link:$PWD/packages/dsh-plugin"
+dsh --profile web --patch "$PWD/profiles/web/cordis.patch.yml" --dump-config
+dsh --profile web --patch "$PWD/profiles/web/cordis.patch.yml" --no-open --host 127.0.0.1 --port 0
+```
+
+用 DSH `0.2.2-rc.5` 在临时目录验证了外部插件链接和项目配置覆盖。`--dump-config` 显示了外部插件条目和项目覆盖来源，Host 插件读取到覆盖值，DSH Web 首页返回 HTTP 200。阶段 1 按 R01 和 Task 1.0 验收侧栏、主面板和 Windows 安装版。[R01 验收](../../../specs/001-dsh-benchmark-console/spec.md#4-功能需求与用例)
+
+首次启动官方 Windows Desktop 会初始化 `desktop` profile。完全退出应用后，用安装版自带的 `dsh plugin --profile desktop add <插件包>` 安装插件制品，再打开 Desktop 验证。共用注册由包内组合补丁提供，桌面本机覆盖由运行时的 `$DSH_HOME/profiles/desktop/cordis.patch.yml` 管理。[官方 Desktop 插件管理](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/desktop/README.zh.md#bundled-command-runtime)
 
 ## Agent 版本登记、知识库与停用
 
@@ -85,13 +105,17 @@ paper-agent-benchmark/
 │       │   │   └── charts/                     Benchmark 的 ECharts 图表
 │       │   └── styles/                         DSH 主题变量与业务组件样式
 │       └── tests/
+├── packages/                                  项目插件包
+│   └── dsh-plugin/                            插件包目录示例
+│       ├── package.json                       Cordis 组合包和 dsh.client 声明
+│       ├── cordis.patch.yml                   安装注册和共用默认值
+│       ├── index.js                           Host 激活入口示例
+│       └── src/
+│           └── client/                        客户端源码，含侧栏和主面板
+├── profiles/                                  项目级 Cordis 配置
+│   └── web/                                   Web 覆盖目录示例
+│       └── cordis.patch.yml                   由 Web CLI 显式加载的配置示例
 ├── clients/
-│   ├── dsh-plugin/
-│   │   ├── package.json                       Cordis 包及 dsh.client 声明
-│   │   ├── cordis.patch.yml                   客户端插件挂载与能力配置
-│   │   └── src/
-│   │       ├── host/                          Host RPC、文件选择与平台连接
-│   │       └── client/                        DSH 侧栏和主面板注册
 │   ├── local-runtime/
 │   │   └── src/
 │   │       ├── dsh/                           SDK 与论文 profile 启动
@@ -124,7 +148,7 @@ paper-agent-benchmark/
 ├── workers/
 │   └── rsi/                                    ARSI 对接、迭代与候选包管理
 ├── vendor/
-│   ├── dsh/                                    项目选用的 DSH 官方源码
+│   ├── dsh/                                    固定到选定官方提交的 Git 子模块
 │   └── dsh.lock.json                           上游来源、tag 和固定提交
 ├── wiki/
 │   ├── sources.json                            本机知识库来源和固定 Git 修订
@@ -143,7 +167,7 @@ paper-agent-benchmark/
 
 - **单体平台模块。** `platform-app` 是云端业务 API 的部署入口。HTTP 模块处理请求和鉴权，业务模块管理 Agent 登记、发布及评测记录，存储适配模块连接 MySQL、Redis 和对象存储。
 - **离线执行。** `benchmark-worker` 作为后台执行进程，领取平台授权的冻结清单，直接启动、跟踪或终止 Docker 沙箱并回写结果。ARSI 执行器以同一契约提交候选评测。论文 Agent 发布版本由 AgentBundle 和评测镜像组成。[执行契约](development/agent-access/api.md#评测执行器与-docker-沙箱契约)
-- **DSH 依赖。** `vendor/dsh/` 提供调试和构建所用的固定源码，`dsh-mirror` 跟踪官方历史。客户端和云端各自验证所选 DSH 制品的版本、构建来源及兼容性。[镜像维护](../../../vendor/README.md)
+- **DSH 依赖。** `vendor/dsh/` 子模块提供调试和构建所用的固定源码，`dsh-mirror` 跟踪官方历史。客户端和云端各自验证所选 DSH 制品的版本、构建来源及兼容性。[子模块维护](../../../vendor/README.md)
 - **知识库目录。** `wiki/sources.json` 记录首个语料的来源、固定修订和本机位置。开发检出的 OKF 根为 `wiki/transferattack-wiki/wiki/`。评测执行器使用平台发布的对应只读快照，WikiSkill Memory 保存在实验目录。[本机知识库](../../../wiki/README.md)
 - Compose 先启动平台及其存储，后台执行器就绪后再领取评测。平台 MySQL 脚本集中在 `db/schema/`。客户端管理本机 SQLite、工作空间和会话，云端管理评测卷及授权同步对象。
 - 契约测试以论文 Agent 核对制品兼容性、冻结清单、提交幂等、进度、取消、引用和产物。后续 Agent 在 `services/agents/<agent-key>/` 提供发布资源和评测镜像。

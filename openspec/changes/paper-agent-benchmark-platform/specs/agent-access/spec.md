@@ -10,11 +10,20 @@
 
 阶段 1 的项目 Cordis 插件 SHALL 可装入本机 DSH Web。维护者 SHALL 能从宿主界面分别打开论文 Agent 前台和 Benchmark 后台，页面使用静态样例或占位内容。
 
+论文 Agent 前台 SHALL 采用三段式工作台：上方左侧显示论文的 LaTeX 源码，上方右侧显示渲染结果，下方显示聊天框。阶段 1 的渲染结果 SHALL 为静态排版占位并标注未经 LaTeX 编译；聊天框 SHALL 提供工作区选择，选项来自宿主已注册的工作区，切换后两栏内容随所选工作区变化。
+
 #### Scenario: 从宿主查看两个页面
 
 - **GIVEN** 本机 DSH Web 已加载项目插件
 - **WHEN** 维护者从 DSH 侧栏进入并分别选择论文 Agent 前台和 Benchmark 后台
 - **THEN** 同一宿主的主面板分别显示对应的页面内容
+
+#### Scenario: 查看论文 Agent 前台的三段式工作台
+
+- **GIVEN** 维护者已在插件主面板选择论文 Agent 前台
+- **WHEN** 前台渲染完成
+- **THEN** 上方左侧显示 LaTeX 源码、上方右侧显示标注为未编译的渲染占位、下方显示聊天框，三块同时可见
+- **AND** 维护者从底部工作区选择器改选宿主已注册的另一个工作区时，两栏内容切换为该工作区的样例内容
 
 ### Requirement: 按角色开放工作空间与 Benchmark
 
@@ -56,6 +65,19 @@
 ### Requirement: Agent 版本独立发布与故障隔离
 
 平台 SHALL 独立于离线评测沙箱启动。论文 Agent 的发布版本 SHALL 可通过配置与发布接口登记、升级、停用或回退，无需重新构建、部署或重启平台。平台 SHALL 以 `agentKey`、AgentBundle 与容器镜像契约提供多 Agent 扩展位置。
+
+发布清单和执行许可 SHALL 分别使用 ES384（ECDSA P-384 `secp384r1` 与 SHA-384）签名。平台和本机 Host SHALL 按签名用途及 `signingKeyId` 选择对应的受信 P-384 公钥。发布签名 SHALL 支持主、备公钥轮换，新旧公钥并存至少一个许可周期。Host SHALL 在加载发布制品或依据许可执行前校验相应签名。
+
+#### Scenario: 主备发布密钥轮换与许可续签
+
+- **GIVEN** 平台与客户端信任主、备两把 P-384 发布公钥及执行许可公钥
+- **WHEN** 管理员依次登记由主、备私钥签名的发布清单，客户端获取许可并调用心跳续期
+- **THEN** 两份清单均按 `signingKeyId` 验签通过，客户端核验首次签发和续期后的 ES384 许可后可执行任务
+
+#### Scenario: 拒绝无效签名的发布或许可
+
+- **WHEN** 清单摘要或许可字段被篡改，或者使用未知或不匹配的 `signingKeyId`、非 P-384 密钥、非 SHA-384 签名哈希或无效签名格式
+- **THEN** 平台拒绝登记或启用无效的发布，Host 返回 `AGENT_UNAVAILABLE` 并拒绝使用对应的清单或许可
 
 #### Scenario: 管理员发布并停用论文 Agent
 
@@ -104,7 +126,7 @@
 
 ### Requirement: Windows 与 Linux 本机入口
 
-Windows SHALL 提供采用 Web 界面的桌面安装入口。Linux SHALL 通过本机 DSH Web 提供入口。客户端 SHALL 在本机执行问答、文件处理和写作，提供本机任务状态和明确的版本兼容提示。
+Windows SHALL 提供采用 Web 界面的桌面安装入口，优先采用与项目锁定版本相同且通过实机准入的官方 DSH Desktop。Linux SHALL 通过同版的本机 DSH Web 提供入口。客户端 SHALL 在本机执行问答、文件处理和写作，提供本机任务状态和明确的版本兼容提示。
 
 #### Scenario: 在桌面和本机 Web 加载同一插件
 
