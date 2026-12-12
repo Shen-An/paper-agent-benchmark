@@ -8,12 +8,12 @@
 | --- | --- |
 | 插件清单与 Host 入口 | 沿用 `package.json`、`cordis.patch.yml` 和 `index.js`。Cordis 按补丁装载插件，Host 的 `apply` 提供最小激活入口。 |
 | Browser 入口 | 沿用 `client.js` 的模块工厂和宿主 React 实例。侧栏用 `sidebar.panellist`，页面用 `main`。面板提供前台和后台的选择。 |
-| 论文 Agent 前台 | 三段式工作台：左侧 LaTeX 源码区（只读样例）、右侧渲染结果区（静态排版占位，标注未编译）、下方聊天框（工作区选择器 + 静态对话记录 + 占位输入）。 |
+| 论文 Agent 前台 | 三段式工作台：左侧文件树 + 只读 LaTeX 源码区（带行号）、右侧渲染结果区（静态排版占位，标注未编译）、下方聊天框（工作区选择器 + 静态对话记录 + 占位输入）。版式见[工作台原型](../../docs/prototype/workspace-workbench.html)。 |
 | Benchmark 后台 | 显示 Benchmark 标题和评测区域预览。 |
 
 两页使用同一个插件包和同一个主面板。页面各自提供预览组件，Browser 入口根据当前选择渲染对应组件。挂载方式以锁定的 DSH `0.2.2-rc.5` 为准。[插件清单](../../packages/dsh-plugin/package.json) · [Browser 入口](../../packages/dsh-plugin/src/client/index.js) · [项目 Web 覆盖](../../profiles/web/cordis.patch.yml) · [DSH 锁文件](../../vendor/dsh.lock.json)
 
-**组件与状态约定。** 阶段 1 只有一组组件：`AppShell`（主面板外壳，持有当前视图与当前工作区状态）、`WorkspaceWorkbench`（论文前台三段式外壳）、`LatexSource`（只读源码区）、`RenderedPreview`（渲染占位区）、`ChatComposer`（聊天框与工作区选择器）、`PreviewBenchmark`（Benchmark 后台占位）。视图与工作区切换状态保存在 `AppShell` 内，切换不重建插件、不重置外壳；所有颜色、间距和字体引用宿主 `--dsw-*` 变量，不写死主题色值。工作区选项只读自宿主 `workspaces` 服务的列表快照，插件卸载时释放订阅；前台不创建、重命名或删除工作区，也不读取工作区目录下的真实文件。后台入口的可见性暂不做角色门控，阶段 4 由 `R08` 补齐。
+**组件与状态约定。** 阶段 1 只有一组组件：`AppShell`（主面板外壳，持有当前视图与当前工作区状态）、`WorkspaceWorkbench`（论文前台三段式外壳）、`FileTree`（样例文件树，高亮当前文件）、`LatexSource`（只读源码区，带行号）、`RenderedPreview`（渲染占位区）、`ChatComposer`（聊天框与工作区选择器）、`PreviewBenchmark`（Benchmark 后台占位）。视图与工作区切换状态保存在 `AppShell` 内，切换不重建插件、不重置外壳；所有颜色、间距和字体引用宿主 `--dsw-*` 变量，不写死主题色值。工作区选项只读自宿主 `workspaces` 服务的列表快照，插件卸载时释放订阅；前台不创建、重命名或删除工作区，也不读取工作区目录下的真实文件。后台入口的可见性暂不做角色门控，阶段 4 由 `R08` 补齐。
 
 **阶段 1 明确不做**：LaTeX 编辑与保存、真实 LaTeX 编译与写回文件、平台 HTTPS 调用、账号与角色门控、本机任务与文件桥接、知识库与语料、评测与 RSI 操作、Windows 安装包打包、完整 5 项载体硬准入。渲染区只是与样例源码对应的排版占位：锁定的 DSH 共享模块表没有 TeX 编译能力，真实编译需要本机 TeX 发行版或额外的 WASM 引擎，属于新的依赖、安全与验收范围。其余项分别归入 `R07`–`R21`。
 

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>工作台原型 · 交互自测</title>
+<style>
+body{font:13px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;margin:0;padding:18px;background:#f6f7f9;color:#1b1b1f}
+h1{font-size:16px;margin:0 0 10px}
+#out{background:#fff;border:1px solid #e7e9ec;border-radius:8px;padding:14px;white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+iframe{width:1440px;height:900px;border:1px solid #e7e9ec;border-radius:8px;margin-top:14px;background:#fff}
+</style>
+</head>
+<body>
+<h1>工作台原型 · 交互自测</h1>
+<div id="out">running…</div>
+<iframe id="f" src="workspace-workbench.html?theme=light"></iframe>
+<script>
+var results = [];
+function check(name, cond, detail) {
+  results.push((cond ? "PASS  " : "FAIL  ") + name + (detail ? "  (" + detail + ")" : ""));
+}
+function run() {
+  var f = document.getElementById("f");
+  var d = f.contentDocument;
+  if (!d || !d.getElementById("app")) { document.getElementById("out").textContent = "iframe 未就绪"; return; }
+
+  // 1 三段式结构
+  var panes = d.querySelectorAll(".pane");
+  check("三段式：源码区 + 渲染区两个 pane", panes.length === 2, "实际 " + panes.length);
+  check("聊天区存在", !!d.querySelector(".chat"), "");
+  check("源码区标题为 LaTeX 源码", (d.querySelector('.pane[aria-label="LaTeX 源码区"] .name') || {}).textContent === "LaTeX 源码", "");
+  check("渲染区标注未编译", /未经 LaTeX 编译/.test(d.querySelector(".compilebar").textContent), "");
+
+  // 1b 文件树
+  var tree = d.querySelector(".tree");
+  check("文件树存在", !!tree, "");
+  check("文件树列出 8 个条目", tree.querySelectorAll(".tnode").length === 8, "实际 " + tree.querySelectorAll(".tnode").length);
+  check("文件树高亮当前文件 main.tex", (tree.querySelector(".tnode.on .t") || {}).textContent === "main.tex", "");
+  check("目录节点存在", tree.querySelectorAll(".tnode.tdir").length === 1, "");
+  check("行号默认开启", d.querySelectorAll(".code .n").length > 0, "");
+
+  // 2 源码渲染
+  var lines = d.querySelectorAll(".code .ln");
+  check("源码行数 = 26", lines.length === 26, "实际 " + lines.length);
+  check("语法高亮生效（存在 sy-cmd）", d.querySelectorAll(".sy-cmd").length > 0, "");
+  check("数学公式高亮（存在 sy-math）", d.querySelectorAll(".sy-math").length > 0, "");
+
+  // 3 渲染占位
+  check("渲染纸张存在", !!d.querySelector(".paper"), "");
+  check("渲染标题正确", d.querySelector(".paper .doc-title").textContent === "我的第一篇 LaTeX 文档", "");
+  check("渲染含三节标题", d.querySelectorAll(".paper h2").length === 3, "实际 " + d.querySelectorAll(".paper h2").length);
+
+  // 4 工作区选择器
+  var picker = d.querySelector(".ws-picker");
+  check("工作区选择器存在", !!picker, "");
+  check("默认选中第一个工作区", /默认工作区/.test(picker.textContent), picker.textContent.trim().slice(0, 20));
+  check("侧栏列出 3 个工作区", d.querySelectorAll(".sb-list [data-act='pick-ws']").length === 3, "");
+
+  // 5 切换工作区
+  var target = d.querySelector(".sb-list [data-act='pick-ws'][data-id='ws-attack']");
+  target.click();
+  d = f.contentDocument;
+  check("切换后源码变为 survey.tex", (d.querySelector(".pane .file") || {}).textContent === "survey.tex", "");
+  check("切换后渲染标题变化", d.querySelector(".paper .doc-title").textContent === "对抗攻击方法综述", d.querySelector(".paper .doc-title").textContent);
+  check("切换后选择器显示新工作区", /对抗攻击综述/.test(d.querySelector(".ws-picker").textContent), "");
+
+  // 6 列表失败回退
+  d.querySelector(".ws-picker").click();
+  d = f.contentDocument;
+  var sim = d.querySelector(".ws-menu [data-act='sim-state'][data-v='error']");
+  sim.click();
+  d = f.contentDocument;
+  check("列表失败时回退默认样例", d.querySelector(".paper .doc-title").textContent === "我的第一篇 LaTeX 文档", "");
+  check("列表失败时显示状态提示", /不可用|失败/.test(d.querySelector(".ws-picker").textContent), d.querySelector(".ws-picker").textContent.trim().slice(0, 24));
+
+  // 7 恢复
+  d.querySelector(".ws-picker").click();
+  d = f.contentDocument;
+  d.querySelector(".ws-menu [data-act='sim-state'][data-v='ok']").click();
+  d = f.contentDocument;
+  check("恢复后选择器正常", /默认工作区/.test(d.querySelector(".ws-picker").textContent), "");
+
+  // 8 主题
+  d.querySelector("[data-act='theme']").click();
+  d = f.contentDocument;
+  check("主题切换为 dark", d.documentElement.getAttribute("data-theme") === "dark", "");
+  d.querySelector("[data-act='theme']").click();
+  d = f.contentDocument;
+  check("主题切回 light", d.documentElement.getAttribute("data-theme") === "light", "");
+
+  // 8b 切换文件
+  var target2 = d.querySelector(".tree [data-act='pick-file'][data-path='sections/intro.tex']");
+  target2.click();
+  d = f.contentDocument;
+  check("点击文件后选中态转移", (d.querySelector(".tree .tnode.on .t") || {}).textContent === "intro.tex", "");
+
+  // 9 行号开关
+  var before = d.querySelectorAll(".code .n").length;
+  d.querySelector("[data-act='toggle-lines']").click();
+  d = f.contentDocument;
+  check("行号可关闭", d.querySelectorAll(".code .n").length === 0 && before > 0, "");
+
+  var total = results.length;
+  var pass = results.filter(function(r){ return r.indexOf("PASS") === 0; }).length;
+  results.push("");
+  results.push(pass + " / " + total + " 通过");
+  document.getElementById("out").textContent = results.join("\n");
+}
+setTimeout(run, 900);
+</script>
+</body>
+</html>

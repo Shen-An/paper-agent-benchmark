@@ -159,7 +159,7 @@ flowchart TB
   * 反馈脱敏转题 + 至少 2 轮 ARSI WikiSkill 进化 + 独立测试 + 人工采用（ES384 签名发布）与一键回退。
 
 > [!NOTE]
-> **以上条目的交付节奏**：Windows 安装版与 Linux 本机 Web 的共用插件在阶段 1 先出预览、阶段 4 完成载体适配（R20）；完整维护台、评测与 RSI 分别在阶段 2–5 交付；模型接入在阶段 6 最后插入。阶段划分与条目归属见[子需求拆分](../openspec/changes/paper-agent-benchmark-platform/breakdown.md)。
+> **以上条目的交付节奏**：Windows 安装版与 Linux 本机 Web 的共用插件在阶段 1 先出预览、阶段 4 完成载体适配（R20）；完整维护台、评测与 RSI 分别在阶段 2–5 交付；模型接入在阶段 6 最后插入。阶段划分与条目归属见[子需求拆分](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md)。
 
 * **🕓 阶段 6 最后交付（以插件形式插入）**
   * **方案 C 混合模型接入**：平台无状态透传网关（按人配额、停用秒级熔断、正文不落盘）+ 三模式切换（默认网关 / 本机开源模型 / 官方白名单 BYOK）+ 回答与反馈的模型归因。

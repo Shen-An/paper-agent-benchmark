@@ -1,4 +1,13 @@
-# Benchmark 维护台 · 可点击原型
+# Paper Agent 界面原型（Benchmark 维护台 + 论文工作台）
+
+本目录有两份独立的可点击原型：
+
+| 文件 | 内容 |
+| --- | --- |
+| `benchmark-console.html` | Benchmark 维护台六页 |
+| `workspace-workbench.html` | 论文工作空间三段式前台（左 LaTeX 源码 / 右渲染占位 / 下方聊天框与工作区选择） |
+
+以下先讲维护台原型；论文工作台的说明见文末[论文工作台原型](#论文工作台原型)。
 
 > ## ⚠ 仅供参照，不是可复用代码
 >
@@ -7,7 +16,7 @@
 > **禁止 Agent 直接复制 `benchmark-console.html`，或据此生成正式前端代码。**
 > 页面里的 DOM 结构、内联样式和事件绑定只用于演示交互，不具备可维护性；
 > 正式实现必须按 [design.md](../../openspec/changes/paper-agent-benchmark-platform/design.md)（前端组件表、插槽挂载、`--dsw-*` 变量）
-> 与 [api.md](../../openspec/changes/paper-agent-benchmark-platform/api.md) 重新开发，技术栈与工程约束以项目规范为准。
+> 与 [api.md](../../openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md) 重新开发，技术栈与工程约束以项目规范为准。
 >
 > 它回答的是「长什么样、点下去会怎样、每个页面依赖哪些接口」，不回答「代码该怎么写」。
 
@@ -126,4 +135,74 @@ chrome --headless=new --allow-file-access-from-files --virtual-time-budget=5000 
 
 当前 17 项全 PASS：挂载、六个页签切换、运行详情弹窗、逐例判定、复跑、用例筛选、审核通过后状态留存、
 反馈转用例、主题切换、发起运行并插入 QUEUED 行、用例显示所属评测集、评测集显示冻结成员、成员清单弹窗。
+改动原型后先跑它，再重新截图。
+
+---
+
+# 论文工作台原型
+
+`workspace-workbench.html` 是阶段 1 论文 Agent 前台的界面原型，对应 [R02 规格](../../specs/002-dsh-workspace-preview/spec.md)。同样**仅供评审产品形态**，数据写死、无鉴权、右侧渲染是静态排版占位，**不执行真实 LaTeX 编译**。
+
+## 版式
+
+上中下三段：上方左右并排两个 pane（左 LaTeX 源码、右渲染结果），下方是聊天框，聊天框内嵌工作区选择器。对应 FR-002。
+
+左侧源码 pane 内部再分两栏：**文件树**（资源管理器，列出该工作区的 `.tex`、`.bib`、图片与样式文件，当前文件高亮）+ **带行号的源码**。点文件树切换当前文件。
+
+## 支持深链
+
+```
+workspace-workbench.html?theme=light|dark
+                       &ws=<workspaceId>
+                       &list=ok|empty|error|loading
+                       &menu=1
+```
+
+## 可演示的交互
+
+| 交互 | 预期结果 |
+| --- | --- |
+| 点侧栏工作区或底部选择器 | 源码与渲染同时切换为该工作区的样例，选择器显示新工作区（FR-006） |
+| 选择器菜单里的「模拟：工作区列表加载失败」 | 回退到默认样例并显示状态提示，页面不空白（FR-007） |
+| 选择器菜单里的「模拟：宿主无已注册工作区」 | 同上，显示空列表状态 |
+| 顶栏主题按钮 / `?theme=dark` | 明暗切换，当前工作区选择不丢失（FR-009） |
+| 点文件树里的文件 | 选中态转移到该文件（原型只有一份源码样例，切换文件仅演示选中态） |
+| 源码区「行号」「换行」 | 行号显示与自动换行开关 |
+| 渲染区「如何启用编译」 | 提示原型不编译，真实编译属后续阶段（FR-004） |
+| 收窄窗口到 900px 以下 | 左右两栏改为上下堆叠，三段结构保持（FR-008） |
+
+## 与真实实现的对应关系
+
+| 原型里的东西 | 真实实现位置 |
+| --- | --- |
+| 左侧栏「论文工作空间」 | `sidebar.panellist`，面板标识 `paper-benchmark-preview` |
+| 三段式区域 | `packages/dsh-plugin/src/client/index.js` 的 `WorkspaceWorkbench` |
+| 文件树 | 阶段 1 为随包交付的样例树；真实读取工作区目录属后续的文件桥接（R13） |
+| 工作区选择器选项 | 宿主 `workspaces` 服务的只读列表快照（`items[].workspaceId/title/path`） |
+| 颜色与字体变量 | 宿主 `--dsw-*` 语义变量 |
+
+## 交付边界
+
+- 右侧渲染是静态排版占位，**不接 TeX 引擎**；LaTeX 编辑与写回文件也不在阶段 1 范围。
+- 工作区列表是写死的样例；真实实现只读取宿主列表，不创建、重命名或删除工作区。
+- 聊天记录是静态样例，输入区不可发送。
+
+## 截图
+
+| 场景 | 文件 |
+| --- | --- |
+| 亮色 · 默认工作区 | `ws-light.png` |
+| 深色 · 工作区选择器展开 | `ws-dark.png` |
+| 窄窗口（760 宽）· 两栏上下堆叠 | `ws-narrow.png` |
+
+## 交互自测
+
+```bash
+chromium --headless=new --no-sandbox --allow-file-access-from-files \
+  --virtual-time-budget=8000 --dump-dom _ws_selftest.html \
+  | sed -n 's/.*<div id="out">\(.*\)<\/div>.*/\1/p'
+```
+
+当前 28 项全 PASS：三段结构、文件树条目与当前文件高亮、源码行数与语法高亮、渲染占位标注、
+选择器默认值、工作区切换联动、文件点击选中态、列表失败与空列表回退、主题切换、行号开关。
 改动原型后先跑它，再重新截图。

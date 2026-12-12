@@ -17,8 +17,8 @@
 
 **独立验收** 以已验收的 R01 为前置，在一次本机 DSH Web 会话中打开前台再切回后台。前台三段同时可见，后台显示 R01 的预览，满足 SC-001。[R02 规格](spec.md)
 
-- [ ] T004 [US1] 新增 `packages/dsh-plugin/src/client/workspace-samples.js`，存放 FR-003、FR-004、FR-005 需要的样例：LaTeX 源码文本、对应的渲染占位内容、聊天记录样例，以及按工作区映射样例的默认表。实现前打开亮暗主题原型 PNG，参考主面板标题层级、内容留白和容器边界。 [data-model.md](data-model.md) · [亮色版式参考](../../docs/prototype/overview.png) · [暗色版式参考](../../docs/prototype/dark.png)
-- [ ] T005 [US1] 在 `packages/dsh-plugin/src/client/index.js` 添加 `WorkspaceWorkbench`、`LatexSource`、`RenderedPreview`、`ChatComposer` 四个组件，按 FR-002 组织上中下三段布局，按 FR-003 至 FR-005 呈现只读源码、带「未编译」标注的渲染占位和含静态记录的聊天框。样式引用宿主 `--dsw-*` 变量。 [主面板视图契约](contracts/host-ui.md)
+- [ ] T004 [US1] 新增 `packages/dsh-plugin/src/client/workspace-samples.js`，存放 FR-003、FR-004、FR-005 需要的样例：LaTeX 源码文本、对应的渲染占位内容、聊天记录样例，以及按工作区映射样例的默认表。实现前打开工作台原型 `docs/prototype/workspace-workbench.html` 与其亮暗截图，参考文件树/源码/渲染三栏的比例、标题层级、内容留白和容器边界。 [data-model.md](data-model.md) · [工作台原型](../../docs/prototype/workspace-workbench.html) · [亮色版式参考](../../docs/prototype/ws-light.png) · [暗色版式参考](../../docs/prototype/ws-dark.png)
+- [ ] T005 [US1] 在 `packages/dsh-plugin/src/client/index.js` 添加 `WorkspaceWorkbench`、`FileTree`、`LatexSource`、`RenderedPreview`、`ChatComposer` 五个组件，按 FR-002 组织上中下三段布局；`FileTree` 渲染随包交付的样例树并高亮当前文件，按 FR-003 至 FR-005 呈现只读源码、带「未编译」标注的渲染占位和含静态记录的聊天框。样式引用宿主 `--dsw-*` 变量。 [主面板视图契约](contracts/host-ui.md)
 - [ ] T006 [US1] 在 `packages/dsh-plugin/src/client/index.js` 的原 `main` 条目挂载 `AppShell`，使用宿主 React 的 `useState` 实现 `AppShell.当前视图`，在同一个面板实例提供前后台选择，覆盖 FR-001。 [data-model.md](data-model.md)
 
 ## Phase 4 · User Story 2（P2）· 工作区选择
@@ -42,7 +42,7 @@
 
 ## Phase 6 · 阶段验收记录
 
-- [ ] T012 对照 T004 的原型核对三段的标题层级与内容边距，在 `openspec/changes/paper-agent-benchmark-platform/breakdown.md` 记录版本、插件提交、截图、工作区切换与回退结果、主题联动结果，并更新 R02 状态。 [阶段验收要求](../../docs/design/phase1-dsh-benchmark-plugin.md#实施顺序与验收)
+- [ ] T012 对照 `docs/prototype/workspace-workbench.html` 核对文件树、源码、渲染三栏的比例与三段的标题层级、内容边距，在 `openspec/changes/paper-agent-benchmark-platform/breakdown.md` 记录版本、插件提交、截图、工作区切换与回退结果、主题联动结果，并更新 R02 状态。 [阶段验收要求](../../docs/design/phase1-dsh-benchmark-plugin.md#实施顺序与验收)
 
 ## Dependencies & Execution Order
 

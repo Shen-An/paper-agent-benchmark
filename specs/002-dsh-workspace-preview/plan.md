@@ -56,12 +56,12 @@ packages/dsh-plugin/
     └── plugin.test.mjs
 ```
 
-**Structure Decision** 在 R01 迁移后的 `packages/dsh-plugin/src/client/index.js` 经典脚本 Browser 模块中组织 `AppShell` 与三段式工作台组件，同用 R01 的宿主挂载契约与作用域 `--dsw-alias-*` 样式；样例内容（LaTeX 源码、渲染占位、聊天记录）放在同目录的 `workspace-samples.js`，避免预览组件与样例文本混在一处，并复用 `packages/dsh-plugin/tests/plugin.test.mjs` 验证切换与工作区选择。[Browser 入口](../../packages/dsh-plugin/src/client/index.js)
+**Structure Decision** 在 R01 迁移后的 `packages/dsh-plugin/src/client/index.js` 经典脚本 Browser 模块中组织 `AppShell` 与三段式工作台组件，同用 R01 的宿主挂载契约与作用域 `--dsw-alias-*` 样式；样例内容（LaTeX 源码、文件树、渲染占位、聊天记录）放在同目录的 `workspace-samples.js`，避免预览组件与样例文本混在一处，并复用 `packages/dsh-plugin/tests/plugin.test.mjs` 验证切换与工作区选择。[Browser 入口](../../packages/dsh-plugin/src/client/index.js)
 
 ## Implementation Approach
 
 1. **FR-001 主面板和选择** 在原 `main` 条目挂载 `AppShell`，使用宿主 React 的 `useState` 保存当前视图。初始选择 `benchmark`。用同一面板内的两个选择控件切换当前内容。
-2. **FR-002 至 FR-005 三段式工作台** 添加 `WorkspaceWorkbench`：上方用两栏网格排布 `LatexSource` 与 `RenderedPreview`，下方固定为 `ChatComposer`。LaTeX 区以等宽字体显示源码并标注只读；渲染区显示排版占位并标注「未编译」；聊天区含工作区选择、静态记录与占位输入。后台继续渲染 R01 的 `PreviewBenchmark`。
+2. **FR-002 至 FR-005、FR-010、FR-011 三段式工作台** 添加 `WorkspaceWorkbench`：上方用两栏网格排布源码区与 `RenderedPreview`，源码区内部再分 `FileTree` 与 `LatexSource` 两栏（源码带行号），下方固定为 `ChatComposer`。LaTeX 区以等宽字体显示源码并标注只读；渲染区显示排版占位并标注「未编译」；聊天区含工作区选择、静态记录与占位输入。后台继续渲染 R01 的 `PreviewBenchmark`。
 3. **FR-006 与 FR-007 工作区选择** 插件声明对宿主 `workspaces` 服务的依赖，读取其只读列表快照与订阅，并在卸载时释放订阅。选择器默认取宿主当前工作区；列表为空、未就绪或失败时回退到随包交付的默认样例并显示状态。
 4. **FR-008 与 FR-009 布局与主题** 用容器查询或窗口宽度断点维持上中下三段结构，两栏内容各自滚动；所有样式引用 `--dsw-*` 变量，工作区选择与当前视图在主题切换后保持不变。
 5. **SC-001 至 SC-004 联调与验收** 在一次 Web 会话进入同一主面板，依次核对前台三段可见、切回后台、切换工作区、单工作区与失败回退、窄窗口和主题联动，记录阶段验收证据。

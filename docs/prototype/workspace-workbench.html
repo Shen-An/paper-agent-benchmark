@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>论文工作台 · 三段式前台原型（仅供参照，非交付代码）</title>
+<!--
+  ⚠ 仅供参照 / REFERENCE ONLY
+  这是给人评审产品形态的界面原型：数据写死、无鉴权、无错误处理、无 i18n、无真实编译。
+  禁止 Agent 直接复制本文件、或据此生成正式前端代码。
+  正式实现以 specs/002-dsh-workspace-preview/spec.md 与 docs/design/phase1-dsh-benchmark-plugin.md 为准。
+-->
+<style>
+:root{
+  --bg:#ffffff;--bg-sidebar:#fbfbfc;--bg-subtle:#f6f7f9;--bg-hover:#f1f2f4;--bg-raise:#ffffff;
+  --fg:#1b1b1f;--fg-2:#565a61;--fg-3:#8b8f96;--fg-4:#a8acb2;
+  --border:#e7e9ec;--border-2:#d9dce1;
+  --accent:#4d6bfe;--accent-weak:rgba(77,107,254,.10);--accent-weak-2:rgba(77,107,254,.18);
+  --ok:#16a34a;--ok-weak:rgba(22,163,74,.10);
+  --bad:#dc2626;--bad-weak:rgba(220,38,38,.10);
+  --warn:#d97706;--warn-weak:rgba(217,119,6,.12);
+  --violet:#7c3aed;--violet-weak:rgba(124,58,237,.10);
+  --radius:10px;--radius-lg:14px;
+  --shadow:0 1px 2px rgba(16,24,40,.05),0 8px 24px rgba(16,24,40,.06);
+  --shadow-sm:0 1px 2px rgba(16,24,40,.06);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --serif:"Songti SC","Noto Serif CJK SC","Source Han Serif SC",Georgia,serif;
+  --syn-cmd:#7c3aed;--syn-brace:#0f766e;--syn-env:#2563eb;--syn-comment:#8b8f96;--syn-math:#b45309;
+}
+[data-theme="dark"]{
+  --bg:#161719;--bg-sidebar:#111214;--bg-subtle:#1c1e21;--bg-hover:#232529;--bg-raise:#1b1d20;
+  --fg:#e8eaed;--fg-2:#a9adb4;--fg-3:#7d828a;--fg-4:#63686f;
+  --border:#2a2d31;--border-2:#3a3e44;
+  --accent:#7f95ff;--accent-weak:rgba(127,149,255,.14);--accent-weak-2:rgba(127,149,255,.22);
+  --ok:#4ade80;--ok-weak:rgba(74,222,128,.12);
+  --bad:#f87171;--bad-weak:rgba(248,113,113,.12);
+  --warn:#fbbf24;--warn-weak:rgba(251,191,36,.14);
+  --violet:#a78bfa;--violet-weak:rgba(167,139,250,.14);
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.45);
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4);
+  --syn-cmd:#c4b5fd;--syn-brace:#5eead4;--syn-env:#93c5fd;--syn-comment:#7d828a;--syn-math:#fbbf24;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+.app{display:flex;height:100vh;overflow:hidden}
+/* ---------- 侧栏（DSH 原生外壳） ---------- */
+.sb{width:248px;flex:0 0 248px;background:var(--bg-sidebar);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:12px 10px 8px}
+.sb-brand{display:flex;align-items:center;gap:8px;padding:4px 8px 12px;font-weight:600;font-size:14px;letter-spacing:.2px}
+.sb-brand .dot{width:18px;height:18px;border-radius:6px;background:linear-gradient(135deg,var(--accent),#8ea2ff);display:grid;place-items:center;color:#fff;font-size:11px;font-weight:700}
+.sb-new{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;background:var(--bg-raise);border:1px solid var(--border);border-radius:var(--radius);color:var(--fg-2);font-size:13px;box-shadow:var(--shadow-sm);margin-bottom:10px}
+.sb-new:hover{background:var(--bg-hover);color:var(--fg)}
+.sb-nav{display:flex;flex-direction:column;gap:1px;margin-bottom:14px}
+.sb-nav button{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:8px;color:var(--fg-2);font-size:13px;text-align:left;width:100%}
+.sb-nav button:hover{background:var(--bg-hover);color:var(--fg)}
+.sb-nav .ic{width:16px;text-align:center;color:var(--fg-3);font-size:13px}
+.sb-sec{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;color:var(--fg-3);font-size:12px;font-weight:500}
+.sb-sec .tools{display:flex;gap:6px;color:var(--fg-4);font-size:12px}
+.sb-list{display:flex;flex-direction:column;gap:1px;overflow:auto;min-height:0}
+.sb-item{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:8px;font-size:13px;color:var(--fg-2);text-align:left;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-item:hover{background:var(--bg-hover);color:var(--fg)}
+.sb-item.on{background:var(--bg-hover);color:var(--fg);font-weight:500}
+.sb-item .t{overflow:hidden;text-overflow:ellipsis}
+.sb-item .age{margin-left:auto;font-size:11px;color:var(--fg-4);flex:0 0 auto}
+.sb-item.panel{border:1px solid transparent}
+.sb-item.panel.on{border-color:var(--accent-weak-2);background:var(--accent-weak);color:var(--accent)}
+.sb-foot{margin-top:auto;padding-top:10px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--fg-3);padding-left:8px;padding-right:8px}
+/* ---------- 主区 ---------- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
+.topbar{height:52px;flex:0 0 52px;display:flex;align-items:center;gap:12px;padding:0 18px;border-bottom:1px solid var(--border);background:var(--bg)}
+.crumbs{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--fg-3)}
+.crumbs b{color:var(--fg);font-weight:600;font-size:13.5px}
+.topbar .sp{flex:1}
+.seg{display:inline-flex;background:var(--bg-subtle);border:1px solid var(--border);border-radius:9px;padding:2px}
+.seg button{padding:5px 12px;border-radius:7px;font-size:12.5px;color:var(--fg-2)}
+.seg button.on{background:var(--bg-raise);color:var(--fg);box-shadow:var(--shadow-sm);font-weight:500}
+.icon-btn{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:var(--fg-2);font-size:14px}
+.icon-btn:hover{background:var(--bg-hover);color:var(--fg)}
+.avatar{width:26px;height:26px;border-radius:50%;background:var(--accent-weak);color:var(--accent);display:grid;place-items:center;font-size:12px;font-weight:600}
+.refbar{display:flex;align-items:center;gap:9px;padding:8px 18px;background:var(--warn-weak);border-bottom:1px solid var(--border);font-size:12.5px;color:var(--fg-2);flex:0 0 auto;line-height:1.55}
+.refbar .tag{flex:0 0 auto;font-size:11px;padding:2px 8px;border-radius:5px;background:var(--warn);color:#fff;font-weight:600;letter-spacing:.3px}
+.refbar b{color:var(--fg)}
+.refbar .no{color:var(--bad);font-weight:600}
+.refbar code{font-family:var(--mono);font-size:11.5px;background:var(--bg-raise);padding:1px 5px;border-radius:4px;border:1px solid var(--border)}
+/* ---------- 三段式工作台 ---------- */
+.workbench{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:0;overflow:hidden}
+.panes{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border-bottom:1px solid var(--border)}
+.pane{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
+.pane + .pane{border-left:1px solid var(--border)}
+.pane-h{height:38px;flex:0 0 38px;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--border);background:var(--bg-subtle)}
+.pane-h .name{font-size:12.5px;font-weight:600;color:var(--fg-2)}
+.pane-h .file{font-family:var(--mono);font-size:11.5px;color:var(--fg-3)}
+.pane-h .acts{margin-left:auto;display:flex;gap:4px;align-items:center}
+.pane-h .chip{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:20px;border:1px solid var(--border);font-size:11px;color:var(--fg-3);background:var(--bg-raise)}
+.pane-h .chip:hover{background:var(--bg-hover);color:var(--fg)}
+.pane-h .chip.on{background:var(--accent-weak);border-color:var(--accent-weak-2);color:var(--accent)}
+.pane-b{flex:1;min-height:0;overflow:auto;position:relative}
+/* 源码 */
+/* 文件树 */
+.editor{min-height:0;display:grid;grid-template-columns:196px minmax(0,1fr);flex:1}
+@media(max-width:1200px){.editor{grid-template-columns:168px minmax(0,1fr)}}
+.tree{border-right:1px solid var(--border);background:var(--bg-subtle);overflow:auto;padding:6px 4px 12px;min-height:0}
+.tree .tsec{display:flex;align-items:center;gap:6px;padding:4px 8px;font-size:11px;color:var(--fg-4);letter-spacing:.3px;text-transform:uppercase}
+.tree .tnode{display:flex;align-items:center;gap:6px;width:100%;padding:4px 8px;border-radius:6px;font-size:12.5px;color:var(--fg-2);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tree .tnode:hover{background:var(--bg-hover);color:var(--fg)}
+.tree .tnode.on{background:var(--accent-weak);color:var(--accent);font-weight:500}
+.tree .tnode .ic{flex:0 0 auto;width:14px;text-align:center;font-size:11px;color:var(--fg-4)}
+.tree .tnode.on .ic{color:var(--accent)}
+.tree .tnode .t{overflow:hidden;text-overflow:ellipsis}
+.tree .tnode .d{margin-left:auto;font-size:10.5px;color:var(--fg-4);flex:0 0 auto}
+.tree .tdir{padding-left:8px}
+.tree .tchild{padding-left:22px}
+.code{padding:8px 0 16px;font-family:var(--mono);font-size:12.5px;line-height:1.62;tab-size:2}
+.code .ln{display:flex;gap:0}
+.code .ln:hover{background:var(--bg-subtle)}
+.code .n{flex:0 0 44px;text-align:right;padding-right:12px;color:var(--fg-4);user-select:none;font-size:11.5px}
+.code .c{flex:1;white-space:pre;padding-right:16px}
+.code .ln.hl{background:var(--accent-weak)}
+.code .ln.hl .n{color:var(--accent)}
+.sy-cmd{color:var(--syn-cmd);font-weight:500}
+.sy-brace{color:var(--syn-brace)}
+.sy-env{color:var(--syn-env)}
+.sy-comment{color:var(--syn-comment);font-style:italic}
+.sy-math{color:var(--syn-math)}
+/* 渲染占位 */
+.render{background:var(--bg-subtle);min-height:100%;padding:26px 20px 40px;display:flex;justify-content:center;align-items:flex-start}
+.paper{width:min(620px,100%);background:var(--bg-raise);border:1px solid var(--border);border-radius:4px;box-shadow:var(--shadow);padding:36px 44px 44px;font-family:var(--serif);color:var(--fg);font-size:13.5px;line-height:1.95}
+.paper .doc-title{text-align:center;font-size:19px;font-weight:600;margin:0 0 14px;letter-spacing:.5px}
+.paper .doc-meta{text-align:center;color:var(--fg-3);font-size:12px;line-height:1.8;margin-bottom:26px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+.paper h2{font-size:14.5px;font-weight:600;margin:22px 0 8px}
+.paper h3{font-size:13.5px;font-weight:600;margin:18px 0 6px}
+.paper p{margin:0 0 10px;text-indent:2em}
+.paper p.noindent{text-indent:0}
+.paper ul{margin:6px 0 12px;padding-left:2.4em}
+.paper li{margin:3px 0}
+.paper .math{font-family:"Times New Roman",var(--serif);font-style:italic;padding:0 2px}
+.paper .tagline{font-size:11px;color:var(--fg-4);text-align:center;margin-top:30px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
+/* 编译提示条 */
+.compilebar{display:flex;align-items:center;gap:8px;padding:6px 12px;font-size:11.5px;color:var(--warn);background:var(--warn-weak);border-bottom:1px solid var(--border);flex:0 0 auto}
+.compilebar .pt{width:5px;height:5px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.compilebar .sp{flex:1}
+.compilebar button{font-size:11.5px;color:var(--warn);text-decoration:underline;text-underline-offset:2px}
+/* ---------- 聊天区 ---------- */
+.chat{flex:0 0 auto;background:var(--bg);padding:10px 18px 12px;display:flex;flex-direction:column;gap:8px;height:clamp(200px,32vh,300px);overflow:hidden}
+.chat-log{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow:auto;padding-right:4px}
+.msg{display:flex;gap:8px;font-size:12.5px;line-height:1.55;max-width:100%}
+.msg .who{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;margin-top:1px}
+.msg.user .who{background:var(--accent-weak);color:var(--accent)}
+.msg.agent .who{background:var(--violet-weak);color:var(--violet)}
+.msg .body{min-width:0}
+.msg .body p{margin:0 0 6px}
+.msg .body p:last-child{margin-bottom:0}
+.msg .cite{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;margin-left:2px;border-radius:5px;background:var(--accent-weak);color:var(--accent);font-size:11px;vertical-align:1px}
+.msg .evi{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.msg .evi .chip{display:inline-flex;gap:5px;align-items:center;padding:2px 8px;border-radius:20px;border:1px solid var(--border);font-size:11px;color:var(--fg-3);background:var(--bg-subtle)}
+.msg .evi .chip.ok{color:var(--ok);background:var(--ok-weak);border-color:transparent}
+.msg .evi .chip.warn{color:var(--warn);background:var(--warn-weak);border-color:transparent}
+.composer{flex:0 0 auto;background:var(--bg-raise);border:1px solid var(--border-2);border-radius:16px;box-shadow:var(--shadow-sm);padding:10px 12px 8px}
+.composer .row1{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.ws-picker{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg-subtle);font-size:12.5px;color:var(--fg-2);max-width:100%}
+.ws-picker:hover{background:var(--bg-hover);color:var(--fg)}
+.ws-picker .ico{color:var(--fg-3)}
+.ws-picker .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px}
+.ws-picker .p{color:var(--fg-4);font-size:11.5px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+.ws-picker .cv{color:var(--fg-4);font-size:10px}
+.ws-menu{position:absolute;left:18px;bottom:calc(100% + 6px);min-width:320px;max-width:440px;background:var(--bg-raise);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow);padding:6px;z-index:40;display:none}
+.ws-menu.open{display:block}
+.ws-menu .mi{display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border-radius:8px;text-align:left;font-size:13px}
+.ws-menu .mi:hover{background:var(--bg-hover)}
+.ws-menu .mi .g{min-width:0;flex:1}
+.ws-menu .mi .t{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-menu .mi .p{display:block;font-family:var(--mono);font-size:11px;color:var(--fg-4);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-menu .mi .ck{color:var(--accent);opacity:0;font-size:12px}
+.ws-menu .mi.on .ck{opacity:1}
+.ws-menu .sep{height:1px;background:var(--border);margin:5px 4px}
+.ws-menu .state{padding:9px 10px;font-size:12px;color:var(--fg-3)}
+.composer .input{min-height:44px;max-height:120px;overflow:auto;padding:6px 4px;font-size:13.5px;color:var(--fg-4);line-height:1.6}
+.composer .row2{display:flex;align-items:center;gap:8px;padding-top:4px}
+.composer .row2 .mode{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--fg-3);padding:3px 8px;border-radius:7px}
+.composer .row2 .mode:hover{background:var(--bg-hover);color:var(--fg-2)}
+.composer .row2 .sp{flex:1}
+.composer .row2 .model{font-size:12px;color:var(--fg-3);display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:7px}
+.composer .row2 .model:hover{background:var(--bg-hover)}
+.composer .send{width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:13px;opacity:.55;cursor:not-allowed}
+.composer .plus{width:26px;height:26px;border-radius:50%;border:1px solid var(--border-2);display:grid;place-items:center;color:var(--fg-3);font-size:14px}
+.composer .plus:hover{background:var(--bg-hover);color:var(--fg-2)}
+.chat-wrap{position:relative}
+/* ---------- toast ---------- */
+.toasts{position:fixed;right:20px;bottom:20px;display:flex;flex-direction:column;gap:8px;z-index:90}
+.toast{display:flex;align-items:center;gap:9px;padding:10px 14px;border-radius:10px;background:var(--bg-raise);border:1px solid var(--border);box-shadow:var(--shadow);font-size:13px;animation:pop .18s ease}
+.toast .pt{width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.toast.ok .pt{background:var(--ok)}.toast.bad .pt{background:var(--bad)}
+@keyframes pop{from{opacity:0;transform:translateY(6px) scale(.99)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* ---------- 窄窗口 ---------- */
+@media(max-width:900px){
+  .sb{display:none}
+  .panes{grid-template-columns:minmax(0,1fr)}
+  .pane + .pane{border-left:0;border-top:1px solid var(--border)}
+  .workbench{grid-template-rows:minmax(0,1fr) auto}
+  .panes{grid-template-rows:minmax(0,1fr) minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="toasts" id="toasts"></div>
+<script>
+(function(){
+"use strict";
+/* ============================================================
+   工作区样例（写死；切换工作区 = 换一份样例）
+   ============================================================ */
+var WORKSPACES = [
+  {
+    id: "ws-default", title: "默认工作区", path: "~/paper-agent",
+    file: "main.tex", lang: "xelatex",
+    files: [
+      { kind: "dir", path: "", name: "sections", note: "" },
+      { kind: "file", path: "sections/intro.tex", name: "intro.tex", note: "" },
+      { kind: "file", path: "sections/advantage.tex", name: "advantage.tex", note: "" },
+      { kind: "file", path: "sections/conclusion.tex", name: "conclusion.tex", note: "" },
+      { kind: "file", path: "main.tex", name: "main.tex", note: "当前" },
+      { kind: "file", path: "refs.bib", name: "refs.bib", note: "" },
+      { kind: "file", path: "figures/architecture.png", name: "architecture.png", note: "" },
+      { kind: "file", path: "paper-agent.sty", name: "paper-agent.sty", note: "" }
+    ],
+    tex: [
+      "\\documentclass[UTF8]{ctexart}",
+      "\\usepackage{amsmath}",
+      "\\usepackage{graphicx}",
+      "",
+      "\\title{我的第一篇 LaTeX 文档}",
+      "\\author{你的名字}",
+      "\\date{\\today}",
+      "",
+      "\\begin{document}",
+      "",
+      "\\maketitle",
+      "",
+      "\\section{引言}",
+      "这是我使用 TeXstudio 编写的第一篇中文 LaTeX 文档。",
+      "",
+      "\\section{LaTeX 的优势}",
+      "\\begin{itemize}",
+      "  \\item 专业的排版效果",
+      "  \\item 强大的数学公式支持：$E = mc^2$",
+      "  \\item 适合撰写学术论文",
+      "\\end{itemize}",
+      "",
+      "\\section{结论}",
+      "通过本文档，我已经成功配置了 TeXstudio 环境！",
+      "",
+      "\\end{document}"
+    ],
+    doc: {
+      title: "我的第一篇 LaTeX 文档",
+      author: "你的名字",
+      date: "2025 年 11 月 4 日",
+      blocks: [
+        { kind: "h2", text: "1  引言" },
+        { kind: "p", text: "这是我使用 TeXstudio 编写的第一篇中文 LaTeX 文档。" },
+        { kind: "h2", text: "2  LaTeX 的优势" },
+        { kind: "ul", items: [
+          "专业的排版效果",
+          "强大的数学公式支持：<span class='math'>E = mc<sup>2</sup></span>",
+          "适合撰写学术论文"
+        ] },
+        { kind: "h2", text: "3  结论" },
+        { kind: "p", text: "通过本文档，我已经成功配置了 TeXstudio 环境！" }
+      ]
+    }
+  },
+  {
+    id: "ws-attack", title: "对抗攻击综述", path: "~/research/survey-attack",
+    file: "survey.tex", lang: "xelatex",
+    files: [
+      { kind: "file", path: "survey.tex", name: "survey.tex", note: "当前" },
+      { kind: "dir", path: "", name: "sections", note: "" },
+      { kind: "file", path: "sections/threat.tex", name: "threat.tex", note: "" },
+      { kind: "file", path: "sections/experiment.tex", name: "experiment.tex", note: "" },
+      { kind: "file", path: "refs.bib", name: "refs.bib", note: "" }
+    ],
+    tex: [
+      "\\documentclass[UTF8]{ctexart}",
+      "\\usepackage{amsmath,booktabs}",
+      "",
+      "\\title{对抗攻击方法综述}",
+      "\\author{Research Team}",
+      "\\date{2026 年 12 月}",
+      "",
+      "\\begin{document}",
+      "\\maketitle",
+      "",
+      "\\section{研究背景}",
+      "深度模型在安全敏感场景中的鲁棒性问题日益突出。",
+      "",
+      "\\section{威胁模型}",
+      "设分类器 $f: \\mathcal{X} \\to \\mathcal{Y}$，",
+      "对抗样本满足 $\\|x' - x\\|_p \\le \\epsilon$ 且 $f(x') \\ne f(x)$。",
+      "",
+      "\\section{实验设置}",
+      "在 CIFAR-10 上比较 FGSM、PGD 与 C\\&W。",
+      "",
+      "\\end{document}"
+    ],
+    doc: {
+      title: "对抗攻击方法综述",
+      author: "Research Team",
+      date: "2026 年 12 月",
+      blocks: [
+        { kind: "h2", text: "1  研究背景" },
+        { kind: "p", text: "深度模型在安全敏感场景中的鲁棒性问题日益突出。" },
+        { kind: "h2", text: "2  威胁模型" },
+        { kind: "p", text: "设分类器 <span class='math'>f : X → Y</span>，对抗样本满足 <span class='math'>‖x′ − x‖<sub>p</sub> ≤ ε</span> 且 <span class='math'>f(x′) ≠ f(x)</span>。" },
+        { kind: "h2", text: "3  实验设置" },
+        { kind: "p", text: "在 CIFAR-10 上比较 FGSM、PGD 与 C&amp;W。" }
+      ]
+    }
+  },
+  {
+    id: "ws-bench", title: "Benchmark 论文", path: "~/research/benchmark-paper",
+    file: "paper.tex", lang: "xelatex",
+    files: [
+      { kind: "file", path: "paper.tex", name: "paper.tex", note: "当前" },
+      { kind: "file", path: "appendix.tex", name: "appendix.tex", note: "" },
+      { kind: "file", path: "refs.bib", name: "refs.bib", note: "" }
+    ],
+    tex: [
+      "\\documentclass[UTF8]{ctexart}",
+      "",
+      "\\title{面向科研的 Agent 评测基准}",
+      "\\author{Team Paper Agent}",
+      "\\date{\\today}",
+      "",
+      "\\begin{document}",
+      "\\maketitle",
+      "",
+      "\\section{问题}",
+      "现有基准难以同时衡量引用正确性与可核查性。",
+      "",
+      "\\section{方法}",
+      "本文提出分层用例设计与人工复核协议。",
+      "",
+      "\\section{结果}",
+      "在 42 条用例上，通过率提升 6.8pt。",
+      "",
+      "\\end{document}"
+    ],
+    doc: {
+      title: "面向科研的 Agent 评测基准",
+      author: "Team Paper Agent",
+      date: "2026 年 12 月",
+      blocks: [
+        { kind: "h2", text: "1  问题" },
+        { kind: "p", text: "现有基准难以同时衡量引用正确性与可核查性。" },
+        { kind: "h2", text: "2  方法" },
+        { kind: "p", text: "本文提出分层用例设计与人工复核协议。" },
+        { kind: "h2", text: "3  结果" },
+        { kind: "p", text: "在 42 条用例上，通过率提升 6.8pt。" }
+      ]
+    }
+  }
+];
+
+/* 工作区列表状态：ok / empty / error / loading —— 用于演示回退（FR-007） */
+var LIST_STATES = { ok: "ok", empty: "empty", error: "error", loading: "loading" };
+
+var MESSAGES = [
+  { role: "user", text: "这篇文档的第三节结论写得太单薄了，帮我补两句实验支撑。" },
+  { role: "agent", text: "结论目前只有一句环境说明。建议补上实验条件与可复现性两点，例如说明 TeX 发行版版本与编译引擎（XeLaTeX），并指出结论只适用于本机环境。", cites: [
+    { label: "main.tex · §3 结论", ok: true },
+    { label: "证据：正文无实验章节", ok: false }
+  ] },
+  { role: "user", text: "数学公式那行能不能改成行间公式？" },
+  { role: "agent", text: "可以。把 <code>$E = mc^2$</code> 换成 <code>\\[ E = mc^2 \\]</code> 即可，行间公式会自动居中并单独占行。本原型不执行真实编译，右侧仍是静态排版占位。", cites: [
+    { label: "main.tex · §2 LaTeX 的优势", ok: true }
+  ] }
+];
+
+var S = {
+  theme: "light",
+  wsId: WORKSPACES[0].id,
+  selFile: null,
+  listState: "ok",
+  wsMenuOpen: false,
+  wrap: false,
+  showLines: true
+};
+
+/* ============================================================
+   工具
+   ============================================================ */
+function esc(s){
+  return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+  });
+}
+function wsById(id){
+  for (var i = 0; i < WORKSPACES.length; i++) if (WORKSPACES[i].id === id) return WORKSPACES[i];
+  return WORKSPACES[0];
+}
+function toast(msg, kind){
+  var root = document.getElementById("toasts");
+  var el = document.createElement("div");
+  el.className = "toast " + (kind || "");
+  el.innerHTML = '<i class="pt"></i><span>' + esc(msg) + "</span>";
+  root.appendChild(el);
+  setTimeout(function(){ el.style.opacity = "0"; el.style.transition = "all .2s"; }, 2200);
+  setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 2450);
+}
+
+/* ============================================================
+   LaTeX 语法高亮（逐行，够用即可）
+   ============================================================ */
+function highlightLatex(line){
+  if (/^\s*%/.test(line)) return '<span class="sy-comment">' + esc(line) + "</span>";
+  var out = "";
+  var i = 0;
+  var s = line;
+  while (i < s.length) {
+    var ch = s[i];
+    if (ch === "%") { out += '<span class="sy-comment">' + esc(s.slice(i)) + "</span>"; break; }
+    if (ch === "\\") {
+      var m = /^\\([a-zA-Z@]+\*?|.)/.exec(s.slice(i));
+      var tok = m ? m[0] : "\\";
+      var env = /^\\(begin|end)$/.test(tok) && s.slice(i + tok.length).charAt(0) === "{";
+      out += '<span class="' + (env ? "sy-env" : "sy-cmd") + '">' + esc(tok) + "</span>";
+      i += tok.length;
+      continue;
+    }
+    if (ch === "$") {
+      var end = s.indexOf("$", i + 1);
+      if (end > i) {
+        out += '<span class="sy-math">' + esc(s.slice(i, end + 1)) + "</span>";
+        i = end + 1;
+        continue;
+      }
+    }
+    if (ch === "{" || ch === "}") { out += '<span class="sy-brace">' + ch + "</span>"; i++; continue; }
+    out += esc(ch);
+    i++;
+  }
+  return out;
+}
+
+/* ============================================================
+   源码区
+   ============================================================ */
+function fileTree(ws){
+  var items = (ws.files || []).map(function(f){
+    var isDir = f.kind === "dir";
+    var active = !isDir && f.path === (S.selFile && ws.files.some(function(x){ return x.path === S.selFile; }) ? S.selFile : ws.file);
+    var icon = isDir ? "▾" : (/\.[a-z]+$/i.exec(f.name) || ["", ""])[0] === ".bib" ? "≡" : "·";
+    return '<button class="tnode' + (active ? " on" : "") + (isDir ? " tdir" : " tchild") + '"'
+      + ' data-act="pick-file" data-path="' + esc(f.path) + '" data-name="' + esc(f.name) + '"'
+      + ' title="' + esc(f.path || f.name) + '">'
+      + '<span class="ic">' + icon + "</span>"
+      + '<span class="t">' + esc(f.name) + "</span>"
+      + (f.note ? '<span class="d">' + esc(f.note) + "</span>" : "")
+      + "</button>";
+  }).join("");
+  return '<nav class="tree" aria-label="文件树">'
+    + '<div class="tsec">资源管理器</div>'
+    + items
+    + "</nav>";
+}
+
+function codePane(ws){
+  var lines = ws.tex.map(function(l, idx){
+    var n = String(idx + 1);
+    return '<div class="ln' + (idx === 16 ? " hl" : "") + '">'
+      + (S.showLines ? '<span class="n">' + n + "</span>" : "")
+      + '<span class="c">' + (l ? highlightLatex(l) : "&nbsp;") + "</span></div>";
+  }).join("");
+  return '<section class="pane" aria-label="LaTeX 源码区">'
+    + '<div class="pane-h">'
+    + '<span class="name">LaTeX 源码</span>'
+    + '<span class="file">' + esc(ws.file) + "</span>"
+    + '<span class="acts">'
+    + '<button class="chip' + (S.showLines ? " on" : "") + '" data-act="toggle-lines" title="显示/隐藏行号">行号</button>'
+    + '<button class="chip' + (S.wrap ? " on" : "") + '" data-act="toggle-wrap" title="自动换行">换行</button>'
+    + '<button class="chip" data-act="noop" title="只读样例">只读</button>'
+    + "</span></div>"
+    + '<div class="editor">'
+    + fileTree(ws)
+    + '<div class="pane-b"><div class="code">' + lines + "</div></div>"
+    + "</div>"
+    + "</section>";
+}
+
+/* ============================================================
+   渲染占位区（静态排版，不编译）
+   ============================================================ */
+function renderPane(ws){
+  var d = ws.doc;
+  var body = d.blocks.map(function(b){
+    if (b.kind === "h2") return "<h2>" + esc(b.text) + "</h2>";
+    if (b.kind === "p") return "<p>" + b.text + "</p>";
+    if (b.kind === "ul") return "<ul>" + b.items.map(function(it){ return "<li>" + it + "</li>"; }).join("") + "</ul>";
+    return "";
+  }).join("");
+  return '<section class="pane" aria-label="渲染结果区">'
+    + '<div class="pane-h">'
+    + '<span class="name">渲染结果</span>'
+    + '<span class="file">' + esc(ws.lang) + " · 占位</span>"
+    + '<span class="acts">'
+    + '<button class="chip" data-act="noop" title="原型未接入编译">适应宽度</button>'
+    + '<button class="chip" data-act="noop" title="原型未接入编译">80%</button>'
+    + "</span></div>"
+    + '<div class="compilebar"><i class="pt"></i><span>静态排版占位 · 未经 LaTeX 编译（阶段 1 不引入 TeX 引擎）</span><span class="sp"></span><button data-act="compile" title="演示：原型不执行真实编译">如何启用编译</button></div>'
+    + '<div class="pane-b"><div class="render"><article class="paper">'
+    + '<h1 class="doc-title">' + esc(d.title) + "</h1>"
+    + '<div class="doc-meta">' + esc(d.author) + "<br>" + esc(d.date) + "</div>"
+    + body
+    + '<div class="tagline">— 占位渲染，非编译产物 —</div>'
+    + "</article></div></div>"
+    + "</section>";
+}
+
+/* ============================================================
+   聊天区（含工作区选择器）
+   ============================================================ */
+function listForMenu(){
+  if (S.listState === "loading") return '<div class="state">正在读取宿主工作区列表…</div>';
+  if (S.listState === "error") return '<div class="state">工作区列表加载失败 · <button data-act="retry-list" style="color:var(--accent);text-decoration:underline">重试</button></div>';
+  if (S.listState === "empty") return '<div class="state">宿主未注册任何工作区 · 页面显示随包交付的默认样例</div>';
+  return WORKSPACES.map(function(w){
+    return '<button class="mi' + (w.id === S.wsId ? " on" : "") + '" data-act="pick-ws" data-id="' + w.id + '">'
+      + '<span>📁</span><span class="g"><span class="t">' + esc(w.title) + '</span><span class="p">' + esc(w.path) + "</span></span>"
+      + '<span class="ck">✓</span></button>';
+  }).join("");
+}
+function chatPane(ws){
+  var msgs = MESSAGES.map(function(m){
+    var cites = (m.cites || []).map(function(c){
+      return '<span class="chip ' + (c.ok ? "ok" : "warn") + '">' + esc(c.label) + "</span>";
+    }).join("");
+    return '<div class="msg ' + m.role + '">'
+      + '<span class="who">' + (m.role === "user" ? "我" : "AI") + "</span>"
+      + '<div class="body"><p>' + m.text + "</p>"
+      + (cites ? '<div class="evi">' + cites + "</div>" : "")
+      + "</div></div>";
+  }).join("");
+
+  var pickerLabel = S.listState === "ok"
+    ? '<span class="ico">📁</span><span class="t">' + esc(ws.title) + '</span><span class="p">' + esc(ws.path) + "</span>"
+    : (S.listState === "error"
+        ? '<span class="ico">⚠</span><span class="t">工作区列表不可用</span>'
+        : (S.listState === "loading"
+            ? '<span class="ico">◌</span><span class="t">正在读取工作区…</span>'
+            : '<span class="ico">📁</span><span class="t">无已注册工作区</span>'));
+
+  return '<section class="chat-wrap" aria-label="聊天区">'
+    + '<div class="ws-menu' + (S.wsMenuOpen ? " open" : "") + '" id="ws-menu" role="menu" aria-label="选择工作区">'
+    + listForMenu()
+    + '<div class="sep"></div>'
+    + '<button class="mi" data-act="sim-state" data-v="error"><span>⚠</span><span class="g"><span class="t">模拟：工作区列表加载失败</span></span></button>'
+    + '<button class="mi" data-act="sim-state" data-v="empty"><span>◻</span><span class="g"><span class="t">模拟：宿主无已注册工作区</span></span></button>'
+    + '<button class="mi" data-act="sim-state" data-v="ok"><span>↺</span><span class="g"><span class="t">恢复正常</span></span></button>'
+    + "</div>"
+    + '<div class="chat" id="chat">'
+    + '<div class="chat-log">' + msgs + "</div>"
+    + '<div class="composer">'
+    + '<div class="row1">'
+    + '<button class="ws-picker" data-act="toggle-ws" aria-haspopup="menu" aria-expanded="' + (S.wsMenuOpen ? "true" : "false") + '">'
+    + pickerLabel + '<span class="cv">▾</span></button>'
+    + "</div>"
+    + '<div class="input" role="textbox" aria-disabled="true">描述你要构建的内容，/ 调用指令，@ 文件或对话</div>'
+    + '<div class="row2">'
+    + '<button class="plus" data-act="noop" title="添加文件（原型未接入）">＋</button>'
+    + '<button class="mode" data-act="noop">▣ 工作区内修改 <span class="cv">▾</span></button>'
+    + '<span class="sp"></span>'
+    + '<button class="model" data-act="noop">DeepSeek-V4.1-Flash <span style="color:var(--fg-4)">Default</span> <span class="cv">▾</span></button>'
+    + '<span class="send" title="原型不可发送">↑</span>'
+    + "</div></div></div></section>";
+}
+
+/* ============================================================
+   外壳
+   ============================================================ */
+function themeBtn(){
+  return '<button class="icon-btn" data-act="theme" title="切换明暗">' + (S.theme === "light" ? "◐" : "◑") + "</button>";
+}
+function shell(){
+  var ws = wsById(S.wsId);
+  var sb = [
+    '<aside class="sb">',
+    '  <div class="sb-brand"><span class="dot">D</span><span>deepseek</span><span class="badge" style="margin-left:6px;font-size:10px;padding:1px 6px;background:var(--bg-subtle);color:var(--fg-3)">桌面</span></div>',
+    '  <button class="sb-new" data-act="noop"><span>＋</span><span>新会话</span></button>',
+    '  <div class="sb-nav">',
+    '    <button data-act="noop"><span class="ic">◧</span><span>插件</span></button>',
+    '    <button data-act="noop"><span class="ic">◔</span><span>自动化任务</span></button>',
+    '    <button data-act="noop"><span class="ic">⋯</span><span>更多</span></button>',
+    '  </div>',
+    '  <div class="sb-sec"><span>工作区</span><span class="tools"><i>⌕</i><i>⇅</i><i>＋</i></span></div>',
+    '  <div class="sb-list" style="flex:0 0 auto">',
+    WORKSPACES.map(function(w){
+      return '    <button class="sb-item' + (w.id === S.wsId ? " on" : "") + '" data-act="pick-ws" data-id="' + w.id + '"><span>📁</span><span class="t">' + esc(w.title) + "</span></button>";
+    }).join(""),
+    '  </div>',
+    '  <div class="sb-sec"><span>会话</span></div>',
+    '  <div class="sb-list">',
+    '    <button class="sb-item" data-act="noop"><span class="t">新会话</span><span class="age">16 分钟</span></button>',
+    '    <button class="sb-item" data-act="noop"><span class="t">阅读 GitHub 仓库内容</span><span class="age">5 天</span></button>',
+    '    <button class="sb-item" data-act="noop"><span class="t">你好</span><span class="age">8 天</span></button>',
+    '  </div>',
+    '  <div class="sb-sec" style="margin-top:12px"><span>面板</span><span class="tools">◫</span></div>',
+    '  <div class="sb-list" style="flex:0 0 auto">',
+    '    <button class="sb-item panel" data-act="panel" data-panel="benchmark"><span>▥</span><span class="t">Benchmark · 维护台</span></button>',
+    '    <button class="sb-item panel on" data-act="panel" data-panel="workspace"><span>▤</span><span class="t">论文工作空间</span></button>',
+    '  </div>',
+    '  <div class="sb-foot"><span>⋯ 更多</span><span style="font-size:10.5px">新版本</span></div>',
+    '</aside>'].join("");
+
+  var main = '<main class="main">'
+    + '<div class="topbar"><div class="crumbs"><span>默认工作区</span><span>/</span><b>论文工作空间</b></div><span class="sp"></span>'
+    + themeBtn() + '<div class="avatar">A</div></div>'
+    + '<div class="refbar"><span class="tag">仅供参照</span><span><b>这是给人评审用的界面原型，不是可复用代码。</b>数据写死、无鉴权、右侧渲染是静态占位，<span class="no">禁止 Agent 直接复制本文件或据此生成正式代码</span>，正式实现按 <code>specs/002-dsh-workspace-preview/spec.md</code> 重新开发。</span></div>'
+    + '<div class="workbench"><div class="panes">'
+    + codePane(ws) + renderPane(ws)
+    + "</div>"
+    + chatPane(ws)
+    + "</div></main>";
+
+  return sb + main;
+}
+
+/* ============================================================
+   渲染 + 事件
+   ============================================================ */
+function render(){
+  document.documentElement.setAttribute("data-theme", S.theme);
+  document.getElementById("app").innerHTML = shell();
+}
+
+document.addEventListener("click", function(e){
+  var el = e.target.closest ? e.target.closest("[data-act]") : null;
+  var inMenu = e.target.closest && e.target.closest("#ws-menu");
+  if (!el) {
+    if (S.wsMenuOpen && !inMenu) { S.wsMenuOpen = false; render(); }
+    return;
+  }
+  var act = el.getAttribute("data-act");
+  if (act === "theme") { S.theme = S.theme === "light" ? "dark" : "light"; render(); return; }
+  if (act === "toggle-ws") { S.wsMenuOpen = !S.wsMenuOpen; render(); return; }
+  if (act === "pick-ws") {
+    S.wsId = el.getAttribute("data-id");
+    S.selFile = null;
+    S.wsMenuOpen = false;
+    if (S.listState !== "ok") { toast("列表不可用时回退到默认样例", "bad"); S.listState = "ok"; S.wsId = WORKSPACES[0].id; }
+    else toast("已切换到「" + wsById(S.wsId).title + "」，源码与渲染随之更新", "ok");
+    render(); return;
+  }
+  if (act === "sim-state") {
+    var v = el.getAttribute("data-v");
+    S.listState = v;
+    if (v !== "ok") S.wsId = WORKSPACES[0].id;
+    S.wsMenuOpen = v !== "ok";
+    toast(v === "ok" ? "已恢复正常" : (v === "error" ? "模拟：列表加载失败，已回退默认样例" : "模拟：宿主无已注册工作区"), v === "ok" ? "ok" : "bad");
+    render(); return;
+  }
+  if (act === "retry-list") { S.listState = "ok"; render(); toast("已重新读取工作区列表", "ok"); return; }
+  if (act === "pick-file") {
+    var path = el.getAttribute("data-path");
+    var name = el.getAttribute("data-name");
+    if (!path) { toast("目录节点，原型未展开子项"); return; }
+    toast("已选中 " + name + "（原型只有一份源码样例，切换文件仅演示选中态）");
+    S.selFile = path;
+    render(); return;
+  }
+  if (act === "toggle-lines") { S.showLines = !S.showLines; render(); return; }
+  if (act === "toggle-wrap") { S.wrap = !S.wrap; render(); return; }
+  if (act === "compile") { toast("原型不执行真实编译：需要本机 TeX 发行版或 WASM 引擎，属于后续阶段", "bad"); return; }
+  if (act === "panel") { toast("原型只展开论文工作空间；Benchmark 维护台见 benchmark-console.html"); return; }
+  if (act === "noop") { toast("原型未展开该动作"); return; }
+});
+
+(function initFromQuery(){
+  try {
+    var q = new URLSearchParams(location.search);
+    if (q.get("theme")) S.theme = q.get("theme");
+    if (q.get("ws")) S.wsId = q.get("ws");
+    if (q.get("list")) S.listState = q.get("list");
+    if (q.get("menu") === "1") S.wsMenuOpen = true;
+  } catch (e) {}
+})();
+render();
+})();
+</script>
+</body>
+</html>
