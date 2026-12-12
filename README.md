@@ -138,13 +138,34 @@ sequenceDiagram
 
 </details>
 
-## Benchmark 维护台原型
+## 界面原型
+
+两份可点击的单文件原型，均按 DSH 原生外壳（侧栏 / 工作区 / 面板插槽 / 明暗主题）实现，数据写死、零依赖、无需构建。
+
+> **仅供参照，不是可复用代码。** 原型用于对齐产品形态与前后端分工（长什么样、点下去会怎样、每个页面依赖哪些接口），数据写死、无鉴权、无错误处理。**禁止 Agent 直接复制该文件或据此生成正式前端代码**，正式实现按[详细设计](openspec/changes/paper-agent-benchmark-platform/design.md)与 [API 文档](openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md) 重新开发。
+
+| 原型 | 内容 |
+| --- | --- |
+| [论文工作空间工作台](docs/prototype/workspace-workbench.html) | 阶段 1 前台：左文件树 + LaTeX 源码、右渲染占位、下方聊天框与工作区选择，回答与文档双向定位 |
+| [Benchmark 维护台](docs/prototype/benchmark-console.html) | 阶段 4 后台：评测概览、用例库、评测集、评测运行、结果与对照、反馈与 RSI |
+
+### 论文工作空间工作台
+
+<a href="docs/prototype/workspace-workbench.html"><img src="docs/prototype/ws-light.png" width="920" alt="论文工作台原型预览"></a>
+
+三段式前台：左侧是文件树与带行号的 LaTeX 源码，右侧是渲染占位，下方是聊天框与工作区选择器。每条回答带 `↗ 文件 · 行号` 定位标记，点一下就能把源码和渲染同时定位到该处；反过来点源码行或渲染段落，聊天区会滚回并高亮关联回答。对话区可以收起文档独占页面读长回答，也能拖动分隔条调高度。
+
+| 点击定位标记后（源码与渲染同时高亮） | 工作区选择器展开（深色） |
+| --- | --- |
+| <a href="docs/prototype/workspace-workbench.html"><img src="docs/prototype/ws-located.png" width="470" alt="回答定位到文档"></a> | <a href="docs/prototype/workspace-workbench.html?theme=dark&menu=1"><img src="docs/prototype/ws-dark.png" width="470" alt="深色主题与工作区选择器"></a> |
+
+深链：`?theme=light|dark&ws=<工作区>&list=ok|empty|error&menu=1`。37 项交互自测与版式说明见 [docs/prototype/README.md](docs/prototype/README.md#论文工作台原型)。
+
+### Benchmark 维护台
 
 可点击的界面原型：[docs/prototype/benchmark-console.html](docs/prototype/benchmark-console.html)。按 DSH 原生外壳（侧栏 / 工作区 / 面板插槽 / 明暗主题）做的单文件 HTML，数据写死，六个页面都能真实点击：评测概览、用例库、评测集、评测运行、结果与对照、反馈与 RSI。
 
 <a href="docs/prototype/benchmark-console.html"><img src="docs/prototype/overview.png" width="920" alt="Benchmark 维护台原型预览"></a>
-
-> **仅供参照，不是可复用代码。** 原型用于对齐产品形态与前后端分工（长什么样、点下去会怎样、每个页面依赖哪些接口），数据写死、无鉴权、无错误处理。**禁止 Agent 直接复制该文件或据此生成正式前端代码**，正式实现按[详细设计](openspec/changes/paper-agent-benchmark-platform/design.md)与 [API 文档](openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md) 重新开发。
 
 | 用例库：共享池 + 被哪些评测集引用 | 评测集：冻结成员快照 |
 | --- | --- |
@@ -154,7 +175,7 @@ sequenceDiagram
 | **反馈与 RSI**：点踩整理成题、候选版本实验 | **暗色主题** |
 | <a href="docs/prototype/benchmark-console.html?page=rsi"><img src="docs/prototype/rsi.png" width="470" alt="反馈与 RSI"></a> | <a href="docs/prototype/benchmark-console.html?page=overview&theme=dark"><img src="docs/prototype/dark.png" width="470" alt="暗色主题"></a> |
 
-GitHub 不能内嵌交互 HTML，所以上面是静态预览、点击进入 HTML 源码。要真正点着用，把仓库克隆下来后直接双击 `docs/prototype/benchmark-console.html`（单文件、零依赖、无需构建）。弹窗细节、深链参数与 17 项交互自测说明见 [docs/prototype/README.md](docs/prototype/README.md)。
+GitHub 不能内嵌交互 HTML，所以上面是静态预览、点击进入 HTML 源码。要真正点着用，把仓库克隆下来后直接双击 `docs/prototype/workspace-workbench.html` 或 `docs/prototype/benchmark-console.html`（单文件、零依赖、无需构建）。深链参数、交互说明与自测结果（工作台 37 项、维护台 17 项）见 [docs/prototype/README.md](docs/prototype/README.md)。
 
 ## 首期范围与展望
 
