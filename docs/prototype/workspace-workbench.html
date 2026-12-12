@@ -85,7 +85,13 @@ a{color:inherit;text-decoration:none}
 .refbar .no{color:var(--bad);font-weight:600}
 .refbar code{font-family:var(--mono);font-size:11.5px;background:var(--bg-raise);padding:1px 5px;border-radius:4px;border:1px solid var(--border)}
 /* ---------- 三段式工作台 ---------- */
-.workbench{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr) auto;gap:0;overflow:hidden}
+.workbench{flex:1;min-height:0;display:grid;grid-template-rows:minmax(120px,1fr) 0 auto;gap:0;overflow:hidden}
+.workbench.collapsed{grid-template-rows:0 0 auto}
+.splitter{height:6px;flex:0 0 6px;cursor:row-resize;background:var(--bg);border-top:1px solid var(--border);border-bottom:1px solid var(--border);position:relative}
+.splitter:hover{background:var(--accent-weak)}
+.splitter::after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:36px;height:3px;border-radius:3px;background:var(--border-2)}
+.workbench.collapsed .splitter{display:none}
+.workbench.collapsed .panes{display:none}
 .panes{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border-bottom:1px solid var(--border)}
 .pane{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--bg)}
 .pane + .pane{border-left:1px solid var(--border)}
@@ -118,6 +124,9 @@ a{color:inherit;text-decoration:none}
 .code .n{flex:0 0 44px;text-align:right;padding-right:12px;color:var(--fg-4);user-select:none;font-size:11.5px}
 .code .c{flex:1;white-space:pre;padding-right:16px}
 .code .ln.hl{background:var(--accent-weak)}
+.code .ln.focus{background:var(--accent-weak-2);box-shadow:inset 2px 0 0 var(--accent)}
+.code .ln{cursor:pointer;position:relative}
+.code .ln.focus::after{content:"↩ 定位到回答";position:absolute;right:8px;top:0;font-size:10px;color:var(--accent);font-family:-apple-system,"PingFang SC",sans-serif;opacity:.85}
 .code .ln.hl .n{color:var(--accent)}
 .sy-cmd{color:var(--syn-cmd);font-weight:500}
 .sy-brace{color:var(--syn-brace)}
@@ -129,9 +138,13 @@ a{color:inherit;text-decoration:none}
 .paper{width:min(620px,100%);background:var(--bg-raise);border:1px solid var(--border);border-radius:4px;box-shadow:var(--shadow);padding:36px 44px 44px;font-family:var(--serif);color:var(--fg);font-size:13.5px;line-height:1.95}
 .paper .doc-title{text-align:center;font-size:19px;font-weight:600;margin:0 0 14px;letter-spacing:.5px}
 .paper .doc-meta{text-align:center;color:var(--fg-3);font-size:12px;line-height:1.8;margin-bottom:26px;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}
-.paper h2{font-size:14.5px;font-weight:600;margin:22px 0 8px}
+.paper h2{font-size:14.5px;font-weight:600;margin:22px 0 8px;border-radius:4px;cursor:pointer}
+.paper h2:hover{background:var(--bg-subtle)}
+.paper h2.focus{background:var(--accent-weak);box-shadow:0 0 0 2px var(--accent-weak-2)}
 .paper h3{font-size:13.5px;font-weight:600;margin:18px 0 6px}
-.paper p{margin:0 0 10px;text-indent:2em}
+.paper p{margin:0 0 10px;text-indent:2em;border-radius:4px;cursor:pointer}
+.paper p:hover{background:var(--bg-subtle)}
+.paper p.focus{background:var(--accent-weak);box-shadow:0 0 0 2px var(--accent-weak-2)}
 .paper p.noindent{text-indent:0}
 .paper ul{margin:6px 0 12px;padding-left:2.4em}
 .paper li{margin:3px 0}
@@ -143,7 +156,14 @@ a{color:inherit;text-decoration:none}
 .compilebar .sp{flex:1}
 .compilebar button{font-size:11.5px;color:var(--warn);text-decoration:underline;text-underline-offset:2px}
 /* ---------- 聊天区 ---------- */
-.chat{flex:0 0 auto;background:var(--bg);padding:10px 18px 12px;display:flex;flex-direction:column;gap:8px;height:clamp(200px,32vh,300px);overflow:hidden}
+.chat{flex:0 0 auto;background:var(--bg);padding:10px 18px 12px;display:flex;flex-direction:column;gap:8px;overflow:hidden;min-height:0}
+.chat-bar{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 2px 2px;color:var(--fg-3);font-size:12px}
+.chat-bar .g{font-weight:600;color:var(--fg-2);font-size:12.5px}
+.chat-bar .cnt{color:var(--fg-4)}
+.chat-bar .sp{flex:1}
+.chat-bar button{padding:3px 8px;border-radius:7px;font-size:12px;color:var(--fg-3)}
+.chat-bar button:hover{background:var(--bg-hover);color:var(--fg)}
+.chat-bar button.on{background:var(--accent-weak);color:var(--accent)}
 .chat-log{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;overflow:auto;padding-right:4px}
 .msg{display:flex;gap:8px;font-size:12.5px;line-height:1.55;max-width:100%}
 .msg .who{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:600;margin-top:1px}
@@ -152,6 +172,9 @@ a{color:inherit;text-decoration:none}
 .msg .body{min-width:0}
 .msg .body p{margin:0 0 6px}
 .msg .body p:last-child{margin-bottom:0}
+.locate{display:inline-flex;align-items:center;gap:4px;padding:1px 7px;margin:0 2px;border-radius:5px;border:1px solid var(--accent-weak-2);background:var(--accent-weak);color:var(--accent);font-size:11px;cursor:pointer;font-family:var(--mono);vertical-align:1px}
+.locate:hover{background:var(--accent-weak-2)}
+.locate.miss{color:var(--warn);background:var(--warn-weak);border-color:transparent;cursor:default}
 .msg .cite{display:inline-flex;align-items:center;gap:4px;padding:1px 6px;margin-left:2px;border-radius:5px;background:var(--accent-weak);color:var(--accent);font-size:11px;vertical-align:1px}
 .msg .evi{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
 .msg .evi .chip{display:inline-flex;gap:5px;align-items:center;padding:2px 8px;border-radius:20px;border:1px solid var(--border);font-size:11px;color:var(--fg-3);background:var(--bg-subtle)}
@@ -369,21 +392,28 @@ var WORKSPACES = [
 var LIST_STATES = { ok: "ok", empty: "empty", error: "error", loading: "loading" };
 
 var MESSAGES = [
-  { role: "user", text: "这篇文档的第三节结论写得太单薄了，帮我补两句实验支撑。" },
-  { role: "agent", text: "结论目前只有一句环境说明。建议补上实验条件与可复现性两点，例如说明 TeX 发行版版本与编译引擎（XeLaTeX），并指出结论只适用于本机环境。", cites: [
-    { label: "main.tex · §3 结论", ok: true },
-    { label: "证据：正文无实验章节", ok: false }
-  ] },
-  { role: "user", text: "数学公式那行能不能改成行间公式？" },
-  { role: "agent", text: "可以。把 <code>$E = mc^2$</code> 换成 <code>\\[ E = mc^2 \\]</code> 即可，行间公式会自动居中并单独占行。本原型不执行真实编译，右侧仍是静态排版占位。", cites: [
-    { label: "main.tex · §2 LaTeX 的优势", ok: true }
-  ] }
+  { id: "m1", role: "user", text: "这篇文档的第三节结论写得太单薄了，帮我补两句实验支撑。" },
+  { id: "m2", role: "agent", text: "结论目前只有一句环境说明。建议补上实验条件与可复现性两点，并指出结论只适用于本机环境。",
+    locs: [{ file: "main.tex", line: 23, section: "§3 结论", label: "§3 结论 · L23" }],
+    cites: [{ label: "正文无实验章节", ok: false, miss: true }] },
+  { id: "m3", role: "user", text: "数学公式那行能不能改成行间公式？" },
+  { id: "m4", role: "agent", text: "可以。把 <code>$E = mc^2$</code> 换成 <code>\\[ E = mc^2 \\]</code> 即可，行间公式会自动居中并单独占行。本原型不执行真实编译，右侧仍是静态排版占位。",
+    locs: [{ file: "main.tex", line: 19, section: "§2 LaTeX 的优势", label: "§2 · L19 公式" }],
+    cites: [{ label: "main.tex · §2", ok: true }] },
+  { id: "m5", role: "user", text: "那参考文献要不要也补一下？" },
+  { id: "m6", role: "agent", text: "建议补。当前 <code>refs.bib</code> 为空，正文也没有 <code>\\cite</code>。可先补 2–3 篇对抗攻击领域的经典文献，并在威胁模型一节引用。",
+    locs: [{ file: "refs.bib", line: 1, section: "参考文献", label: "refs.bib · L1" }],
+    cites: [{ label: "refs.bib 为空", ok: false, miss: true }] }
 ];
 
 var S = {
   theme: "light",
   wsId: WORKSPACES[0].id,
   selFile: null,
+  focus: null,      // { file, line, section, msgId }
+  chatCollapsed: false,
+  chatMax: false,
+  activeMsg: null,
   listState: "ok",
   wsMenuOpen: false,
   wrap: false,
@@ -469,9 +499,13 @@ function fileTree(ws){
 }
 
 function codePane(ws){
+  var focusLine = (S.focus && S.focus.file === ws.file) ? S.focus.line : null;
   var lines = ws.tex.map(function(l, idx){
     var n = String(idx + 1);
-    return '<div class="ln' + (idx === 16 ? " hl" : "") + '">'
+    var cls = "ln";
+    if (focusLine === idx + 1) cls += " focus";
+    else if (focusLine && Math.abs(focusLine - (idx + 1)) <= 1) cls += " hl";
+    return '<div class="' + cls + '" data-act="locate-line" data-line="' + (idx + 1) + '">'
       + (S.showLines ? '<span class="n">' + n + "</span>" : "")
       + '<span class="c">' + (l ? highlightLatex(l) : "&nbsp;") + "</span></div>";
   }).join("");
@@ -496,9 +530,14 @@ function codePane(ws){
    ============================================================ */
 function renderPane(ws){
   var d = ws.doc;
+  var focusSection = S.focus ? S.focus.section : null;
   var body = d.blocks.map(function(b){
-    if (b.kind === "h2") return "<h2>" + esc(b.text) + "</h2>";
-    if (b.kind === "p") return "<p>" + b.text + "</p>";
+    var hit = focusSection && b.text && b.text.indexOf(focusSection.replace(/^§\d+\s*/, "")) >= 0;
+    if (b.kind === "h2") {
+      var hHit = focusSection && b.text.indexOf(focusSection.replace(/^§\d+\s*/, "")) >= 0;
+      return '<h2 class="' + (hHit ? "focus" : "") + '" data-act="locate-section" data-sec="' + esc(b.text) + '">' + esc(b.text) + "</h2>";
+    }
+    if (b.kind === "p") return '<p class="' + (hit ? "focus" : "") + '" data-act="locate-section" data-sec="' + esc(b.text) + '">' + b.text + "</p>";
     if (b.kind === "ul") return "<ul>" + b.items.map(function(it){ return "<li>" + it + "</li>"; }).join("") + "</ul>";
     return "";
   }).join("");
@@ -533,17 +572,29 @@ function listForMenu(){
       + '<span class="ck">✓</span></button>';
   }).join("");
 }
-function chatPane(ws){
-  var msgs = MESSAGES.map(function(m){
-    var cites = (m.cites || []).map(function(c){
-      return '<span class="chip ' + (c.ok ? "ok" : "warn") + '">' + esc(c.label) + "</span>";
-    }).join("");
-    return '<div class="msg ' + m.role + '">'
-      + '<span class="who">' + (m.role === "user" ? "我" : "AI") + "</span>"
-      + '<div class="body"><p>' + m.text + "</p>"
-      + (cites ? '<div class="evi">' + cites + "</div>" : "")
-      + "</div></div>";
+function msgHtml(m){
+  if (m.role === "user") {
+    return '<div class="msg user" data-msg="' + m.id + '">'
+      + '<span class="who">我</span><div class="body"><p>' + m.text + "</p></div></div>";
+  }
+  var locs = (m.locs || []).map(function(l){
+    var on = S.focus && S.focus.msgId === m.id;
+    return '<button class="locate' + (on ? " on" : "") + '" data-act="goto" data-file="' + esc(l.file) + '" data-line="' + l.line + '" data-sec="' + esc(l.section) + '" data-msg="' + m.id + '" title="在源码与渲染中定位">'
+      + "↗ " + esc(l.label) + "</button>";
   }).join("");
+  var cites = (m.cites || []).map(function(c){
+    return '<span class="chip ' + (c.ok ? "ok" : "warn") + '">' + esc(c.label) + "</span>";
+  }).join("");
+  var isActive = S.activeMsg === m.id;
+  return '<div class="msg agent' + (isActive ? " active" : "") + '" data-msg="' + m.id + '">'
+    + '<span class="who">AI</span><div class="body"><p>' + m.text + "</p>"
+    + (locs ? '<div class="evi">' + locs + "</div>" : "")
+    + (cites ? '<div class="evi">' + cites + "</div>" : "")
+    + "</div></div>";
+}
+
+function chatPane(ws){
+  var msgs = MESSAGES.map(msgHtml).join("");
 
   var pickerLabel = S.listState === "ok"
     ? '<span class="ico">📁</span><span class="t">' + esc(ws.title) + '</span><span class="p">' + esc(ws.path) + "</span>"
@@ -553,6 +604,8 @@ function chatPane(ws){
             ? '<span class="ico">◌</span><span class="t">正在读取工作区…</span>'
             : '<span class="ico">📁</span><span class="t">无已注册工作区</span>'));
 
+  var chatH = S.chatCollapsed ? "56px" : (S.chatMax ? "calc(100vh - 150px)" : "clamp(240px,42vh,420px)");
+
   return '<section class="chat-wrap" aria-label="聊天区">'
     + '<div class="ws-menu' + (S.wsMenuOpen ? " open" : "") + '" id="ws-menu" role="menu" aria-label="选择工作区">'
     + listForMenu()
@@ -561,8 +614,14 @@ function chatPane(ws){
     + '<button class="mi" data-act="sim-state" data-v="empty"><span>◻</span><span class="g"><span class="t">模拟：宿主无已注册工作区</span></span></button>'
     + '<button class="mi" data-act="sim-state" data-v="ok"><span>↺</span><span class="g"><span class="t">恢复正常</span></span></button>'
     + "</div>"
-    + '<div class="chat" id="chat">'
-    + '<div class="chat-log">' + msgs + "</div>"
+    + '<div class="chat" id="chat" style="height:' + chatH + '">'
+    + '<div class="chat-bar">'
+    + '<span class="g">对话</span><span class="cnt">' + MESSAGES.length + " 条</span>"
+    + '<span class="sp"></span>'
+    + '<button data-act="toggle-code" class="' + (S.chatCollapsed ? "" : "on") + '" title="显示/隐藏上方源码与渲染">' + (S.chatCollapsed ? "▾ 展开文档" : "▴ 收起文档") + "</button>"
+    + '<button data-act="toggle-max" class="' + (S.chatMax ? "on" : "") + '" title="对话区最大化">' + (S.chatMax ? "◱ 还原" : "◰ 最大化") + "</button>"
+    + "</div>"
+    + '<div class="chat-log" id="chat-log">' + msgs + "</div>"
     + '<div class="composer">'
     + '<div class="row1">'
     + '<button class="ws-picker" data-act="toggle-ws" aria-haspopup="menu" aria-expanded="' + (S.wsMenuOpen ? "true" : "false") + '">'
@@ -619,14 +678,48 @@ function shell(){
     + '<div class="topbar"><div class="crumbs"><span>默认工作区</span><span>/</span><b>论文工作空间</b></div><span class="sp"></span>'
     + themeBtn() + '<div class="avatar">A</div></div>'
     + '<div class="refbar"><span class="tag">仅供参照</span><span><b>这是给人评审用的界面原型，不是可复用代码。</b>数据写死、无鉴权、右侧渲染是静态占位，<span class="no">禁止 Agent 直接复制本文件或据此生成正式代码</span>，正式实现按 <code>specs/002-dsh-workspace-preview/spec.md</code> 重新开发。</span></div>'
-    + '<div class="workbench"><div class="panes">'
+    + '<div class="workbench' + (S.chatCollapsed ? " collapsed" : "") + '"><div class="panes">'
     + codePane(ws) + renderPane(ws)
     + "</div>"
+    + '<div class="splitter" data-act="drag-hint" title="拖动调整对话区高度"></div>'
     + chatPane(ws)
     + "</div></main>";
 
   return sb + main;
 }
+
+
+function scrollToFocus(){
+  var el = document.querySelector(".code .ln.focus");
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" });
+  var hit = document.querySelector(".paper .focus");
+  if (hit && hit.scrollIntoView) hit.scrollIntoView({ block: "center" });
+}
+function scrollToChatMsg(id){
+  var el = document.querySelector('.msg[data-msg="' + id + '"]');
+  if (el && el.scrollIntoView) el.scrollIntoView({ block: "center" });
+}
+
+document.addEventListener("mousedown", function(e){
+  var sp = e.target.closest && e.target.closest(".splitter");
+  if (!sp) return;
+  e.preventDefault();
+  var wb = document.querySelector(".workbench");
+  var chat = document.getElementById("chat");
+  if (!wb || !chat) return;
+  function move(ev){
+    var bottom = window.innerHeight - ev.clientY;
+    var h = Math.max(140, Math.min(window.innerHeight - 160, bottom));
+    chat.style.height = h + "px";
+  }
+  function up(){
+    document.removeEventListener("mousemove", move);
+    document.removeEventListener("mouseup", up);
+    toast("对话区高度已调整");
+  }
+  document.addEventListener("mousemove", move);
+  document.addEventListener("mouseup", up);
+});
 
 /* ============================================================
    渲染 + 事件
@@ -649,6 +742,8 @@ document.addEventListener("click", function(e){
   if (act === "pick-ws") {
     S.wsId = el.getAttribute("data-id");
     S.selFile = null;
+    S.focus = null;
+    S.activeMsg = null;
     S.wsMenuOpen = false;
     if (S.listState !== "ok") { toast("列表不可用时回退到默认样例", "bad"); S.listState = "ok"; S.wsId = WORKSPACES[0].id; }
     else toast("已切换到「" + wsById(S.wsId).title + "」，源码与渲染随之更新", "ok");
@@ -671,6 +766,57 @@ document.addEventListener("click", function(e){
     S.selFile = path;
     render(); return;
   }
+  if (act === "goto") {
+    var f = el.getAttribute("data-file");
+    var ln = parseInt(el.getAttribute("data-line"), 10) || 1;
+    var sec = el.getAttribute("data-sec");
+    var mid = el.getAttribute("data-msg");
+    S.selFile = f;
+    S.focus = { file: f, line: ln, section: sec, msgId: mid };
+    S.activeMsg = mid;
+    if (S.chatMax) { S.chatMax = false; }
+    render();
+    scrollToFocus();
+    toast("已在源码与渲染中定位：" + f + " 第 " + ln + " 行", "ok");
+    return;
+  }
+  if (act === "locate-line") {
+    var line = parseInt(el.getAttribute("data-line"), 10);
+    var hit = MESSAGES.filter(function(m){
+      return (m.locs || []).some(function(l){ return l.line === line; });
+    })[0];
+    if (hit) {
+      S.focus = { file: wsById(S.wsId).file, line: line, section: (hit.locs[0] || {}).section, msgId: hit.id };
+      S.activeMsg = hit.id;
+      render(); scrollToChatMsg(hit.id);
+      toast("已回到对应回答", "ok");
+    } else {
+      S.focus = { file: wsById(S.wsId).file, line: line, section: null, msgId: null };
+      S.activeMsg = null;
+      render();
+      toast("这一行没有关联回答");
+    }
+    return;
+  }
+  if (act === "locate-section") {
+    var secName = el.getAttribute("data-sec") || "";
+    var key = secName.replace(/^§?\d+\s*/, "");
+    var m2 = MESSAGES.filter(function(m){
+      return (m.locs || []).some(function(l){ return l.section && l.section.replace(/^§\d+\s*/, "").indexOf(key) >= 0; });
+    })[0];
+    if (m2) {
+      S.focus = { file: wsById(S.wsId).file, line: m2.locs[0].line, section: m2.locs[0].section, msgId: m2.id };
+      S.activeMsg = m2.id;
+      render(); scrollToChatMsg(m2.id);
+      toast("已回到对应回答", "ok");
+    } else {
+      toast("这一段没有关联回答");
+    }
+    return;
+  }
+  if (act === "toggle-code") { S.chatCollapsed = !S.chatCollapsed; render(); return; }
+  if (act === "toggle-max") { S.chatMax = !S.chatMax; S.chatCollapsed = false; render(); return; }
+  if (act === "drag-hint") { toast("拖动上方分隔条可调整高度；也可用「收起文档 / 最大化」按钮"); return; }
   if (act === "toggle-lines") { S.showLines = !S.showLines; render(); return; }
   if (act === "toggle-wrap") { S.wrap = !S.wrap; render(); return; }
   if (act === "compile") { toast("原型不执行真实编译：需要本机 TeX 发行版或 WASM 引擎，属于后续阶段", "bad"); return; }

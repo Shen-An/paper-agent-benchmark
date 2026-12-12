@@ -94,6 +94,35 @@ function run() {
   d = f.contentDocument;
   check("点击文件后选中态转移", (d.querySelector(".tree .tnode.on .t") || {}).textContent === "intro.tex", "");
 
+  // 8c 双向定位：回答 -> 源码/渲染
+  var loc = d.querySelector(".locate");
+  check("回答带定位标记", !!loc, "");
+  loc.click();
+  d = f.contentDocument;
+  check("点击后源码聚焦到 L23", !!d.querySelector(".code .ln.focus") && /^23/.test(d.querySelector(".code .ln.focus .n").textContent), (d.querySelector(".code .ln.focus .n")||{}).textContent);
+  check("点击后渲染区聚焦对应段落", d.querySelectorAll(".paper .focus").length > 0, "实际 " + d.querySelectorAll(".paper .focus").length);
+  check("点击后该条回答被标记", !!d.querySelector('.msg.agent.active'), "");
+
+  // 8d 反向定位：源码 -> 回答
+  var lineEl = d.querySelectorAll(".code .ln")[22]; // L23
+  lineEl.click();
+  d = f.contentDocument;
+  check("源码行点击后回答被标记", !!d.querySelector('.msg.agent.active'), "");
+
+  // 8e 聊天区可收起 / 最大化
+  var codeBtn = d.querySelector("[data-act='toggle-code']");
+  check("存在收起文档按钮", !!codeBtn, "");
+  codeBtn.click();
+  d = f.contentDocument;
+  check("收起后文档区隐藏", !!d.querySelector(".workbench.collapsed"), "");
+  d.querySelector("[data-act='toggle-code']").click();
+  d = f.contentDocument;
+  var maxBtn = d.querySelector("[data-act='toggle-max']");
+  check("存在最大化按钮", !!maxBtn, "");
+  maxBtn.click();
+  d = f.contentDocument;
+  check("最大化后聊天区变高", /calc\(100vh/.test(d.getElementById("chat").getAttribute("style")), d.getElementById("chat").getAttribute("style"));
+
   // 9 行号开关
   var before = d.querySelectorAll(".code .n").length;
   d.querySelector("[data-act='toggle-lines']").click();

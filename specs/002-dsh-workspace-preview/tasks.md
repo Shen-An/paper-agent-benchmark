@@ -40,6 +40,16 @@
 - [ ] T010 [US3] 为三段式布局补齐窄窗口规则：上中下三段结构不变，左右两栏各自滚动，长路径与长标题在选择器中截断并可通过悬停或键盘焦点查看完整值，覆盖 FR-008。 [主面板视图契约](contracts/host-ui.md)
 - [ ] T011 [US3] 按 `quickstart.md` 第 8 至 10 步检查窄窗口、宿主主题与字体联动和浏览器控制台，确认主题切换后当前工作区选择不丢失，覆盖 FR-009 与 SC-004。 [SC-004 验收步骤](quickstart.md#验收布局与主题)
 
+## Phase 5b · User Story 4（P1）· 从回答定位到文档
+
+**目标** 回答与文档双向定位，对话区可独占页面阅读长回答。
+
+**独立验收** 点定位标记后源码与渲染同时高亮该处；反向点源码行回到回答；收起文档后可完整阅读回答，满足 SC-005。[R02 规格](spec.md)
+
+- [ ] T011a [US4] 为每条回答实现定位标记（文件 + 行号）与 `AppShell.定位状态`：点击后滚动并高亮源码行、高亮渲染对应段落并标记该回答，覆盖 FR-012。 [工作台原型](../../docs/prototype/workspace-workbench.html)
+- [ ] T011b [US4] 实现反向定位：点击源码行或渲染段落时滚动聊天区并高亮关联回答，无关联时提示，覆盖 FR-012。 [主面板视图契约](contracts/host-ui.md)
+- [ ] T011c [US4] 实现对话区布局切换：收起文档、最大化对话区、拖动分隔条调整高度，覆盖 FR-013。 [工作台原型](../../docs/prototype/workspace-workbench.html)
+
 ## Phase 6 · 阶段验收记录
 
 - [ ] T012 对照 `docs/prototype/workspace-workbench.html` 核对文件树、源码、渲染三栏的比例与三段的标题层级、内容边距，在 `openspec/changes/paper-agent-benchmark-platform/breakdown.md` 记录版本、插件提交、截图、工作区切换与回退结果、主题联动结果，并更新 R02 状态。 [阶段验收要求](../../docs/design/phase1-dsh-benchmark-plugin.md#实施顺序与验收)
@@ -53,10 +63,10 @@ flowchart LR
     T002 --> T003
     T003 --> T004 --> T005 --> T006 --> T009
     T006 --> T007 --> T008 --> T009
-    T009 --> T010 --> T011 --> T012
+    T009 --> T010 --> T011 --> T011a --> T011b --> T011c --> T012
 ```
 
-T001 核对 R01 基线时，可并行准备 T002 的验证环境。T004 至 T011 同改 `packages/dsh-plugin/`，按顺序完成。阶段 1 的 Windows 冒烟使用 OpenSpec Task 1.0 的独立记录。 [OpenSpec 整体验收](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md#整体验收)
+T001 核对 R01 基线时，可并行准备 T002 的验证环境。T004 至 T011c 同改 `packages/dsh-plugin/`，按顺序完成。阶段 1 的 Windows 冒烟使用 OpenSpec Task 1.0 的独立记录。 [OpenSpec 整体验收](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md#整体验收)
 
 ## Implementation Strategy
 
