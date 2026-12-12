@@ -1,6 +1,6 @@
 # 阶段 1 详细设计 · DSH 插件前后台页面
 
-在本机 DSH Web 中加载 `clients/dsh-plugin/` 的项目 Cordis 插件。从宿主侧栏进入主面板，可打开论文 Agent 工作空间前台预览和 Benchmark 后台预览。论文前台是三段式工作台：上方左侧是论文的 LaTeX 源码，上方右侧是渲染结果，下方是带工作区选择的聊天框。渲染结果在阶段 1 是静态排版占位，两页均**不提供任何真实业务操作**。[五阶段路线图](README.md) · [OpenSpec 子需求拆分](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md)
+在本机 DSH Web 中加载 `clients/dsh-plugin/` 的项目 Cordis 插件。从宿主侧栏进入主面板，可打开论文 Agent 工作空间前台预览和 Benchmark 后台预览。论文前台是三段式工作台：上方左侧是论文的 LaTeX 源码，上方右侧是渲染结果，下方是带工作区选择的聊天框。渲染结果在阶段 1 是静态排版占位，两页均**不提供任何真实业务操作**。[六阶段路线图](README.md) · [OpenSpec 子需求拆分](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md)
 
 ## 模块
 
