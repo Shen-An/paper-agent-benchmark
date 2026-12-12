@@ -12,10 +12,10 @@
 
 | 项目 | 计划 |
 | --- | --- |
-| Language/Version | JavaScript ESM。锁定的 DSH CLI 要求 Node `>=24.9.0`，其源码工作区使用 pnpm `11.28.5`。 |
+| Language/Version | Host 入口为 JavaScript ESM；Browser 入口为经典脚本（无 ESM `import`/`export`，适配 DSH `/plugins/??...` 路由）。锁定的 DSH CLI 要求 Node `>=24.9.0`，其源码工作区使用 pnpm `11.28.5`。 |
 | Primary Dependencies | DSH `0.2.2-rc.5`、Cordis、宿主的 React 和 `slots`。 |
 | Storage | 标题和评测样例随插件包交付。 |
-| Testing | `node --check` 验证两处入口的语法。使用临时 DSH home 完成本机 Web UC-01。 |
+| Testing | `node --check` 验证两处入口语法，`node --test` 验证契约与交互，使用临时 DSH home 完成本机 Web UC-01。 |
 | Target Platform | Linux 本机 DSH Web。阶段载体冒烟另在同版官方 Windows x64 Desktop 验证。 |
 | Project Type | DSH Web Cordis 插件。 |
 | Performance Goals | 打开主面板后直接展示随包交付的静态内容。 |
@@ -47,14 +47,21 @@ specs/001-dsh-benchmark-console/
 ### Source Code (repository root)
 
 ```text
-clients/dsh-plugin/
+packages/dsh-plugin/
 ├── package.json
 ├── cordis.patch.yml
 ├── index.js
-└── client.js
+├── src/
+│   └── client/
+│       └── index.js
+└── tests/
+    └── plugin.test.mjs
+
+profiles/web/
+└── cordis.patch.yml
 ```
 
-**Structure Decision** 在现有 `client.js` 完善预览组件，沿用插件清单、Cordis 补丁和 Host 激活入口。[项目插件清单](../../clients/dsh-plugin/package.json)
+**Structure Decision** 按最新 `spec.md` 与 `architecture.md` 将原 `clients/dsh-plugin/` 迁入 `packages/dsh-plugin/`，Browser 源码放在 `src/client/index.js`（零构建经典脚本，直接满足 DSH `/plugins/??...` 加载与 `node --check`），项目级 Web 覆盖放在 `profiles/web/cordis.patch.yml`，并补充 `node --test` 契约与组件回归测试。[项目插件清单](../../packages/dsh-plugin/package.json) · [项目 Web 覆盖](../../profiles/web/cordis.patch.yml)
 
 ## Implementation Approach
 

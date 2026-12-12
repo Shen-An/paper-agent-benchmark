@@ -1,17 +1,17 @@
 # 阶段 1 详细设计 · DSH 插件前后台页面
 
-在本机 DSH Web 中加载 `clients/dsh-plugin/` 的项目 Cordis 插件。从宿主侧栏进入主面板，可打开论文 Agent 工作空间前台预览和 Benchmark 后台预览。两个页面显示静态样例或占位内容，**不提供任何真实业务操作**。[六阶段路线图](README.md) · [OpenSpec 子需求拆分](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md)
+在本机 DSH Web 中加载 `packages/dsh-plugin/` 的项目 Cordis 插件，并通过 `profiles/web/cordis.patch.yml` 显式传入项目级 Web 覆盖。从宿主侧栏进入主面板，可打开论文 Agent 工作空间前台预览和 Benchmark 后台预览。两个页面显示静态样例或占位内容，**不提供任何真实业务操作**。[六阶段路线图](README.md) · [OpenSpec 子需求拆分](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md)
 
 ## 模块
 
 | 模块 | 阶段 1 设计 |
 | --- | --- |
-| 插件清单与 Host 入口 | 沿用 `package.json`、`cordis.patch.yml` 和 `index.js`。Cordis 按补丁装载插件，Host 的 `apply` 提供最小激活入口。 |
-| Browser 入口 | 沿用 `client.js` 的模块工厂和宿主 React 实例。侧栏用 `sidebar.panellist`，页面用 `main`。面板提供前台和后台的选择。 |
+| 插件清单与 Host 入口 | 位于 `packages/dsh-plugin/`（`package.json`、`cordis.patch.yml`、`index.js`），配套仓库根目录 `profiles/web/cordis.patch.yml` Web 覆盖。Cordis 按补丁装载插件，Host 的 `apply(ctx, config)` 零依赖解析默认与覆盖配置。 |
+| Browser 入口 | `packages/dsh-plugin/src/client/index.js` 为无构建依赖的经典脚本模块工厂，复用宿主 React 实例与 `slots`。侧栏用 `sidebar.panellist`，页面用 `main`，作用域 `<style>` 随 `ctx.effect` 挂载/卸载。 |
 | 论文 Agent 前台 | 显示论文工作空间标题和问答区域预览。 |
 | Benchmark 后台 | 显示 Benchmark 标题和评测区域预览。 |
 
-两页使用同一个插件包和同一个主面板。页面各自提供预览组件，Browser 入口根据当前选择渲染对应组件。挂载方式以现有预览和锁定的 DSH `0.2.2-rc.5` 为准。[插件清单](../../clients/dsh-plugin/package.json) · [Browser 入口](../../clients/dsh-plugin/client.js) · [DSH 锁文件](../../vendor/dsh.lock.json)
+两页使用同一个插件包和同一个主面板。页面各自提供预览组件，Browser 入口根据当前选择渲染对应组件。挂载方式以锁定的 DSH `0.2.2-rc.5` 为准。[插件清单](../../packages/dsh-plugin/package.json) · [Browser 入口](../../packages/dsh-plugin/src/client/index.js) · [项目 Web 覆盖](../../profiles/web/cordis.patch.yml) · [DSH 锁文件](../../vendor/dsh.lock.json)
 
 **组件与状态约定。** 阶段 1 只有三个组件：`AppShell`（主面板外壳，持有当前视图状态）、`PreviewWorkspace`（论文前台占位）、`PreviewBenchmark`（Benchmark 后台占位）。视图切换状态保存在 `AppShell` 内，切换不重建插件、不重置外壳；所有颜色、间距和字体引用宿主 `--dsw-*` 变量，不写死主题色值。后台入口的可见性暂不做角色门控，阶段 4 由 `R08` 补齐。
 

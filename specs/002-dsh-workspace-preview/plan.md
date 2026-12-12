@@ -12,10 +12,10 @@
 
 | 项目 | 计划 |
 | --- | --- |
-| Language/Version | 现有 Browser 模块内的 JavaScript ESM。 |
+| Language/Version | 现有 Browser 模块内的零构建经典脚本 JavaScript（无 ESM `import`/`export`，通过 `window.__ModuleLoader__.load` 注册）。 |
 | Primary Dependencies | R01 的插件包与插槽注册、DSH `0.2.2-rc.5` 的共享 React 和主题变量。 |
 | Storage | 当前视图存于 `AppShell` 实例内存。两页内容随插件包交付。 |
-| Testing | 检查 Browser 入口语法，在一次本机 DSH Web 会话执行 R02 的 SC-001 和阶段主题检查。 |
+| Testing | `node --check` 校验语法、`node --test` 校验双向切换与主题令牌，并在一次本机 DSH Web 会话执行 R02 的 SC-001 和阶段主题检查。 |
 | Target Platform | 已通过 R01 验收的 Linux 本机 DSH Web。 |
 | Project Type | 同一 DSH Cordis 插件的主面板与静态视图。 |
 | Performance Goals | 通过当前面板状态切换页面，保留现有插件和面板实例。 |
@@ -47,11 +47,15 @@ specs/002-dsh-workspace-preview/
 ### Source Code (repository root)
 
 ```text
-clients/dsh-plugin/
-└── client.js
+packages/dsh-plugin/
+├── src/
+│   └── client/
+│       └── index.js
+└── tests/
+    └── plugin.test.mjs
 ```
 
-**Structure Decision** 在现有 Browser 模块中组织 `AppShell` 和两页预览组件，同用 R01 的宿主挂载契约。[当前 Browser 入口](../../clients/dsh-plugin/client.js)
+**Structure Decision** 在 R01 迁移后的 `packages/dsh-plugin/src/client/index.js` 经典脚本 Browser 模块中组织 `AppShell`、`PreviewBenchmark` 与 `PreviewWorkspace`，同用 R01 的宿主挂载契约与作用域 `--dsw-alias-*` 样式，并复用 `packages/dsh-plugin/tests/plugin.test.mjs` 验证双向切换与幂等选择。[Browser 入口](../../packages/dsh-plugin/src/client/index.js)
 
 ## Implementation Approach
 

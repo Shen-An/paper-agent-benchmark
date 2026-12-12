@@ -47,7 +47,7 @@ flowchart LR
 
 Paper Agent 的插件代码放在仓库根目录的 `packages/`，按宿主使用的 Cordis 配置放在 `profiles/`。DSH `0.2.2-rc.5` 通过官方插件管理和配置覆盖入口加载两者，`vendor/dsh/` 提供锁定的官方运行时源码。[DSH 组合包与配置层](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/docs/architecture.zh.md#profile-与组合包) · [官方 CLI 参考](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/cli/reference/README.zh.md)
 
-- R01 将现有预览原型整理成 `packages/` 下的外部插件包。包内 `src/client/` 存放客户端源码，包根存放 `package.json` 和随包交付的 `cordis.patch.yml`。沿用包名 `@paper-agent/dsh-benchmark-preview`、Host 出口 `.`、Browser 出口 `./client` 和 `dsh.client.platform: web`。Browser 出口指向客户端入口或其构建产物，`dsh.bundle.patch` 指向包内注册补丁。R02 在同一个包内增加前台预览。[现有插件清单](../../../clients/dsh-plugin/package.json) · [R01 规格](../../../specs/001-dsh-benchmark-console/spec.md)
+- R01 将现有预览原型整理成 `packages/` 下的外部插件包。包内 `src/client/` 存放客户端源码，包根存放 `package.json` 和随包交付的 `cordis.patch.yml`。沿用包名 `@paper-agent/dsh-benchmark-preview`、Host 出口 `.`、Browser 出口 `./client` 和 `dsh.client.platform: web`。Browser 出口指向客户端入口或其构建产物，`dsh.bundle.patch` 指向包内注册补丁。R02 在同一个包内增加前台预览。[插件清单](../../../packages/dsh-plugin/package.json) · [R01 规格](../../../specs/001-dsh-benchmark-console/spec.md)
 - 项目级 Cordis 覆盖放在仓库根目录的 `profiles/`，Web 启动命令通过 `--patch` 显式加载。DSH 依次应用组合包、运行时 profile 补丁、home 补丁和项目覆盖。覆盖条目通过 `id` 定位，更新 `config` 时提供该条目所需的完整配置。插件安装记录、运行时依赖、设备偏好及凭据由 `$DSH_HOME` 或系统凭据库管理。[配置层顺序与检查命令](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/apps/cli/reference/README.zh.md)
 
 下列命令使用 `packages/dsh-plugin/` 和 `profiles/web/cordis.patch.yml` 作为示例。R01 实施后，用锁定版 DSH 和 `PATH` 上的 `pnpm`，从仓库根目录在临时 DSH home 按实际路径运行。`--dump-config` 会显示生效条目及其来源。

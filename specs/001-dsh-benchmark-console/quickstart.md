@@ -6,17 +6,19 @@
 
 ```bash
 dsh --version
-node --check clients/dsh-plugin/index.js
-node --check clients/dsh-plugin/client.js
+node --check packages/dsh-plugin/index.js
+node --check packages/dsh-plugin/src/client/index.js
+node --test packages/dsh-plugin/tests/plugin.test.mjs
 export DSH_HOME="$(mktemp -d)"
-dsh plugin --profile web add "link:$(pwd)/clients/dsh-plugin"
-dsh web --host 127.0.0.1 --port 0 --no-open
+dsh plugin --profile web add "link:$(pwd)/packages/dsh-plugin"
+dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --dump-config
+dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --host 127.0.0.1 --port 0 --no-open
 ```
 
 ## 验收 UC-01
 
 1. 打开终端输出的本机地址，进入 DSH Web。
-2. 点击宿主侧栏的 Benchmark 预览入口。对应插件主面板应打开，覆盖 FR-001。
+2. 点击宿主侧栏的 `Paper Agent · 预览` 入口（面板标识 `paper-benchmark-preview`）。对应插件主面板应打开，覆盖 FR-001。
 3. 检查 Benchmark 标题和静态评测区域都可见，覆盖 FR-002。记录 DSH 版本、插件提交和页面截图。
 4. 检查启动日志和浏览器控制台，记录装载或渲染错误。如果入口缺失或主面板内容不完整，以 SC-001 未通过记录观察结果。[R01 需求与用例](spec.md#4-功能需求与用例)
 
@@ -26,7 +28,7 @@ dsh web --host 127.0.0.1 --port 0 --no-open
 
 ```bash
 phase1_plugin_dist="$(mktemp -d)"
-npm pack ./clients/dsh-plugin --ignore-scripts --pack-destination "$phase1_plugin_dist"
+npm pack ./packages/dsh-plugin --ignore-scripts --pack-destination "$phase1_plugin_dist"
 ```
 
 首次启动 Desktop 后完全退出。在其安装目录的 `resources/runtime/cli/bin/` 中用内置 `dsh.cmd` 运行下面的命令，并填入插件包实际绝对路径。[Desktop 内置 CLI](../../vendor/dsh/apps/desktop/README.zh.md#bundled-command-runtime)
