@@ -38,30 +38,30 @@ benchmark-console.html?page=overview|cases|suites|runs|report|rsi
 
 ## 用例库 与 评测集 的关系
 
-**不是包含关系，是引用关系**：评测集版本引用用例版本，用例本身独立存在于共享池。
+**不是包含关系，是引用关系**：评测集业务记录引用具体用例业务记录，用例本身独立存在于共享池。
 
 | | 用例库 | 评测集 |
 | --- | --- | --- |
-| 是什么 | 可复跑题的共享池，独立于任何评测集 | 某个用途下的一组**冻结快照** |
-| 生命周期 | 用例有稳定 ID，每次修改生成新版本，版本带审核状态 | 选定已审核用例版本后发布，版本一经发布不可改 |
-| 谁引用谁 | 一条用例可被多个评测集版本同时引用（C-1031 同时在 12-03 与 11-20 里） | 通过 `suite_case` 引用「用例版本 ID + 顺序」 |
-| 改动影响 | 改用例 → 新版本，老版本仍在旧评测集里有效 | 发布新版本 → 原运行仍指向旧快照 |
+| 是什么 | 可复跑题的共享池，独立于任何评测集 | 某个用途下的一组**冻结清单** |
+| 生命周期 | 用例以稳定 `caseKey` 归组，每条可审核记录有自己的 `benchmarkCaseId` 和 `versionNo` | 选定已审核用例业务记录后发布，发布记录不可改 |
+| 谁引用谁 | 一条用例业务记录可被多个评测集业务记录同时引用（C-1031 同时在 12-03 与 11-20 里） | 通过 `benchmark_suite_case` 引用「`benchmarkCaseId` + 顺序」 |
+| 改动影响 | 改用例 → 新业务记录和新 `benchmarkCaseId`，旧记录仍在旧评测集里有效 | 修改评测集 → 新业务记录和新 `benchmarkSuiteId`，原运行仍指向旧快照 |
 
-对应接口：`POST /api/v1/admin/benchmark-suites/{id}/versions` 的入参是「同一修订内**有序的已审核用例版本 ID**」，
-`GET /api/v1/admin/benchmark-suite-versions/{id}` 返回「用途、成员及所引用的版本」（`api.md:137-138`）。
-原型里 `SUITES[].members` 存的就是 `caseId@版本`，用例表多一列「被这些评测集引用」，评测集卡片直接展开冻结成员并可点开成员清单。
+对应接口：`POST /api/v1/admin/benchmark-suites/{benchmarkSuiteId}/versions` 的入参是「同一修订内**有序的已审核 `benchmarkCaseId`**」，返回新的 `benchmarkSuiteId`；
+`GET /api/v1/admin/benchmark-suites/{benchmarkSuiteId}` 返回「用途、成员及所引用的用例记录」。
+原型里 `SUITES[].members` 存的就是 `benchmarkCaseId@versionNo`，用例表多一列「被这些评测集引用」，评测集卡片直接展开冻结成员并可点开成员清单。
 
 > 数字说明：池中共 42 条（`CASE_POOL_SIZE`），评测集成员数也是 42/36/24/20 条，但原型只建模了 8 条用例、每个评测集 2–5 条成员，页面上标注为「原型建模 N」。
 
 ## 两个入口的区别
 
-**作用域永远是一对 `(agentKey, suiteVersionId)`**，不是单维度过滤——只按一个维度过滤会把别的 Agent、别的评测集版本混进来。
+**作用域永远是一对 `(agentKey, benchmarkSuiteId)`**，不是单维度过滤——只按一个维度过滤会把别的 Agent、别的评测集记录混进来。
 顶栏切换的只是**先选哪个维度**，以及由此决定的横轴和汇总表：
 
 | | 按 Agent | 按评测集 |
 | --- | --- | --- |
-| 第一级选择 | `agentKey`（论文 Agent / 文献综述 Agent） | `suiteVersionId`（12-03 / 12-02 / 11-28 / 11-20） |
-| 第二级选择 | 该 Agent **兼容的**评测集版本 | 该评测集**兼容的** Agent |
+| 第一级选择 | `agentKey`（论文 Agent / 文献综述 Agent） | `benchmarkSuiteId`（12-03 / 12-02 / 11-28 / 11-20） |
+| 第二级选择 | 该 Agent **兼容的**评测集业务记录 | 该评测集**兼容的** Agent |
 | 趋势图横轴 | 该 Agent 在各评测集上的最新通过率 | 各 Agent 在该评测集上的最新通过率 |
 | 汇总表 | 该 Agent 在各评测集上的最新状态（每行一次运行） | 该评测集下各 Agent 的对比 |
 | 回答什么问题 | 这个 Agent 在哪类题上强、哪类弱 | 这套题能不能区分 Agent 好坏 |
@@ -77,11 +77,11 @@ benchmark-console.html?page=overview|cases|suites|runs|report|rsi
 | 页面 | 能点什么 | 对应接口 |
 | --- | --- | --- |
 | 评测概览 | 数据点、近期运行行、查看运行、回归对照 | `GET /api/v1/admin/benchmark-runs`、`.../agents/{agentKey}/releases`、`.../benchmark-suites` |
-| 用例库 | 状态筛选 chip、点行开用例详情、通过审核 / 退回（会改本地状态）、看每条被哪些评测集引用 | `GET/POST /api/v1/admin/benchmark-cases`、`.../benchmark-case-versions/{id}/submit` |
-| 评测集 | 展开冻结成员、查看成员清单、用此集发起运行 | `GET /api/v1/admin/benchmark-suites`、`POST .../suites/{id}/versions`、`GET .../benchmark-suite-versions/{id}` |
+| 用例库 | 状态筛选 chip、点行开用例详情、通过审核 / 退回（会改本地状态）、看每条被哪些评测集引用 | `GET/POST /api/v1/admin/benchmark-cases`、`.../benchmark-cases/{benchmarkCaseId}/submit`、`.../review` |
+| 评测集 | 展开冻结成员、查看成员清单、用此集发起运行 | `GET /api/v1/admin/benchmark-suites`、`GET/PUT .../benchmark-suites/{benchmarkSuiteId}`、`POST .../versions` |
 | 评测运行 | 状态筛选、点行开运行详情、取消 / 复跑、发起运行（真会往表里插一条 QUEUED） | `POST /api/v1/admin/benchmark-runs`、`.../{id}/cancel`、`.../{id}/rerun` |
-| 结果与对照 | 结果分布柱状图点类别、设为基线、发起对照 | `GET .../benchmark-runs/{id}`、`.../{id}/compare`、`PUT .../suites/{suiteVersionId}/baseline` |
-| 反馈与 RSI | 审核反馈（整理成用例 / 忽略）、迭代详情、采用 / 回退候选 | `GET .../feedback?status=PENDING`、`POST .../rsi-experiments` |
+| 结果与对照 | 结果分布柱状图点类别、设为基线、发起对照 | `GET .../benchmark-runs/{id}`、`.../{id}/compare`、`PUT .../benchmark-baselines/{agentKey}/suites/{benchmarkSuiteId}` |
+| 反馈与 RSI | 审核反馈（整理成用例 / 忽略）、迭代详情、采用 / 回退候选 | `GET .../feedback?status=ACTIVE`、`POST .../rsi-experiments` |
 
 ## 与真实插件的对应关系
 
