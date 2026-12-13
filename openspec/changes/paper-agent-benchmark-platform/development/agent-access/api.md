@@ -1,6 +1,6 @@
 # 论文 Agent 本机接口、云端 API 与开发端口
 
-DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访问 Spring Boot 单体 Benchmark 平台的身份、Agent 目录、发布授权、同步和 Benchmark 管理接口。接口实现时交付云端 OpenAPI 3.1 与本机 Host 的 TypeScript 契约，并按 Windows 安装版和 Linux 本机 Web 的联调结果核对本文。
+DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访问 Spring Boot 单体 Benchmark 平台的身份、Agent 目录、发布授权、固定语料、反馈和 Benchmark 管理接口。接口实现时交付云端 OpenAPI 3.1 与本机 Host 的 TypeScript 契约，并按 Windows 安装版和 Linux 本机 Web 的联调结果核对本文。
 
 ## 本地开发端口
 
@@ -16,7 +16,7 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 
 ## 通用约定
 
-- 云端基路径为 `/api/v1`。客户端 Host 管理云端会话 Cookie 和 CSRF 令牌，向 React 界面提供必要的角色和业务数据。登录前与登录后分别获取 CSRF 令牌，云端写入携带当前会话的对应令牌。DSH Host 的本机身份及平台会话分别校验。绑定设备的同步操作同时校验账户、设备和资源归属。
+- 云端基路径为 `/api/v1`。客户端 Host 管理云端会话 Cookie 和 CSRF 令牌，向 React 界面提供必要的角色和业务数据。登录前与登录后分别获取 CSRF 令牌，云端写入携带当前会话的对应令牌。DSH Host 的本机身份及平台会话分别校验。设备写操作同时校验账户、设备和请求中的业务归属。
 - 本机操作用版本化类型契约，通过 DSH 已认证的 Host 桥接。其方法和数据在不同宿主下保持一致。使用回环 HTTP 的入口检查 Host/Origin、会话及资源归属。文件引用只接受工作空间 ID 和文件 ID，响应不泄露物理路径。
 - ID 为字符串，时间使用 UTC ISO 8601。列表返回 `items` 和可选的 `nextCursor`。本机任务与云端评测使用幂等键，同键同内容复用原资源，同键异内容返回 `409`。本机进度按事件序号订阅和补读。
 - 云端错误使用 `application/problem+json`，包含状态、稳定的 `code` 和 `requestId`。本机错误保留同一语义字段。跨账户读取返回 `404`，直接访问管理接口而无角色权限时返回 `403`。兼容变更用可选字段，破坏性变更发布新主版本。
@@ -27,7 +27,7 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 | --- | --- | --- |
 | `GET /api/v1/auth/csrf` | 建立登录或写请求的 CSRF 上下文 | 令牌及请求头名称 |
 | `POST /api/v1/auth/login` | `username`、`password`、CSRF 令牌 | `204`，设置 Host 持有的会话 Cookie |
-| `GET /api/v1/me` | 当前会话 | 用户、角色、`workspaceId`，`ADMIN` 展示维护台 |
+| `GET /api/v1/me` | 当前会话 | 用户、角色和平台状态，`ADMIN` 展示维护台；不返回云端工作区 ID |
 | `POST /api/v1/devices` | 当前会话、本机安装标识、客户端版本 | 有效的 `deviceId` 与设备授权 |
 | `POST /api/v1/auth/logout` | 当前会话及 CSRF 令牌 | `204`，清除会话，本机 Host 关闭该账户的活动上下文 |
 
@@ -69,18 +69,9 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 
 任务状态以本机记录为准，包含 `QUEUED`、`RUNNING`、`CANCELLING`、`SUCCEEDED`、`FAILED`、`TIMED_OUT`、`CANCELLED` 和 `INTERRUPTED`。在已验证账户下，同键同内容的重试返回原任务及其当前状态。新的任务也须满足当前执行许可、语料和队列校验。
 
-## 工作空间同步
+## 本机工作目录边界
 
-React 通过 Host 发起共享或撤销并查看同步状态。Host 本机保留待处理操作及结果，并从下方接口补读其他设备的云端记录。已同步记录可以跨设备查阅，本机会话列表和任务状态从原设备读取。
-
-| 方法与路径 | 请求 | 响应 |
-| --- | --- | --- |
-| `POST /api/v1/workspaces/{id}/sync/uploads` | `deviceId`、对象用途、大小和摘要 | 有时限的暂存上传授权 |
-| `POST /api/v1/workspaces/{id}/sync/operations` | `deviceId`、`clientOpId`、资源 ID、预期版本、已确认字段或对象摘要，支持发布或撤销 | 同步确认、云端版本，或 `409 SYNC_CONFLICT` |
-| `GET /api/v1/workspaces/{id}/sync/events` | `deviceId`、补读游标 | 新增、更新和撤销事件及新游标 |
-| `GET /api/v1/workspaces/{id}/sync/items/{itemId}/download` | 已共享项目和设备 | 校验归属、共享状态后的短期下载授权 |
-
-本机先在事务中持久化待同步操作，再发起云端请求。服务器按账户、设备和 `clientOpId` 去重，并在确认前核验上传对象。撤销后停止签发新的下载授权，旧授权按短有效期失效。云端历史投影和已共享副本可跨设备查阅。正在执行的本机任务、访问路径、完整 DSH 日志和凭据只由原设备管理。
+工作目录、文件、会话、任务和产物只保存在产生它们的那台设备。本机 API 使用设备生成的 `localWorkspaceId` 和本机资源 ID，云端 API 不提供工作区同步、跨设备浏览或通用文件上传。用户明确提交反馈证据时，Host 只上传该反馈允许的对象，并在 `local_feedback_upload` 记录最小上传状态。
 
 ## 模型透传网关（方案 C）
 
@@ -208,11 +199,11 @@ Benchmark 面板经 DSH 本机 Host 访问下列平台管理接口。UI 发送�
 
 | 方法与路径 | 请求 | 响应 |
 | --- | --- | --- |
-| `PUT /api/v1/workspaces/{id}/feedback/{messageId}` | `deviceId`、`clientOpId`、本机回答 ID 对应的 `agentReleaseId` 和语料修订、`rating`、**必填的模型归因 `modelMode`／`modelProvider`／`modelId`**、确认共享的可选原因及证据 | 当前评价及同步确认，以账号和回答归属去重 |
+| `PUT /api/v1/feedback/{messageId}` | `deviceId`、`clientOpId`、本机回答 ID 对应的 `agentReleaseId` 和语料修订、`rating`、**必填的模型归因 `modelMode`／`modelProvider`／`modelId`**、确认共享的可选原因及证据 | 当前评价，以账号、来源设备和回答标识去重 |
 | `GET /api/v1/admin/feedback` | 分页及审核状态 | 可审核反馈及授权范围内的证据，含该条回答的 `modelMode`／`modelProvider`／`modelId` |
 | `POST /api/v1/admin/feedback/{id}/benchmark-case` | 脱敏后的输入、来源与验收条件 | 待审核用例及版本 ID |
 
-React 通过本机 Host 保存和更新评价，Host 在原账户的同步队列中记录评价及用户确认分享的范围。用户可以只提交评价和版本信息。客户端在共享原因或证据前展示将发送的内容。**模型归因三元组由客户端从 `local_message_meta` 取实际值强制提交，不信任 UI 传入**；缺失或与本机记录不一致时本机拒绝提交并返回 `422 INVALID_MODEL_ATTRIBUTION`。云端以工作空间和回答标识定位当前评价，提交重试按设备及 `clientOpId` 去重。管理员只可读取许可范围内的证据，并在审核页区分「标准网关模型」与「用户自选非标模型」，避免把非标模型的失败计入同一条版本归因曲线。
+React 通过本机 Host 保存和更新评价，Host 记录用户确认分享的范围，再向云端提交评价元数据。用户可以只提交评价和版本信息。客户端在共享原因或证据前展示将发送的内容。**模型归因三元组由客户端从 `local_message_meta` 取实际值强制提交，不信任 UI 传入**；缺失或与本机记录不一致时本机拒绝提交并返回 `422 INVALID_MODEL_ATTRIBUTION`。云端以账户、来源设备和回答标识定位当前评价，提交重试按设备及 `clientOpId` 去重。管理员只可读取许可范围内的证据，并在审核页区分「标准网关模型」与「用户自选非标模型」，避免把非标模型的失败计入同一条版本归因曲线。
 
 ## RSI 实验与 Agent 版本采用
 
@@ -226,4 +217,4 @@ React 通过本机 Host 保存和更新评价，Host 在原账户的同步队列
 
 创建实验时，改动范围限于 Target 授权的论文 Agent 行为 Prompt 和指定 Skill，可选择其中一类或两类。候选差异随迭代记录查询。实验状态为 `QUEUED`、`RUNNING`、`INDEPENDENT_TESTING`、`COMPLETED`、`COMPLETED_INCOMPLETE_TEST`、`BUDGET_EXHAUSTED`、`CANCELLING`、`CANCELLED`、`FAILED`；晋级判定须同时满足可比、覆盖率不降、原通过题零退化与通过率严格提高，结论写入每轮的 `selectorReason`。[首期优化范围](../../design.md#首期优化范围)
 
-本机 Host 与云端执行流见[本机和云端接口设计](../../design.md#本机和云端接口)。整体验收后，将本章归并至 `openspec/development/agent-access/api.md`，并按验收通过的实现更新端口与接口契约。
+本机 Host 与云端执行流见[本机和云端接口设计](../../design.md#本机和云端接口)。接口持久化的表、字段、类型、comment、审计字段和流水表例外见[数据库设计](database-design.md)。整体验收后，将本章归并至 `openspec/development/agent-access/api.md`，并按验收通过的实现更新端口与接口契约。

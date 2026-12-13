@@ -80,7 +80,7 @@ Paper Agent Benchmark 是一个面向科研论文场景的**「本机执行助�
 
 | 核心实体 / 表 | 关键字段与业务约束 | 不可变性 / 保留规则 |
 | --- | --- | --- |
-| `user_account`、`user_role`、`workspace`、`client_device` | `userId`、`username`、`role`(`USER`/`ADMIN`)、`workspaceId`、`deviceId`、`installId` | 首期预置账号；设备按 `(userId, installId)` 绑定 |
+| `user_account`、`workspace`、`client_device` | `userId`、`username`、`role_code`(`USER`/`ADMIN`)、`workspaceId`、`deviceId`、`installId` | 首期预置账号；每账户仅有一个角色，设备按 `(userId, installId)` 绑定 |
 | `model_quota_usage`（云端模型网关，阶段 6 建表） | `principalType`(`USER`/`WORKER`)、`userId`/`executorId`、`periodKey`、`inputTokens`、`outputTokens`、`requestCount`、`modelId` | **仅存元数据用量与限额，严禁落盘任何用户 Prompt 或模型响应正文**；用户配额与评测/RSI 执行器配额分开核算，互不占用 |
 | `agent_registration`、`agent_release`、`agent_corpus_binding` | `agentKey`、`enabled`、`releaseId`、`activeReleaseId`、`bundleDigest`、评测镜像摘要、`signature`（ES384）、`signingKeyId`、`contractVersion`、`corpusId`、`isDefault`、`versionLock` | 按发布制品登记。启停和版本切换写入 `release_audit`，支持双公钥轮换，使用乐观锁防并发覆盖 |
 | `corpus_source`、`corpus_revision`、`paper_source` | `corpusId`、`adapterType`、`gitSha`、`revisionId`、`importStatus`、`snapshotObjectKey`、`snapshotSha256`、`licenseScope`、`isActive` | 仅 `VALIDATED` 可激活；历史修订与快照按保留策略保留以支持复跑 |

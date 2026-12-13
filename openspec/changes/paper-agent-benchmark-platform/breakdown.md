@@ -21,12 +21,12 @@
 | R11 | 4 | 本机工作空间隔离。用两个账户验证同名文件、目录、任务和凭据隔离，迁移及恢复时可继续读取本机历史。 | [工作空间和任务访问隔离](specs/workspace-execution/spec.md#requirement-工作空间和任务访问隔离)，任务 3.1、3.6 | R08 | 待规格 |
 | R12 | 4 | 本机论文问答。用已授权语料回答问题，显示可追溯引用与实际版本，证据不足时给出提示。 | [可核查的论文回答](specs/agent-access/spec.md#requirement-可核查的论文回答)、[设备侧修订](specs/paper-knowledge/spec.md#requirement-在设备使用固定语料修订)，任务 2.2 | R10、R11 | 待规格 |
 | R13 | 4 | 本机文件任务及恢复。用获准文件生成阅读卡、文献对照和草稿，验证任务进度、队列限额、取消、重试和重启后的任务历史。 | [本机文件导入和处理](specs/workspace-execution/spec.md#requirement-本机文件导入和处理)、[论文任务的状态和产物](specs/workspace-execution/spec.md#requirement-论文任务的状态和产物)、[容量与队列](specs/agent-access/spec.md#requirement-首期用户容量和任务排队)，任务 1.5 的进度、3.2 的本机执行、3.3、3.4 | R10、R11 | 待规格 |
-| R14 | 4 | 选择性云端同步。同步明确授权的产物或记录，验证断线重试、冲突、撤销及跨设备读取。 | [选择性云端同步](specs/workspace-execution/spec.md#requirement-选择性云端同步)，任务 3.5 | R13 | 待规格 |
+| R14 | 4 | 反馈证据提交与撤销。仅提交用户逐项确认的原因或证据，验证断线重试、幂等、撤销及未确认内容保留本机。 | [本机数据边界与账户切换](specs/workspace-execution/spec.md#requirement-本机数据边界与账户切换)，任务 3.5 | R13 | 待规格 |
 | R15 | 4 | 评测用例审核与发布。提交问答和执行用例审核，由已通过的版本发布冻结评测集，回查历史成员及来源。 | [可审核和版本化的评测用例](specs/benchmark-evaluation/spec.md#requirement-可审核和版本化的评测用例)，任务 4.1 | R10 | 待规格 |
 | R16 | 4 | Benchmark 运行。由维护台按冻结清单提交 Docker 评测，验证进度、取消保留部分结果及按原配置复跑。 | [客户端评测运行管理](specs/benchmark-evaluation/spec.md#requirement-客户端评测运行管理)、[冻结输入和逐例结果](specs/benchmark-evaluation/spec.md#requirement-固定评测运行的输入和逐例结果)、[云端评测与用户设备隔离](specs/benchmark-evaluation/spec.md#requirement-云端评测与用户设备隔离)，任务 4.2 | R03、R15 | 待规格 |
 | R17 | 4 | 报告与人工复核。查看逐例证据，提交人工判定后核对状态、计数、通过率、覆盖率和审核记录。 | [评测报告和评分复核](specs/benchmark-evaluation/spec.md#requirement-评测报告和评分复核)，任务 4.4 的报告与复核 | R16 | 待规格 |
 | R18 | 4 | 双入口、基线和回归图表。通过两个入口查看各自的基线与指标，用两个版本检验回归差异、不可比原因和图表联动。 | [按 Agent 与评测集管理评测](specs/benchmark-evaluation/spec.md#requirement-按-agent-与按评测集管理评测)、[在一致条件下比较版本](specs/benchmark-evaluation/spec.md#requirement-在一致条件下比较版本)、[评测图表与报告一致](specs/benchmark-evaluation/spec.md#requirement-评测图表与报告一致)，任务 4.4 的对照、4.5、4.6 | R17 | 待规格 |
-| R19 | 4 | 反馈授权与转用例。核对点赞点踩的版本归因，验证共享预览、脱敏、最小同步及转用例。 | [可追溯的回答评价](specs/agent-improvement/spec.md#requirement-可追溯的回答评价)、[显式共享反馈材料](specs/agent-improvement/spec.md#requirement-显式共享反馈材料)，任务 5.1 | R12、R15 | 待规格 |
+| R19 | 4 | 反馈授权与转用例。核对点赞点踩的版本归因，验证共享预览、逐项授权、脱敏、撤销及转用例。 | [可追溯的回答评价](specs/agent-improvement/spec.md#requirement-可追溯的回答评价)、[显式共享反馈材料](specs/agent-improvement/spec.md#requirement-显式共享反馈材料)，任务 5.1 | R12、R15 | 待规格 |
 | R20 | 4 | Windows 桌面载体适配。优先用项目锁版本的官方 DSH Desktop，与同版 Linux DSH Web 验收同一插件，核对页面挂载、文件桥接、受控执行及重启。完成 **DEC-01 完整 5 项硬准入**，阶段 1 的 `Task 1.0` 先验证前 2 项。 | [Windows 与 Linux 本机入口](specs/agent-access/spec.md#requirement-windows-与-linux-本机入口)，任务 1.6 | R02、R13 | 待规格 |
 | R21 | 5 | 论文工具链与候选版本采用。挂载选定工具及进化后的 Skill 和 Prompt，验证按 R09 契约签名发布，以及采用与回退对新旧会话和实际工具调用的影响。 | [离线候选验证与采用](specs/agent-improvement/spec.md#requirement-离线候选验证与采用)、[版本发布与故障隔离](specs/agent-access/spec.md#requirement-agent-版本独立发布与故障隔离)，任务 3.2 的工具与 profile、5.5 的采用和回退、5.6 | R06、R12、R20 | 待规格 |
 | R22 | 6 | 模型接入插件。把平台网关装配进同一个应用，补齐三模式切换与归因，用本机模拟端点验证配额、熔断与零正文落盘；插入后回归问答归因、评测可比与 RSI 链路，业务代码零改动。 | [模型接入设计](design.md#模型接入阶段-6-插件化)、[网关接口](development/agent-access/api.md#模型透传网关方案-c)，任务 6.1–6.4 | `Task 1.7` 端口契约、R05、R06、R16 | 待规格 |
@@ -38,7 +38,7 @@
 ## 整体验收
 
 - **阶段 1** 在本机 DSH Web 装载插件，从宿主侧栏进入同一主面板，打开论文 Agent 前台（左 LaTeX、右渲染占位、下方带工作区选择的聊天框）并切换工作区，再切回 Benchmark 后台。记录 DSH 版本、插件提交、两页截图、工作区切换与回退结果、控制台与主题联动检查结果。在同版官方 Windows DSH Desktop 完成插槽挂载与宿主主题两项冒烟。账号权限、本机任务、评测与 RSI 随各自子需求验收。
-- **全项目** 在对应子需求交付后验证双端的本机执行和同步、知识库更新与评测复跑、授权反馈到 RSI 采用及回退、并发容量和评测对照。容量以 R07、R13 和 R16 为基础，统一按任务 6.4 验收。[整体验收任务](tasks.md#7-整体验收)；模型接入的配额与吞吐在 R22 交付后按任务 6.4 补测。
+- **全项目** 在对应子需求交付后验证双端的本机执行、反馈证据提交与撤销、知识库更新与评测复跑、授权反馈到 RSI 采用及回退、并发容量和评测对照。容量以 R07、R13 和 R16 为基础，统一按任务 6.4 验收。[整体验收任务](tasks.md#7-整体验收)；模型接入的配额与吞吐在 R22 交付后按任务 6.4 补测。
 
 ## 总文档影响
 
