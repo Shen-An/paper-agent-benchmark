@@ -7,6 +7,8 @@
 | 文件 | 内容 |
 | --- | --- |
 | [bench-design.md](bench-design.md) | 四个评测组的任务、两层判分架构、数据格式、指标口径、出题清单 |
+| [paper-years.yaml](paper-years.yaml) | 28 篇论文的发表年份与证据来源，I-T 轨的切分依据 |
+| [scripts/extract_year_hints.js](scripts/extract_year_hints.js) | 从 `digest.md` 提取年份候选线索，辅助维护上表 |
 
 ## 四个评测组
 
@@ -19,7 +21,7 @@
 
 合计 164 题，切 train 96 / val 48 / test 40 供 RSI 三用途隔离使用。弃权题内嵌各组（10–15%），不单设一组。
 
-I-T 组用后发论文的核心机制作为奖励信号，通过隔离快照、证据锚定和禁名令防止 Agent 靠参数记忆背答案。它依赖一张题库侧维护的论文年份表——库内正文只有部分论文留了 arXiv 戳（14 篇中 5 篇），覆盖率不够，详见 [§3.4](bench-design.md#34-it-轨时间外推-idea新增-24-题)。
+I-T 组用后发论文的核心机制作为奖励信号，通过隔离快照、证据锚定和禁名令防止 Agent 靠参数记忆背答案。它依赖 [paper-years.yaml](paper-years.yaml)：全库 28 篇中只有 8 篇能从库内线索定年（6 篇有 arXiv 戳/DOI，2 篇可推断），其余 20 篇标为 unknown，补全前不能进 cutoff 快照。详见 [§3.4](bench-design.md#34-it-轨时间外推-idea新增-24-题)。
 
 ## 判分架构
 
