@@ -14,6 +14,28 @@ let fail = 0;
 const ok = (m) => console.log('  OK  ' + m);
 const bad = (m) => { console.log('  FAIL ' + m); fail++; };
 
+const cases = raw.map((line, i) => {
+  try { return JSON.parse(line); } catch (e) { return null; }
+});
+const byId = new Map(cases.filter(Boolean).map(c => [c.caseId, c]));
+
+console.log(`反事实配对检查（共 ${cases.length} 题）`);
+cases.filter(Boolean).forEach(c => {
+  if (c.isCounterfactual) {
+    const base = byId.get(c.mirrorOf);
+    if (!base) { bad(`${c.caseId} mirrorOf=${c.mirrorOf} 找不到正题`); return; }
+    if (base.usage !== c.usage) bad(`${c.caseId} 与 ${c.mirrorOf} usage 不一致，无法对照`);
+    if (base.counterfactualPair !== c.caseId) bad(`${c.mirrorOf}.counterfactualPair 未指回 ${c.caseId}`);
+    const hasGate = (c.gate || []).some(g => g.type === 'counterfactual_divergence');
+    if (!hasGate) bad(`${c.caseId} 缺 counterfactual_divergence 门控`);
+    ok(`${c.caseId} ↔ ${c.mirrorOf} 配对完整（usage=${c.usage}）`);
+  } else if (c.counterfactualPair) {
+    const mirror = byId.get(c.counterfactualPair);
+    if (!mirror) bad(`${c.caseId}.counterfactualPair=${c.counterfactualPair} 找不到镜像题`);
+  }
+});
+console.log('');
+
 function parseProduct(s) {
   // 支持 3×10⁴ / 3×1000 两类写法，返回数值
   const sup = { '⁰': 0, '¹': 1, '²': 2, '³': 3, '⁴': 4, '⁵': 5, '⁶': 6 };

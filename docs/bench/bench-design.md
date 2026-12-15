@@ -884,7 +884,7 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 
 I-T 轨的前置年份表已完成，剩下的出题工作量集中在两处：**做 6 个隔离快照**（按 §3.4 的 T1–T6 切分，每档一个 manifest），以及**写 24 题的 `targetMechanisms`**。机制描述按档分批写更稳——先写 T1 的 Admix 与 FIA 两题，用 §3.4 的完整样例做模板，自检通过后按同一格式扩到其余档位。
 
-T1 两题已落盘为 [it-cases-t1.jsonl](it-cases-t1.jsonl)：IT-0001（Admix，输入侧同方向）与 IT-0002（FIA，跨方向跃迁）。每题带正反样本、机制同义表、`mechanismAudit`。机制由双 Agent 流水线生产（见 §3.4）。审计字段当前为流程演示值，冻结时须用不同模型实例重跑盲审替换。自检脚本 [check_it_cases.js](scripts/check_it_cases.js) 覆盖 JSON 结构、禁名令、成本算术、审计一致性与算力上限，当前两题全通过。剩余 22 题按 T1→T6 扩写。
+T1 档 4 题已落盘为 [it-cases-t1.jsonl](it-cases-t1.jsonl)：IT-0001（Admix，输入侧同方向）、IT-0002（FIA，跨方向跃迁），以及各自的反事实镜像 IT-0001-CF / IT-0002-CF。镜像题改写 2–3 个关键事实（如"对齐预算后增益消失""信号集中在浅层"），正样本的机制必须与正题分歧；`negativeAnswer` 故意复述正题机制，用于演示反事实门控如何拦住"背答案"。每题带正反样本、机制同义表、`mechanismAudit`。机制由双 Agent 流水线生产（见 §3.4）。审计字段当前为流程演示值，冻结时须用不同模型实例重跑盲审替换。自检脚本 [check_it_cases.js](scripts/check_it_cases.js) 覆盖 JSON 结构、禁名令、成本算术、审计一致性、反事实配对完整性与算力上限，当前 4 题全通过。剩余 20 题按 T2→T6 扩写。
 
 ---
 

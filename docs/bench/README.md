@@ -25,7 +25,7 @@
 
 I-T 组用后发论文的核心机制作为奖励信号，通过隔离快照、证据锚定和禁名令防止 Agent 靠参数记忆背答案。它依赖 [paper-years.yaml](paper-years.yaml)：28 篇已全部核对，26 篇可切分（6 篇库内直接证据、2 篇库内线索、18 篇外部核对），2 篇未定年不进 cutoff。详见 [§3.4](bench-design.md#34-it-轨时间外推-idea新增-24-题)。
 
-**出题进度**：T1 档两道样板题已落盘在 [it-cases-t1.jsonl](it-cases-t1.jsonl)（IT-0001 Admix、IT-0002 FIA），每题带正反样本、机制同义表和 `mechanismAudit`。机制描述由出题 Agent 与盲审 Agent 两个身份生产（流程见 §3.4「机制描述的双 Agent 生产流程」）；审计字段目前是流程演示值，冻结时必须用不同模型实例重跑盲审并替换。用 `node scripts/check_it_cases.js it-cases-t1.jsonl` 自检，当前全通过。剩余 22 题按 T1→T6 顺序扩写。
+**出题进度**：T1 档 4 题已落盘在 [it-cases-t1.jsonl](it-cases-t1.jsonl)——IT-0001（Admix）、IT-0002（FIA 跨方向），及各自的反事实镜像 IT-0001-CF / IT-0002-CF。每题带正反样本、机制同义表和 `mechanismAudit`；镜像题的负样本故意复述正题机制，用来演示反事实门控拦截"背答案"。机制描述由出题 Agent 与盲审 Agent 两个身份生产（流程见 §3.4「机制描述的双 Agent 生产流程」）；审计字段目前是流程演示值，冻结时必须用不同模型实例重跑盲审并替换。用 `node scripts/check_it_cases.js it-cases-t1.jsonl` 自检，当前 4 题全通过。剩余 20 题按 T2→T6 顺序扩写。
 
 ## 判分架构
 
