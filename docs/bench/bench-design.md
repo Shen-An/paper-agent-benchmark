@@ -550,6 +550,56 @@ B 题：给同构快照，但把其中 2–3 个关键事实改写（例如把 T
 
 这张表是这一轨唯一的额外基建，14 篇 input-transformation 论文可以优先建，其余方向按需补。
 
+#### 机制描述的双 Agent 生产流程
+
+`targetMechanisms` 的质量直接决定这一轨奖励信号的可信度。写得太像论文标题，Agent 靠参数记忆就能命中；写得太空泛，命中判不了。为避免同一个人既写答案又检查答案，每条机制由两个独立身份生产，结果写入用例的 `mechanismAudit` 字段。
+
+| 身份 | 知道什么 | 不知道什么 | 产出 |
+|---|---|---|---|
+| **出题 Agent**（drafter） | target 论文 slug、该篇 digest 全文、该档候选池 | — | 每条 gold 机制的机制描述 + 2–4 个同义表达 + 原文锚点（文件路径 + 定位符） |
+| **盲审 Agent**（blind reviewer） | 机制描述与同义表达文本、打乱后的候选池（同方向论文标题） | 哪条描述对应哪篇论文、出题 Agent 的 slug 与推理过程、年份表 | 对每条描述猜"这是哪篇论文"，给 top-1 与置信度，并指出描述里最像方法名的短语 |
+
+**隔离要求（硬性）**
+
+```
+S1  两个身份用不同模型实例；盲审 Agent 不得复用出题 Agent 的会话或上下文
+S2  盲审 Agent 的输入只有机制文本 + 候选池，不得含 slug、arXiv ID、作者、年份、原文锚点
+S3  候选池按同方向取 12–15 篇论文标题，打乱顺序，真实 target 混在其中，另设"无法判断"选项
+S4  盲审跑 3 次，候选池顺序每次重排；记录每次的 top-1、置信度、最像方法名的短语
+```
+
+**判定与打回**
+
+```
+对每条 gold 机制：
+  hit = 3 次盲审中 top-1 命中真实 target 的次数
+  hit >= 2                            → 泄题，整条打回重写
+  hit == 1 且置信度 >= 0.7             → 泄题嫌疑，打回重写
+  盲审指出的"最像方法名的短语"命中禁用词  → 打回重写
+  其余                                → 通过，写入 mechanismAudit
+```
+
+禁用词按 target 论文**动态生成**，不是全局静态表：论文标题、方法缩写（Admix / FIA / DIM …）、arXiv ID、作者名。注意区分机制词和缩写——"动量""尺度缩放"是机制词，可以保留；"Admix 式混合"是缩写，必须打回。这条规则和 G7 禁名令同源，但作用对象不同：G7 约束被测 Agent 的产出，本节约束题库作者写下的 gold 答案。
+
+**两个身份都不进判分链路。** 本节是题库作者侧的出题质控，和 §1.2 的"不拿 skill 给自己打分"一致：被测 Agent 的分数仍只由 gate 和 judge 给出，机制生产流程只决定题能不能入池。盲审 Agent 用完后，它的输出只留在 `mechanismAudit` 里备查，不参与任何打分。
+
+`mechanismAudit` 写入用例（temporal 轨必填）：
+
+```json
+"mechanismAudit": {
+  "drafterModel": "<模型 A，版本锁定>",
+  "reviewerModel": "<模型 B，版本锁定，与 A 不同>",
+  "candidatePoolSize": 14,
+  "reviews": [
+    { "mechanism": 1, "top1": "无法判断", "confidence": 0.22, "suspiciousPhrase": null },
+    { "mechanism": 2, "top1": "无法判断", "confidence": 0.25, "suspiciousPhrase": null },
+    { "mechanism": 3, "top1": "无法判断", "confidence": 0.20, "suspiciousPhrase": null }
+  ],
+  "hits": 0,
+  "verdict": "pass"
+}
+```
+
 #### Gate / 奖励 / Judge 的分工
 
 **Gate（确定性，任一不过记 0 分）**
@@ -690,6 +740,7 @@ counterfactualPass = 反事实对照通过的配对数 / 配对总数  # 低则�
 | `expertAnswer`     | ✓  | 自检正样本，judge 不可见           |
 | `negativeAnswer`   | 建议 | 自检负样本                     |
 | `usage`            | ✓  | 入池时确定，不得跨用途               |
+| `mechanismAudit`   | temporal ✓ | 双 Agent 生产流程的审计记录；不参与判分    |
 | `computeProfile`   | ✓  | 冻结时按 §7 校验，超限拒绝冻结         |
 
 ### 4.2 评测集清单（YAML）
@@ -833,12 +884,14 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 
 I-T 轨的前置年份表已完成，剩下的出题工作量集中在两处：**做 6 个隔离快照**（按 §3.4 的 T1–T6 切分，每档一个 manifest），以及**写 24 题的 `targetMechanisms`**。机制描述按档分批写更稳——先写 T1 的 Admix 与 FIA 两题，用 §3.4 的完整样例做模板，自检通过后按同一格式扩到其余档位。
 
+T1 两题已落盘为 [it-cases-t1.jsonl](it-cases-t1.jsonl)：IT-0001（Admix，输入侧同方向）与 IT-0002（FIA，跨方向跃迁）。每题带正反样本、机制同义表、`mechanismAudit`。机制由双 Agent 流水线生产（见 §3.4）。审计字段当前为流程演示值，冻结时须用不同模型实例重跑盲审替换。自检脚本 [check_it_cases.js](scripts/check_it_cases.js) 覆盖 JSON 结构、禁名令、成本算术、审计一致性与算力上限，当前两题全通过。剩余 22 题按 T1→T6 扩写。
+
 ---
 
 ## 10. 待决策
 
 1. **年份表剩余 2 篇 unknown**：[paper-years.yaml](paper-years.yaml) 已完成外部核对，26/28 篇可切分。`black-box-feature-attacks` 只有引用下界 2023、未找到确切条目；`translation-invariant-attack` 页面未抓到。这两篇不进 cutoff 快照即可，不阻塞 I-T 轨出题。若要补齐，前者需查会议论文集原文，后者需先重抓页面。
-2. **I-T 轨的目标机制由谁写**：每条 gold 机制要写成不含论文名的机制描述，还要配 2–4 个同义表达。14 篇 input-transformation 论文，若每篇选 2–3 个作为 target，约 30–40 条机制要写。建议出题人写、另一人做盲审（只看机制描述能否反推出论文，能反推说明写得太像标题）。
+2. ~~I-T 轨的目标机制由谁写~~ **已定：双 Agent 生产 + 盲审打回**。设出题 Agent 和盲审 Agent 两个身份，用不同模型实例。出题 Agent 写机制描述 + 同义表达 + 原文锚点；盲审 Agent 只见机制文本和打乱的候选池，反猜论文。3 次盲审命中真实 target ≥2 次即判泄题、打回重写。流程与判定规则见 §3.4「机制描述的双 Agent 生产流程」，审计字段见 §4.1 `mechanismAudit`。**不再需要第二个人工审稿人**——盲审 Agent 替代了这个角色，人只在 `hit == 1 且置信度 ≥ 0.7` 的模糊情形做裁决。剩余工作量仍是 30–40 条机制，但由两个 Agent 流水线完成。
 3. **反事实镜像的改写幅度**：改 2–3 个事实太少可能不影响结论，改太多会变成另一道题。需要用 3–5 对样本试做，确认"前提变了、正确想法确实跟着变"之后才能冻结规则。这一条校准不过就砍掉反事实门控，只保留禁名令和证据锚定。
 4. **Judge 模型选型**：必须与生成 Agent 不同模型。选哪个、版本锁定策略、API 成本上限，需要先定，否则 164 题 × 3 次调用的开销无法估算。
 5. **`allowedExternalBib` 是否开**：全禁会让 W 集写作束手束脚（真实论文总要引外部工作）；放开又需要维护白名单。建议首批只放 10 篇公认经典，每条带可核验 ID。

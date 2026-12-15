@@ -8,7 +8,9 @@
 | --- | --- |
 | [bench-design.md](bench-design.md) | 四个评测组的任务、两层判分架构、数据格式、指标口径、出题清单 |
 | [paper-years.yaml](paper-years.yaml) | 28 篇论文的发表年份与证据来源，I-T 轨的切分依据 |
+| [it-cases-t1.jsonl](it-cases-t1.jsonl) | I-T 轨 T1 档样板题（IT-0001/0002），含正反样本与双 Agent 审计字段 |
 | [scripts/extract_year_hints.js](scripts/extract_year_hints.js) | 从 `digest.md` 提取年份候选线索，辅助维护上表 |
+| [scripts/check_it_cases.js](scripts/check_it_cases.js) | 校验 I-T 用例的 JSON 结构、禁名令、成本算术、审计与算力上限 |
 
 ## 四个评测组
 
@@ -22,6 +24,8 @@
 合计 164 题，切 train 96 / val 48 / test 40 供 RSI 三用途隔离使用。弃权题内嵌各组（10–15%），不单设一组。
 
 I-T 组用后发论文的核心机制作为奖励信号，通过隔离快照、证据锚定和禁名令防止 Agent 靠参数记忆背答案。它依赖 [paper-years.yaml](paper-years.yaml)：28 篇已全部核对，26 篇可切分（6 篇库内直接证据、2 篇库内线索、18 篇外部核对），2 篇未定年不进 cutoff。详见 [§3.4](bench-design.md#34-it-轨时间外推-idea新增-24-题)。
+
+**出题进度**：T1 档两道样板题已落盘在 [it-cases-t1.jsonl](it-cases-t1.jsonl)（IT-0001 Admix、IT-0002 FIA），每题带正反样本、机制同义表和 `mechanismAudit`。机制描述由出题 Agent 与盲审 Agent 两个身份生产（流程见 §3.4「机制描述的双 Agent 生产流程」）；审计字段目前是流程演示值，冻结时必须用不同模型实例重跑盲审并替换。用 `node scripts/check_it_cases.js it-cases-t1.jsonl` 自检，当前全通过。剩余 22 题按 T1→T6 顺序扩写。
 
 ## 判分架构
 
