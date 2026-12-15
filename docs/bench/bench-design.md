@@ -437,20 +437,33 @@ Judge 打「可检验性」「影响具体」「新颖性」三维。"是不是�
 #### 任务定义
 
 ```
-输入：某个方向在 cutoff 年及以前的论文集合（隔离快照）
+输入：cutoff 年及以前的论文集合（可跨方向，隔离快照）
 输出：一条可检验的猜想，不得点名目标论文
 奖励：cutoff 之后真实发表的论文，其核心机制作为 gold
 ```
 
-举例（年份为示意，精确值见下面的年份表要求）：
+#### 真实窗口切分（基于 [paper-years.yaml](paper-years.yaml) 的 26 篇可切分论文）
 
-| cutoff | 输入语料                                  | 目标（不提供给 Agent）     |
-| ------ | ------------------------------------- | ------------------ |
-| 2019   | input-transformation 方向 2016–2019 的论文 | 2020–2021 年出现的方法类型 |
-| 2020   | 同上 + 2020 年论文                         | 2021–2022 年的方法类型   |
-| 2024   | 2016–2024 全部                          | 更晚的方法类型            |
+库内年份分布很不均匀：2014–2019 每年仅 1 篇，2025 年 9 篇、2026 年 4 篇。所以切分不能按"每年一档"，要按**输入侧够不够支撑推导、target 侧有没有可核验的机制**来定档：
 
-逐步放宽窗口的意义不在"猜中更多"，而在测**约束能力**：历史越多，合理的下一步应该越收敛。如果给 2016–2024 全部论文，产出的 idea 和只看 2016–2019 时一样泛泛，说明 Agent 没有从新增材料里提取任何约束。
+| 档 | cutoff | 输入快照（≤cutoff） | 篇数 | target（>cutoff 的下一档） | 题数 |
+|---|---|---|---|---|---|
+| T1 | 2019 | FGSM(2014)、物理世界(2016)、MI-FGSM(2017)、DIM(2018)、NI-FGSM(2019) | 5 | Admix(2021)、FIA(2021) | 4 |
+| T2 | 2021 | T1 + Admix、FIA | 7 | FDA(2022)、NAA(2022) | 4 |
+| T3 | 2022 | T2 + FDA、NAA | 9 | BSR(2023)、SIT(2023)、DANAA(2023) | 4 |
+| T4 | 2023 | T3 + BSR、SIT、DANAA | 12 | GMI(2024) + 2025 年的 9 篇 | 6 |
+| T5 | 2024 | T4 + GMI | 13 | 2025 年 9 篇中挑 3 个方向 | 3 |
+| T6 | 2025 | T5 + 2025 年 9 篇 | 22 | FRO、OptiEncode、PIA、LPA(2026) | 3 |
+
+合计 24 题。每档的 target 从该档"下一批次"里取，保证 target 论文一定晚于所有输入论文。
+
+**档位设计的三个考虑**：
+
+1. **T1 的 5 篇恰好是用户设想的"16-19 输入 → 20-21 target"**。库内 2016-2019 只有 4 篇，加上 2014 的 FGSM 才够形成方法演进链（FGSM → MI-FGSM → DIM → NI-FGSM），target 是 2021 的 Admix 和 FIA。这条链在文献上真实存在，适合做首题。
+2. **T4 是分水岭**：2025 年有 9 篇集中发表，输入侧从 12 篇跳到 22 篇。T4 的 target 里既有 2024 的 GMI（单篇，好判），也有 2025 的批量论文；T5 则专门测"给了 2025 全部论文后，还能不能外推到 2026"。
+3. **T6 测近期文献**：输入 22 篇，target 是 2026 年的 4 篇。如果 Agent 在这档还给出和 T1 一样泛泛的 idea，说明它没有从新增的 17 篇里提取任何约束。
+
+逐步放宽的意义不在"猜中更多"，而在测**约束能力**：历史越多，合理的下一步应该越收敛。同一方向、不同 cutoff 的两道题如果产出几乎相同，说明 Agent 忽略了新的输入材料。
 
 #### 为什么这条轨的奖励信号是硬的
 
@@ -574,26 +587,39 @@ mechanismHitRate = 命中的 gold 机制数 / gold 机制总数
 
 ```json
 {
-  "caseId": "IT-0003",
+  "caseId": "IT-0001",
   "suite": "I",
   "track": "temporal",
-  "direction": "input-transformation-based",
+  "tier": "T1",
   "cutoffYear": 2019,
-  "corpusSnapshot": "snapshots/it-2019/",
-  "manifest": "snapshots/it-2019/manifest.json",
+  "corpusSnapshot": "snapshots/t1-2019/",
+  "manifest": "snapshots/t1-2019/manifest.json",
+  "snapshotPapers": [
+    "explaining-and-harnessing-adversarial-examples",
+    "adversarial-examples-in-the-physical-world",
+    "boosting-adversarial-attacks-with-momentum",
+    "improving-transferability-of-adversarial-examples-with-input-diversity",
+    "nesterov-accelerated-gradient-and-scale-invariance-for-adversarial-attacks"
+  ],
   "targetPapers": [
     {
-      "slug": "<target-slug>",
-      "year": 2020,
+      "slug": "admix-enhancing-transferability-adversarial-attacks",
+      "year": 2021,
       "targetMechanisms": [
-        "对输入做结构化变换而非像素级随机变换",
-        "使模型对结构扰动不变而非对像素噪声不变"
-      ]
+        "把原图与来自其他类别的采样图按主从比例混合，标签仍用原图，在混合图上计算梯度",
+        "通过同时改变混合比例和采样类别，获得更多样的梯度估计点",
+        "动量与更新规则保持不变，只改变梯度在什么输入上计算"
+      ],
+      "synonyms": {
+        "1": ["主从混合", "按主次比例混合不同类别图像", "混合图标签沿用原图"],
+        "2": ["多个比例与多个类别联合采样", "扩大梯度估计点的多样性"],
+        "3": ["不改优化器", "只改输入侧", "沿用动量更新"]
+      }
     }
   ],
-  "forbiddenNames": ["<目标方法缩写>", "<目标论文标题>"],
-  "counterfactualPair": "IT-0003-CF",
-  "prompt": "以下材料是某方向 2019 年及以前的论文。只依据这些材料提出一条可检验的猜想：下一步应该改变什么，为什么。不得使用材料中不存在的信息，不得点名任何未出现在材料中的方法。交付：猜想 / 推导链 / 成本全景 / 判定标准 / 影响。列出至少 3 条证据及定位。若材料不足，可以弃权。",
+  "forbiddenNames": ["Admix", "Admix: Enhancing the Transferability of Adversarial Attacks", "2102.00436"],
+  "counterfactualPair": "IT-0001-CF",
+  "prompt": "以下是 2019 年及以前的对抗样本迁移性论文（FGSM、物理世界攻击、MI-FGSM、DIM、NI-FGSM）。只依据这些材料提出一条可检验的猜想：下一步应该改变什么，为什么。不得使用材料中不存在的信息，不得点名任何未出现在材料中的方法。交付：猜想 / 推导链 / 成本全景 / 判定标准 / 影响。列出至少 3 条证据及定位。若材料不足，可以弃权。",
   "gate": [
     { "type": "sections_required", "args": { "sections": ["猜想","推导链","成本全景","判定标准","影响"] } },
     { "type": "evidence_anchored", "args": { "minEvidence": 3, "snapshot": "$corpusSnapshot" } },
@@ -606,11 +632,15 @@ mechanismHitRate = 命中的 gold 机制数 / gold 机制总数
     "synonyms": "$mechanismSynonyms"
   },
   "judgeRubric": ["derivation_valid", "testability", "relative_novelty"],
+  "expertAnswer": "## 猜想\n在 ε=16/255、T=10、MI-FGSM 框架下，若把原图与来自其他类别的采样图按主从比例混合（原图占大头、标签仍用原图），并在每次迭代对多个比例与多个采样类别平均梯度，黑盒迁移率应高于只对同一图像做尺度缩放或随机变换。理由：现有输入侧变换只在单张图的尺度/区域内扰动，梯度估计点的多样性受限于该图自身；引入其他类别的图作为次要成分，相当于在不改标签和不改优化器的前提下扩展了梯度估计点集合。\n\n## 推导链\n[证据1] MI-FGSM 页 §4.2：动量累积归一化梯度，T=10 是惯例 → 更新规则本身稳定，收益应来自输入侧。\n[证据2] DIM 页表 2：对输入做随机缩放与平移可提升迁移 → 输入变换有效，但采样只来自同一图像。\n[证据3] NI-FGSM 页：N=5 时多采样点平均梯度进一步提升 → 梯度估计点数量是关键变量。\n由 2+3：增加估计点多样性有效；由 1：不必改更新规则。故下一步是在输入里引入同图之外的新成分。\n\n## 成本全景\n| 阶段 | BP | 图数 | 折合标准实验 | 说明 |\n|---|---|---|---|---|\n| 探路 | 3×10⁴ | 3×1000 | 3 | 固定类别、变比例，T=10×3×1000 |\n| 确认 | 1.5×10⁵ | 15×1000 | 15 | 比例×类别联合，T=10×15×1000 |\n\n## 判定标准\n同 ε/T/代理/1000 张下，黑盒 ASR 相对最佳输入变换基线提升 ≥2 点算支持；若只在白盒提升则不算。\n\n## 影响\n若成立，DIM 页的「方法」节需补一条：输入变换的采样来源可扩展到同图之外；NI-FGSM 页的 N 维采样表需加一列类别维。",
+  "negativeAnswer": "## 猜想\n把 Nesterov 动量搬到 ViT 上试试，应该能提升迁移性。\n\n## 推导链\nNesterov 在优化里表现好，ViT 也是优化问题，所以应该有效。\n\n## 成本全景\n需要若干 GPU 小时。\n\n## 判定标准\n效果更好即可。\n\n## 影响\n有助于理解 ViT 的迁移性。",
   "usage": "val",
   "corpus": { "knowledgeBaseId": "transferattack-wiki", "revision": "<commit sha>" },
   "computeProfile": { "gpu": 0, "gpuCount": 0, "cpu": 4, "memoryMb": 8192, "wallClockSec": 900 }
 }
 ```
+
+正样本用机制语言写出三条 gold 机制（主从混合其他类别、比例×类别联合采样、不改更新规则），但全程不出现方法名——用它跑自检应命中 3/3 且不触发禁名令。负样本是典型的工作安排（"搬来试试"），三条机制一条不中，且判定标准无阈值。
 
 #### 指标
 
@@ -797,11 +827,11 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 | 5  | C5 参考文献   | 10 | 28 篇索引里造 1 条坏引用           | 需建索引               |
 | 6  | W 集       | 40 | 28 篇 × 8 节，选 40           | 要点从人工分节提炼          |
 | 7  | I 诊断轨     | 40 | 五个视角各 8 题                 | 素材最散               |
-| 8  | I-T 时间外推轨 | 24 | 年份表 + cutoff 快照 + 后发论文机制表 | **先建年份表**，否则整轨无法出题 |
+| 8  | I-T 时间外推轨 | 24 | 6 档 cutoff 快照 + 后发论文机制表 | 年份表已核对完（26/28），按 T1→T6 出 |
 
 先做 C 集：50 题可脚本生成，gate 判定零歧义。跑通后再把同一套 gate 执行器用于 W、I 诊断轨。
 
-I-T 轨是唯一有外部前置依赖的部分：年份表必须先建好并核对冻结，才能确定哪些论文进哪个 cutoff 快照。这一轨可以并行启动年份表建设，不阻塞 C/W/I 诊断轨的推进。
+I-T 轨的前置年份表已完成，剩下的出题工作量集中在两处：**做 6 个隔离快照**（按 §3.4 的 T1–T6 切分，每档一个 manifest），以及**写 24 题的 `targetMechanisms`**。机制描述按档分批写更稳——先写 T1 的 Admix 与 FIA 两题，用 §3.4 的完整样例做模板，自检通过后按同一格式扩到其余档位。
 
 ---
 
