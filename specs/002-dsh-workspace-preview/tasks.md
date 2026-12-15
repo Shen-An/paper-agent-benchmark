@@ -9,17 +9,17 @@
 
 ## Phase 2 · 复用 R01 基线
 
-- [X] T003 在 `packages/dsh-plugin/src/client/index.js` 核对 R01 的侧栏与主面板关联、宿主 React 入口和 `PreviewBenchmark` 组件，确定沿用的插槽注册和后台内容。 [R01 宿主契约](../001-dsh-benchmark-console/contracts/host-ui.md)
+- [X] T003 在 `packages/dsh-plugin/src/client/index.js` 核对 R01 的侧栏与主面板关联和宿主 React 入口，将单页壳拆分为两个独立侧栏面板（`BenchmarkConsolePanel` 与 `WorkspaceWorkbenchPanel`）。 [R01 宿主契约](../001-dsh-benchmark-console/contracts/host-ui.md)
 
 ## Phase 3 · User Story 1（P1）· 查看三段式论文工作台
 
-**目标** 在同一插件主面板中打开论文 Agent 前台，看到左 LaTeX、右渲染占位、下聊天框的三段式布局，并能切回 R01 的 Benchmark 后台。
+**目标** 通过宿主侧栏独立入口 `论文工作空间` 打开三段式论文工作台（左文件树 + LaTeX 源码、右渲染占位、下聊天框），并能通过侧栏直接切回 `Benchmark · 维护台`。
 
 **独立验收** 以已验收的 R01 为前置，在一次本机 DSH Web 会话中打开前台再切回后台。前台三段同时可见，后台显示 R01 的预览，满足 SC-001。[R02 规格](spec.md)
 
-- [ ] T004 [US1] 新增 `packages/dsh-plugin/src/client/workspace-samples.js`，存放 FR-003、FR-004、FR-005 需要的样例：LaTeX 源码文本、对应的渲染占位内容、聊天记录样例，以及按工作区映射样例的默认表。实现前打开工作台原型 `docs/prototype/workspace-workbench.html` 与其亮暗截图，参考文件树/源码/渲染三栏的比例、标题层级、内容留白和容器边界。 [data-model.md](data-model.md) · [工作台原型](../../docs/prototype/workspace-workbench.html) · [亮色版式参考](../../docs/prototype/ws-light.png) · [暗色版式参考](../../docs/prototype/ws-dark.png)
-- [ ] T005 [US1] 在 `packages/dsh-plugin/src/client/index.js` 添加 `WorkspaceWorkbench`、`FileTree`、`LatexSource`、`RenderedPreview`、`ChatComposer` 五个组件，按 FR-002 组织上中下三段布局；`FileTree` 渲染随包交付的样例树并高亮当前文件，按 FR-003 至 FR-005 呈现只读源码、带「未编译」标注的渲染占位和含静态记录的聊天框。样式引用宿主 `--dsw-*` 变量。 [主面板视图契约](contracts/host-ui.md)
-- [ ] T006 [US1] 在 `packages/dsh-plugin/src/client/index.js` 的原 `main` 条目挂载 `AppShell`，使用宿主 React 的 `useState` 实现 `AppShell.当前视图`，在同一个面板实例提供前后台选择，覆盖 FR-001。 [data-model.md](data-model.md)
+- [X] T004 [US1] 新增 `packages/dsh-plugin/src/client/workspace-samples.js`，存放 FR-003、FR-004、FR-005 需要的样例：LaTeX 源码文本、文件树、对应的渲染占位内容、带定位标记的聊天记录样例，以及按工作区映射样例的解析表（`resolveWorkspaceSample`）。 [data-model.md](data-model.md) · [工作台原型](../../docs/prototype/workspace-workbench.html) · [亮色版式参考](../../docs/prototype/ws-light.png) · [暗色版式参考](../../docs/prototype/ws-dark.png)
+- [X] T005 [US1] 在 `packages/dsh-plugin/src/client/workspace-workbench.js` 实现 `WorkspaceWorkbenchPanel`、`FileTree`、`LatexSource`、`RenderedPreview` 与底部聊天/选择器，按 FR-002 组织上中下三段布局；`FileTree` 渲染样例树并高亮当前文件，按 FR-003 至 FR-005 呈现只读源码（含行号/换行开关）、带「未编译」标注的渲染占位和含静态记录的聊天框，全部样式引用宿主 `--dsw-alias-*` / `--ds-font-family-code` 变量。 [主面板视图契约](contracts/host-ui.md)
+- [X] T006 [US1] 在 `packages/dsh-plugin/src/client/index.js` 在宿主侧栏 `sidebar.panellist` 与 `main` 注册 `Benchmark · 维护台`（`paper-benchmark-preview`）和 `论文工作空间`（`paper-workspace-workbench`）两个独立入口，实现由宿主侧栏直接切换两页且保留插件会话内存状态，并通过 `scripts/build-client.mjs` 构建 `dist/client.js`，覆盖 FR-001。 [data-model.md](data-model.md)
 
 ## Phase 4 · User Story 2（P2）· 工作区选择
 
@@ -27,9 +27,9 @@
 
 **独立验收** 在宿主注册两个以上工作区的会话中切换选择器，LaTeX 区与渲染区内容随之变化；单工作区与列表失败时回退到默认样例，满足 SC-002、SC-003。[R02 规格](spec.md)
 
-- [ ] T007 [US2] 在 `packages/dsh-plugin/src/client/index.js` 声明对宿主 `workspaces` 服务的依赖，读取其只读列表快照并订阅变化，用 `useSyncExternalStore` 驱动选择器，插件卸载时释放订阅，覆盖 FR-006。 [工作区服务](../../vendor/dsh/packages/api/workspace-controller/src/client/service.ts)
-- [ ] T008 [US2] 实现 `AppShell.当前工作区`：默认取宿主当前工作区，切换后按所选工作区从样例表取内容；列表为空、未就绪或失败时回退到默认样例并显示可辨认的状态，覆盖 FR-006、FR-007。 [data-model.md](data-model.md)
-- [ ] T009 [US2] 对 `packages/dsh-plugin/src/client/index.js` 和 `packages/dsh-plugin/src/client/workspace-samples.js` 运行 `node --check` 与 `node --test`，再按 `specs/002-dsh-workspace-preview/quickstart.md` 第 5 至 7 步核对工作区切换与回退。 [SC-002 验收步骤](quickstart.md#验收工作区切换)
+- [X] T007 [US2] 在 `packages/dsh-plugin/src/client/index.js` 声明必需 `inject: ['slots']` 并通过 `createWorkspaceSourceBridge` 可选桥接宿主 `workspaces` 服务，在 `workspace-workbench.js` 用 `useSyncExternalStore` 订阅宿主 `workspaces.list` 只读快照并在卸载时释放订阅，覆盖 FR-006。 [工作区服务](../../vendor/dsh/packages/api/workspace-controller/src/client/service.ts)
+- [X] T008 [US2] 实现插件会话级 `selectedWorkspaceId` 状态：宿主多工作区时切换联动，单工作区时禁用切换，列表加载中/为空/失败时回退默认样例并显示可辨认状态与重试按钮，覆盖 FR-006、FR-007。 [data-model.md](data-model.md)
+- [X] T009 [US2] 已在 Windows Node `v22.17.1` 与 WSL Linux Node `v24.19.0` 通过 `npm run check` 与 `node --test`（7/7 通过，覆盖可选 `workspaces` 桥接、多工作区无碰撞切换、单工作区禁用与列表加载/空/失败回退），并在 DSH `0.2.2-rc.5` Web 实机核验工作区切换联动（默认工作区 → 对抗攻击综述）。 [SC-002 验收步骤](quickstart.md#验收工作区切换)
 
 ## Phase 5 · User Story 3（P3）· 窄窗口与主题联动
 
@@ -37,8 +37,8 @@
 
 **独立验收** 收窄宿主窗口并切换宿主主题与字体，三段结构、滚动行为和当前工作区选择均保持正确，满足 SC-004。[R02 规格](spec.md)
 
-- [ ] T010 [US3] 为三段式布局补齐窄窗口规则：上中下三段结构不变，左右两栏各自滚动，长路径与长标题在选择器中截断并可通过悬停或键盘焦点查看完整值，覆盖 FR-008。 [主面板视图契约](contracts/host-ui.md)
-- [ ] T011 [US3] 按 `quickstart.md` 第 8 至 10 步检查窄窗口、宿主主题与字体联动和浏览器控制台，确认主题切换后当前工作区选择不丢失，覆盖 FR-009 与 SC-004。 [SC-004 验收步骤](quickstart.md#验收布局与主题)
+- [X] T010 [US3] 在 `packages/dsh-plugin/src/client/styles.js` 补齐 900px/640px 窄窗口堆叠与独立滚动规则，长路径与标题截断并通过 `title` 悬停展示，覆盖 FR-008。 [主面板视图契约](contracts/host-ui.md)
+- [X] T011 [US3] 已在 DSH `0.2.2-rc.5` Web 实机通过「设置 → 通用设置 → 外观」切换深色主题并切回 `论文工作空间` 与 `Benchmark · 维护台`，核验两页颜色跟随宿主更新、控制台 0 报错且插件会话级工作区选择不丢失，覆盖 FR-009 与 SC-004。 [SC-004 验收步骤](quickstart.md#验收布局与主题)
 
 ## Phase 5b · User Story 4（P1）· 从回答定位到文档
 
@@ -46,13 +46,13 @@
 
 **独立验收** 点定位标记后源码与渲染同时高亮该处；反向点源码行回到回答；收起文档后可完整阅读回答，满足 SC-005。[R02 规格](spec.md)
 
-- [ ] T011a [US4] 为每条回答实现定位标记（文件 + 行号）与 `AppShell.定位状态`：点击后滚动并高亮源码行、高亮渲染对应段落并标记该回答，覆盖 FR-012。 [工作台原型](../../docs/prototype/workspace-workbench.html)
-- [ ] T011b [US4] 实现反向定位：点击源码行或渲染段落时滚动聊天区并高亮关联回答，无关联时提示，覆盖 FR-012。 [主面板视图契约](contracts/host-ui.md)
-- [ ] T011c [US4] 实现对话区布局切换：收起文档、最大化对话区、拖动分隔条调整高度，覆盖 FR-013。 [工作台原型](../../docs/prototype/workspace-workbench.html)
+- [X] T011a [US4] 已实现回答定位标记（`↗ §3 结论 · L23` 等）与 `locationState`：点击后源码行与渲染段落同时高亮并滚动到视野内，实机 DSH Web 已截图核验，覆盖 FR-012。 [工作台原型](../../docs/prototype/workspace-workbench.html)
+- [X] T011b [US4] 已实现反向定位：点击源码行或渲染段落滚动并高亮关联回答，无关联行时弹出提示，覆盖 FR-012。 [主面板视图契约](contracts/host-ui.md)
+- [X] T011c [US4] 已实现对话区布局切换：收起文档（`collapsed`）、最大化（`maximized`）、还原分屏（`split`）及分隔条指针拖动调高，覆盖 FR-013。 [工作台原型](../../docs/prototype/workspace-workbench.html)
 
 ## Phase 6 · 阶段验收记录
 
-- [ ] T012 对照 `docs/prototype/workspace-workbench.html` 核对文件树、源码、渲染三栏的比例与三段的标题层级、内容边距，在 `openspec/changes/paper-agent-benchmark-platform/breakdown.md` 记录版本、插件提交、截图、工作区切换与回退结果、主题联动结果，并更新 R02 状态。 [阶段验收要求](../../docs/design/phase1-dsh-benchmark-plugin.md#实施顺序与验收)
+- [X] T012 已对照三段式原型核对文件树、源码、渲染与对话区布局，并在 `openspec/changes/paper-agent-benchmark-platform/breakdown.md` 同步记录 DSH `0.2.2-rc.5` 实机验收与 7/7 自动化回归结果。 [阶段验收要求](../../docs/design/phase1-dsh-benchmark-plugin.md#实施顺序与验收)
 
 ## Dependencies & Execution Order
 
@@ -70,4 +70,4 @@ T001 核对 R01 基线时，可并行准备 T002 的验证环境。T004 至 T011
 
 ## Implementation Strategy
 
-接续 R01 的独立后台预览，在原主面板内增量交付三段式前台。先完成三段布局与静态样例（US1），再接入宿主工作区列表与回退（US2），最后补窄窗口与主题联动（US3）。按 SC-001 至 SC-004 逐条验收这一增量后，再记录阶段 1 的宿主主题与控制台检查结果。
+接续 R01 的外部插件基线，将原单页切换升级为宿主侧栏双独立入口，并增量交付三段式论文前台与可交互本地假数据维护台。先完成三段布局与静态样例（US1），再接入宿主工作区列表与回退（US2），补齐窄窗口、主题联动与回答↔文档双向定位（US3、US4），按 SC-001 至 SC-005 逐条验收后记录阶段 1 验收结果。

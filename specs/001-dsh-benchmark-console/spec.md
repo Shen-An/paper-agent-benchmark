@@ -4,40 +4,39 @@
 
 **Created** 2026-12-09
 
-**Status** 已验证（DSH Web `0.2.2-rc.5` 实机通过，插件提交 `a909208124`；Windows Task 1.0 冒烟另行跟踪）
+**Status** 已验证（DSH Web `0.2.2-rc.5` 实机通过：双侧栏入口、6 页签可交互本地假数据维护台与三段式工作台均已核验；插件提交 `920645f97f`）
 
 **关联变更** `paper-agent-benchmark-platform / R01`
 
 ## 1. 背景
 
-仓库原有的 `clients/dsh-plugin/` 插件原型仅包含宿主侧栏入口和最小占位页，R01 已将其整理迁入 `packages/dsh-plugin/` 外部插件包。阶段 1 要在本机 DSH Web 验证插件装载和两页的展示路径，为论文工作空间与 Benchmark 后台建立共同入口。论文前台是三段式工作台（左 LaTeX 源码、右渲染占位、下方带工作区选择的聊天框），Benchmark 后台展示静态评测区域；两页内容均为静态样例或占位，已登录账号均可打开后台预览。[插件源码入口](../../packages/dsh-plugin/src/client/index.js) · [OpenSpec 父需求](../../openspec/changes/paper-agent-benchmark-platform/specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)
+仓库原有的 `clients/dsh-plugin/` 插件原型仅包含单一占位页，R01 已将其整理迁入 `packages/dsh-plugin/` 外部插件包。阶段 1 在本机 DSH Web 验证插件装载与**双侧栏独立面板入口**的展示与交互链路：左侧栏注册 `Benchmark · 维护台` 与 `论文工作空间` 两个独立选项，由宿主侧栏直接切换两页。Benchmark 维护台基于内置本地假数据实现 6 大页签、双入口与按钮/弹窗交互（暂不接后端与数据库）；论文前台是三段式工作台（左文件树与 LaTeX 源码、右渲染占位、下方带工作区选择的聊天框）。[插件源码入口](../../packages/dsh-plugin/src/client/index.js) · [OpenSpec 父需求](../../openspec/changes/paper-agent-benchmark-platform/specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)
 
 ## 2. 架构
 
-使用项目锁定的 DSH `0.2.2-rc.5`。R01 已将 `clients/dsh-plugin/` 的预览原型整理迁入 `packages/dsh-plugin/` 外部插件包。客户端源码放在包内的 `src/client/`，包清单与随包注册补丁放在包根，项目 Web 覆盖放在仓库根目录的 `profiles/`。架构以 `packages/dsh-plugin/` 和 `profiles/web/cordis.patch.yml` 为例。维护者按实际路径将插件链接到临时 DSH home 的 `web` profile，通过 `dsh --profile web --patch` 显式传入覆盖文件。[插件与配置目录示例](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
+使用项目锁定的 DSH `0.2.2-rc.5`。R01 已将预览原型整理迁入 `packages/dsh-plugin/` 外部插件包：模块源码拆分在 `src/client/`（维护台数据/视图、工作台样例/视图、样式与入口），由零外部依赖脚本 `scripts/build-client.mjs` 构建经典脚本产物 `dist/client.js`（`exports["./client"]` 指向 `./dist/client.js`）；包清单与随包注册补丁放在包根，项目 Web 覆盖放在仓库根目录的 `profiles/web/cordis.patch.yml`。维护者将插件链接到临时 DSH home 的 `web` profile，通过 `dsh --profile web --patch` 显式传入覆盖文件。[插件与配置目录示例](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
 
-Browser 模块复用宿主 React，两页通过 `--dsw-*` 变量沿用宿主主题和字体。切换视图时保留同一个 `AppShell` 主面板实例。[阶段 1 页面设计](../../docs/design/phase1-dsh-benchmark-plugin.md#模块)
+Browser 模块复用宿主 React 与 `workspaces` 服务，两页通过 `--dsw-alias-*` / `--ds-font-family-code` 变量沿用宿主主题和字体。插件在宿主侧栏 `sidebar.panellist` 与主面板 `main` 分别注册两个独立条目（`paper-benchmark-preview` 对应 `Benchmark · 维护台`，`paper-workspace-workbench` 对应 `论文工作空间`），由宿主侧栏直接切换页面，并通过插件会话级内存存储保留跨面板切换时的本地状态。[阶段 1 页面设计](../../docs/design/phase1-dsh-benchmark-plugin.md#模块)
 
 ```mermaid
 flowchart TB
     profiles["项目 Web 覆盖 · profiles/"]
     host["本机 DSH Host"]
-    plugin["项目 Cordis 插件包 · packages/"]
+    plugin["项目 Cordis 插件包 · packages/dsh-plugin"]
     subgraph web["DSH Web 浏览器界面"]
-        entry["Browser 入口"]
-        sidebar["宿主侧栏 · sidebar.panellist"]
-        panel["宿主主面板 · main / AppShell"]
-        benchmark["R01 · Benchmark 后台预览"]
+        entry["Browser 入口 · dist/client.js"]
+        sb1["宿主侧栏 · Benchmark · 维护台"]
+        sb2["宿主侧栏 · 论文工作空间"]
+        benchmark["R01 · Benchmark 维护台（6 页签 + 本地交互）"]
         workspace["R02 · 三段式论文工作台"]
-        latex["LaTeX 源码区"]
+        latex["文件树 + LaTeX 源码区"]
         render["渲染占位区"]
-        chat["聊天框 · 工作区选择"]
+        chat["聊天框 · 宿主工作区选择"]
 
-        entry -->|注册| sidebar
-        entry -->|注册| panel
-        sidebar -->|打开| panel
-        panel -->|渲染| benchmark
-        panel -->|渲染| workspace
+        entry -->|注册| sb1
+        entry -->|注册| sb2
+        sb1 -->|切换 main| benchmark
+        sb2 -->|切换 main| workspace
         workspace --> latex
         workspace --> render
         workspace --> chat
@@ -53,21 +52,20 @@ flowchart TB
 
 | 字段 | 字段类型 | comment |
 | --- | --- | --- |
-| 页面标题 | 字符串 | Benchmark 后台有一个标题；论文工作台由三段区域各自的标题区分，均随预览组件打包。 |
-| 当前视图（R02） | 枚举（Benchmark 后台、论文 Agent 前台） | 保存在当前 `AppShell` 实例的内存中，随页面选择更新。 |
-| 当前工作区（R02） | 工作区标识或默认样例标识 | 保存在当前 `AppShell` 实例的内存中，默认取宿主当前工作区；选项只读自宿主工作区列表。 |
+| 维护台会话假数据（R01） | 插件会话内存对象 | 保存在 `sessionStore` 中（含运行列表、用例库、评测集、反馈、RSI 迭代及筛选/对照状态），跨面板切换不丢失，页面刷新后恢复内置初始样例。 |
+| 当前工作区与工作台状态（R02） | 工作区标识与布局枚举 | 保存在 `sessionStore` 中，默认取宿主当前工作区；选项只读自宿主工作区列表（服务缺失或异常时回退默认样例）。 |
 
 ## 4. 功能需求与用例
 
 ### 功能需求拆分
 
-本规格是 R01 的实施与验收依据。R02 在 R01 的主面板上增加前台预览，按其独立规格实施和验收。[需求拆分表](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md) · [R02 规格](../002-dsh-workspace-preview/spec.md)
+本规格是 R01 的实施与验收依据。R02 在同一插件包内新增独立侧栏入口 `论文工作空间` 与三段式前台，按其独立规格实施和验收。[需求拆分表](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md) · [R02 规格](../002-dsh-workspace-preview/spec.md)
 
 | 编号 | 功能需求 | 用例 |
 | --- | --- | --- |
-| R01 / FR-001 | 本机 DSH Web 必须通过官方入口装载项目插件包和 Web 覆盖配置，并在宿主侧栏提供可打开主面板的入口。项目插件和覆盖配置随 Paper Agent 仓库维护，DSH 子模块源码以版本锁为准。 | UC-01 |
-| R01 / FR-002 | 主面板必须显示 Benchmark 后台标题和静态评测区域。 | UC-01 |
-| R02 | 在同一主面板打开三段式论文工作台预览（左 LaTeX、右渲染占位、下方聊天框与工作区选择），并能切回 Benchmark 后台。 | UC-02 |
+| R01 / FR-001 | 本机 DSH Web 必须通过官方入口装载项目插件包和 Web 覆盖配置，并在宿主侧栏注册独立的 `Benchmark · 维护台` 入口及对应主面板。项目插件和覆盖配置随 Paper Agent 仓库维护，DSH 子模块源码以版本锁为准。 | UC-01 |
+| R01 / FR-002 | `Benchmark · 维护台` 必须基于本地假数据展示 6 大页签（评测概览、用例库、评测集、评测运行、结果与对照、反馈与 RSI）、双入口切换，并支持发起评测运行、取消/复跑、人工复核、设为基线、用例审核/新建、发布评测集、反馈转用例/忽略、RSI 采用/回退等基础按钮交互。 | UC-01 |
+| R02 | 在同一插件的宿主左侧栏注册独立的 `论文工作空间` 入口，打开三段式论文工作台（左文件树 + LaTeX 源码、右渲染占位、下方聊天框与工作区选择），并能通过侧栏直接切回 `Benchmark · 维护台`。 | UC-02 |
 
 ### 用例图
 
@@ -75,8 +73,8 @@ flowchart TB
 flowchart LR
     maintainer["维护者"]
     subgraph plugin["阶段 1 · DSH 插件"]
-        uc01(["UC-01 打开 Benchmark 后台预览"])
-        uc02(["UC-02 查看论文 Agent 前台并切回后台"])
+        uc01(["UC-01 打开 Benchmark 维护台并操作本地按钮"])
+        uc02(["UC-02 通过侧栏切换论文工作空间并返回维护台"])
     end
     maintainer --- uc01
     maintainer --- uc02
@@ -86,8 +84,8 @@ flowchart LR
 
 | 用例 | 前置条件 | 操作 | 预期结果 |
 | --- | --- | --- | --- |
-| UC-01 · R01 后台预览 | 锁定版 DSH Web、`PATH` 上的 `pnpm`、临时 DSH home、项目包与 Web 覆盖文件可用。 | 通过 `web` profile 链接插件，用 `--patch` 加载项目文件。用 `--dump-config` 核对生效配置来源，启动后从宿主侧栏进入主面板。 | 配置中可识别项目插件和 Web 覆盖来源，主面板显示 Benchmark 标题和静态评测区域，`vendor/dsh/` 工作树与锁定提交一致，满足 R01 / SC-001。 |
-| UC-02 · R02 前后台切换 | R01 已通过验收，插件主面板已打开，宿主已注册至少一个工作区。 | 在同一次 DSH Web 会话中打开论文 Agent 前台，用底部选择器切换工作区，再切回 Benchmark 后台。 | 前台同时显示左 LaTeX 源码、右渲染占位和下方聊天框，切换工作区后两栏内容随之变化，切回后台后显示 Benchmark 标题与评测区域，满足 R02 / SC-001 至 SC-003。 |
+| UC-01 · R01 维护台与本地交互 | 锁定版 DSH Web、`PATH` 上的 `pnpm`、临时 DSH home、项目包与 Web 覆盖文件可用。 | 通过 `web` profile 链接插件，用 `--patch` 加载项目文件。用 `--dump-config` 核对生效配置来源，启动后从宿主侧栏点击 `Benchmark · 维护台`，依次切换页签/入口并操作发起运行、用例审核、反馈转用例与 RSI 采用等按钮。 | 配置中可识别项目插件和 Web 覆盖来源，侧栏呈现独立维护台入口，6 页签与全部本地按钮/弹窗交互闭环生效，`vendor/dsh/` 工作树与锁定提交一致，满足 R01 / SC-001。 |
+| UC-02 · R02 双侧栏切换 | R01 已通过验收，宿主已注册至少一个工作区。 | 在同一次 DSH Web 会话中点击宿主侧栏 `论文工作空间`，用底部选择器切换工作区并验证定位/折叠交互，再点击侧栏 `Benchmark · 维护台` 切回。 | 前台同时显示左文件树 + LaTeX 源码、右渲染占位和下方聊天框，切换工作区后两栏内容随之变化，切回维护台后保留先前本地状态，满足 R02 / SC-001 至 SC-005。 |
 
 **DSH Web 阶段验收** 执行 UC-01 和 UC-02，确认浏览器控制台零报错，切换前后台后页面仍随宿主主题更新。记录实测 DSH 版本、插件提交、Web 覆盖文件及其加载结果、前后台各一张截图，以及工作区切换与回退的检查结果。[本机验证入口](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
 

@@ -8,8 +8,8 @@
 
 | 编号 | 阶段 | 可独立验收的交付 | 父需求及任务 | 前置子需求 | Spec Kit 规格与状态 |
 | --- | --- | --- | --- | --- | --- |
-| R01 | 1 | DSH 插件挂载与 Benchmark 后台预览。在锁定版 DSH Web 装载项目插件，从宿主侧栏打开主面板，看到 Benchmark 标题和静态评测区域。 | [DSH 插件展示前后台预览](specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)，任务 1.1 的挂载与后台预览 | — | [spec.md](../../../specs/001-dsh-benchmark-console/spec.md) · [plan.md](../../../specs/001-dsh-benchmark-console/plan.md) · 已验证（插件提交 `a909208124`，DSH Web `0.2.2-rc.5` 官方 npm 制品 / WSL Node `v24.19.0` 实机通过；`--dump-config` 核验 `profiles/web/cordis.patch.yml` 生效；UC-01 亮/暗截图随阶段 1 PR 附带且控制台 0 报错；`node --test` 5/5 通过；Windows Task 1.0 另行跟踪） |
-| R02 | 1 | 论文 Agent 前台预览。在 R01 的同一插件和主面板中打开三段式工作台（左文件树 + LaTeX 源码、右渲染占位、下方带工作区选择的聊天框），回答与文档双向定位，工作区选项来自宿主已注册工作区并支持切换，再切回 Benchmark 后台并看到 R01 的预览。 | [DSH 插件展示前后台预览](specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)，任务 1.1 的前台预览与切换 | R01 | [spec.md](../../../specs/002-dsh-workspace-preview/spec.md) · [plan.md](../../../specs/002-dsh-workspace-preview/plan.md) · 待实现（`a909208124` 已在 DSH Web `0.2.2-rc.5` 同会话验证旧前台「标题 + 问答占位」的前后台双向切换、亮/深色主题联动与两页截图，控制台 0 报错；本行改为三段式工作台并加入工作区选择后，需按新 SC-001 至 SC-004 重新实施与验收） |
+| R01 | 1 | DSH 插件挂载与 Benchmark 维护台。在锁定版 DSH Web 装载项目插件，宿主左侧栏提供独立的 `Benchmark · 维护台` 入口，基于本地假数据实现 6 页签、双入口与基础按钮/弹窗交互。 | [DSH 插件展示前后台预览](specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)，任务 1.1 的挂载与后台预览 | — | [spec.md](../../../specs/001-dsh-benchmark-console/spec.md) · [plan.md](../../../specs/001-dsh-benchmark-console/plan.md) · 已验证（插件提交 `920645f97f`，DSH Web `0.2.2-rc.5` 实机通过：双侧栏入口、6 页签/双入口/发起运行/用例审核/反馈转用例等本地按钮交互与亮暗主题均已核验且控制台 0 报错；`node --test` 7/7 通过；Windows Task 1.0 另行跟踪） |
+| R02 | 1 | 论文 Agent 前台工作空间。在同插件宿主左侧栏提供独立的 `论文工作空间` 入口，打开三段式工作台（左文件树 + LaTeX 源码、右渲染占位、下方带工作区选择的聊天框），支持回答与文档双向定位、对话区收起/最大化及宿主工作区切换。 | [DSH 插件展示前后台预览](specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)，任务 1.1 的前台预览与切换 | R01 | [spec.md](../../../specs/002-dsh-workspace-preview/spec.md) · [plan.md](../../../specs/002-dsh-workspace-preview/plan.md) · 已验证（插件提交 `920645f97f`，DSH Web `0.2.2-rc.5` 实机通过：三段同屏、回答↔文档双向定位高亮、收起/展开文档、工作区切换联动与明暗主题均已核验，控制台 0 报错；`node --test` 7/7 通过） |
 | R03 | 2 | Docker 沙箱隔离。用冻结样例运行 DSH，检查语料只读、禁止直接访问外网、资源限额、并发目录隔离和失败清理。 | [云端评测与用户设备隔离](specs/benchmark-evaluation/spec.md#requirement-云端评测与用户设备隔离)、[Agent 入口与发布契约](specs/agent-access/spec.md#requirement-统一的-agent-入口与容器化发布契约)，任务 1.4 | — | 待规格 |
 | R04 | 3 | RSI 评测集划分。固定训练、验证和独立测试用例及修订，用重复成员和未授权读取验证证据隔离。 | [RSI 评测用途和证据隔离](specs/benchmark-evaluation/spec.md#requirement-rsi-评测用途和证据隔离)，任务 4.3 | — | 待规格 |
 | R05 | 3 | ARSI 候选评测接入。用同一 Docker 评测链评价基线与 Prompt 或 Skill 候选，核对 Target 校验、模型调用和证据映射。 | [多轮离线改进](specs/agent-improvement/spec.md#requirement-从失败样本运行多轮离线改进)，任务 5.2、5.3 的候选范围 | R03、R04 | 待规格 |
@@ -37,7 +37,7 @@
 
 ## 整体验收
 
-- **阶段 1** 在本机 DSH Web 装载插件，从宿主侧栏进入同一主面板，打开论文 Agent 前台（左 LaTeX、右渲染占位、下方带工作区选择的聊天框）并切换工作区，再切回 Benchmark 后台。记录 DSH 版本、插件提交、两页截图、工作区切换与回退结果、控制台与主题联动检查结果。在同版官方 Windows DSH Desktop 完成插槽挂载与宿主主题两项冒烟。账号权限、本机任务、评测与 RSI 随各自子需求验收。
+- **阶段 1** 在本机 DSH Web 装载插件，从宿主侧栏分别进入 `论文工作空间`（左文件树 + LaTeX 源码、右渲染占位、下方带工作区选择的聊天框）与 `Benchmark · 维护台`（6 页签、双入口与本地假数据按钮交互），验证工作区切换、回答↔文档双向定位与跨面板状态保留。记录 DSH 版本、插件提交、两页截图、工作区切换与回退结果、控制台与主题联动检查结果。在同版官方 Windows DSH Desktop 完成插槽挂载与宿主主题两项冒烟。账号权限、本机任务、后端持久化的评测与 RSI 随各自子需求验收。
 - **全项目** 在对应子需求交付后验证双端的本机执行和同步、知识库更新与评测复跑、授权反馈到 RSI 采用及回退、并发容量和评测对照。容量以 R07、R13 和 R16 为基础，统一按任务 6.4 验收。[整体验收任务](tasks.md#7-整体验收)；模型接入的配额与吞吐在 R22 交付后按任务 6.4 补测。
 
 ## 总文档影响
