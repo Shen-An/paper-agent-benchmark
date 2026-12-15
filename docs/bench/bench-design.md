@@ -486,9 +486,10 @@ B 题：给同构快照，但把其中 2–3 个关键事实改写（例如把 T
 |---|---|---|---|
 | `verified` | 6 | 库内有本篇 arXiv 戳、页脚日期或 DOI | ✓ |
 | `inferred` | 2 | 库内有间接线索（"按 2025 投稿处理"） | ✓，需复核 |
-| `unknown` | 20 | 页面无时间线索，或页面未抓到 | ✗ |
+| `external` | 18 | 库内无线索，外部核对补入（arXiv / 会议期刊页） | ✓ |
+| `unknown` | 2 | 仍未定年 | ✗ |
 
-**只有 8 篇可用于切分**，占 28 篇的 29%。这个覆盖率决定了首期 I-T 轨只能围绕这 8 篇出 target 题，其余 20 篇不能进 cutoff 快照——除非先外部核对补年份。
+**26/28 篇可用于切分（93%）**。外部核对的贡献最大：arXiv API 按标题精确匹配 12 篇（相似度均为 1），宽松匹配补 1 篇（库内标题是简写），会议/期刊页核对补 5 篇。剩下 2 篇未解决——`black-box-feature-attacks` 只有引用下界 2023、外部检索未找到确切条目；`translation-invariant-attack` 页面未抓到、标题未知。这两篇不得进 cutoff 快照。
 
 线索长这样（都在 `digest.md` 正文的「待核」段，不在 frontmatter）：
 
@@ -506,6 +507,14 @@ B 题：给同构快照，但把其中 2–3 个关键事实改写（例如把 T
 **归属甄别是这张表最大的坑。** DIM 页里的 `arXiv:1710.06081`（MI-FGSM）、CWT 页里的 `arXiv:2511.17688`（FRO）都是**被引文献**不是本篇；`reference.md` 里的年份同理只是下界。表里每条都带 `source` 字段指向具体行，改表必须同步改证据。
 
 **版本分歧要显式记录。** DIM 的 `year: 2018`（v1 首次公开）与 `publishedYear: 2019`（v4 页脚、常引会议年）都真实但含义不同；FRO 正文写 July 14 2026、arXiv 戳写 13 Jul 2026。表用两个字段分别存，cutoff 默认按首次公开年切，需要"正式发表"口径时切 `publishedYear`。
+
+**外部核对怎么做的。** 库内无线索的 18 篇按三步补：
+
+1. arXiv API 按标题精确查询（`ti:"..."`），取 `published` 字段作首次公开日；用标题词交集算相似度，只接受 1.0 的结果，避免匹配到同领域其他论文。命中 12 篇。
+2. 精确查询失败改用 `all:` 宽松查询，接受相似度 ≥0.5 的结果并人工确认。补 1 篇——库内写 `Feature Importance-aware Attack`，arXiv 全名是 `Feature Importance-aware Transferable Adversarial Attacks`。
+3. 仍未命中的用会议/期刊页或同源的 TransferAttack 官方仓库核对。补 5 篇，如 P2FA、MFAA 的年份直接来自该仓库 README 的 `(Liu et al., 2025)`、`(Zheng et al., 2025)`。
+
+交叉校验过一条：MI-FGSM 的 arXiv `1710.06081` / 2017-10-17 与库内被引 ID 完全一致。每条 `external` 记录的 `source` 都写了具体证据，不是"查过了"这种无信息备注。
 
 **维护工具**：[scripts/extract_year_hints.js](scripts/extract_year_hints.js) 从 `digest.md` 提取候选线索并分级（`SELF` / `PEND` / `OTHER`），输出 JSON。它只做候选提取，置信度由人判定。知识库更新后重跑一遍，比对手工表即可发现新增线索。
 
@@ -798,7 +807,7 @@ I-T 轨是唯一有外部前置依赖的部分：年份表必须先建好并核�
 
 ## 10. 待决策
 
-1. **补全年份表的 20 篇 unknown**：[paper-years.yaml](paper-years.yaml) 已建，28 篇中 6 篇 verified、2 篇 inferred，但 20 篇无线索，可直接用于 cutoff 的只有 8 篇。下一步是外部核对这 20 篇的首次公开年，优先补 input-transformation 方向的 7 篇（`translation-invariant-attack` 还需重抓页面）。补全前 I-T 轨的 target 只能从这 8 篇里选。
+1. **年份表剩余 2 篇 unknown**：[paper-years.yaml](paper-years.yaml) 已完成外部核对，26/28 篇可切分。`black-box-feature-attacks` 只有引用下界 2023、未找到确切条目；`translation-invariant-attack` 页面未抓到。这两篇不进 cutoff 快照即可，不阻塞 I-T 轨出题。若要补齐，前者需查会议论文集原文，后者需先重抓页面。
 2. **I-T 轨的目标机制由谁写**：每条 gold 机制要写成不含论文名的机制描述，还要配 2–4 个同义表达。14 篇 input-transformation 论文，若每篇选 2–3 个作为 target，约 30–40 条机制要写。建议出题人写、另一人做盲审（只看机制描述能否反推出论文，能反推说明写得太像标题）。
 3. **反事实镜像的改写幅度**：改 2–3 个事实太少可能不影响结论，改太多会变成另一道题。需要用 3–5 对样本试做，确认"前提变了、正确想法确实跟着变"之后才能冻结规则。这一条校准不过就砍掉反事实门控，只保留禁名令和证据锚定。
 4. **Judge 模型选型**：必须与生成 Agent 不同模型。选哪个、版本锁定策略、API 成本上限，需要先定，否则 164 题 × 3 次调用的开销无法估算。

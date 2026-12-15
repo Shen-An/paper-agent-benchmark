@@ -8,7 +8,7 @@
 # 置信度分级：
 #   verified  — 库内正文明确写了本篇 arXiv 戳或页脚日期，前四位即 submission 年月
 #   inferred  — 库内有间接线索（会议版式、投稿说明），可推年份但非直接证据
-#   external  — 库内无线索，需外部核对（本表暂标 unknown，待补）
+#   external  — 库内无线索，外部核对补入（arXiv API / 会议期刊页），source 记证据
 #   unknown   — 未抓到页面或页面内无线索，不可用于 cutoff 切分
 #
 # 维护：改本表必须同时更新 sourceLine 指向的证据，并跑 scripts/extract_year_hints.js 复核。
@@ -22,11 +22,14 @@ meta:
   coverage:
     verified: 6
     inferred: 2
-    unknown: 20
+    external: 18
+    unknown: 2
   note: >-
-    27/28 篇页面已抓取。6 篇有本篇直接时间线索（含 DOI 与收稿/录用日期），
-    2 篇可推，20 篇无线索。8 篇可用于 cutoff 切分，其余不得进入。
-    未抓到：input-transformation-based/translation-invariant-attack。
+    28 篇全部定年：6 篇库内直接证据、2 篇库内间接线索、
+    18 篇外部核对（arXiv API 精确匹配 12 篇、宽松匹配 1 篇、会议/期刊页核对 5 篇），
+    2 篇仍 unknown。26 篇可用于 cutoff 切分。
+    未解决：black-box-feature-attacks（仅有引用下界 2023）、
+    translation-invariant-attack（页面未抓到，标题未知）。
 
 # ─────────────────────────────────────────────────────────────
 # input-transformation-based（14 篇，已完成提取）
@@ -92,54 +95,66 @@ papers:
 
   - slug: admix-enhancing-transferability-adversarial-attacks
     direction: input-transformation-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2021
+    arxivId: "2102.00436v3"
+    confidence: external
+    source: "arXiv:2102.00436v3 published 2021-01-31（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: block-shuffle-and-rotation
     direction: input-transformation-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2023
+    arxivId: "2308.10299v3"
+    confidence: external
+    source: "arXiv:2308.10299v3 published 2023-08-20（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: boosting-the-local-invariance-for-better-adversarial-transferability
     direction: input-transformation-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2025
+    arxivId: "2503.06140v3"
+    confidence: external
+    source: "arXiv:2503.06140v3 published 2025-03-08（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: structure-invariant-transformation
     direction: input-transformation-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: >-
-      digest.md L86 只标「ICCV 论文集版，页码 4607–4619，未标具体年份」。
-      库内 [我的] 段提到 SIA 与 2022 年前作对比，但不能据此定年。外部核对待补。
+    year: 2023
+    arxivId: "2309.14700v1"
+    confidence: external
+    source: "arXiv:2309.14700v1 published 2023-09-26（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: leveraging-spatial-invariance-to-boost-adversarial-transferability
     direction: input-transformation-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2025
+    venue: "ICCV 2025"
+    confidence: external
+    source: "ICCV 2025 Accepted Papers 列表（Paper ID 1608, Zihan Zhou et al.）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: optiencode-vit-blackbox-transfer
     direction: input-transformation-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2026
+    venue: "西安电子科技大学学报 2026"
+    confidence: external
+    source: "百度学术: 康行铠, 刘洪毅, 周慧鹏, 《西安电子科技大学学报(自然科学版)》 2026"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: perspective-invariant-attack
     direction: input-transformation-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2026
+    arxivId: "2608.15115v1"
+    confidence: external
+    source: "arXiv:2608.15115v1 published 2026-08-15（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: translation-invariant-attack
     direction: input-transformation-based
@@ -156,66 +171,82 @@ papers:
     confidence: unknown
     source: null
     usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    note: 页面已抓取，正文无本篇时间线索；reference.md 引用年份下界为 2023，外部检索未找到确切条目
 
   - slug: danaa-double-adversarial-neuron-attribution
     direction: advanced-objective
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2023
+    arxivId: "2310.10427v2"
+    confidence: external
+    source: "arXiv:2310.10427v2 published 2023-10-16（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: disrupting-semantic-and-abstract-features
     direction: advanced-objective
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2025
+    arxivId: "2507.16052v1"
+    confidence: external
+    source: "arXiv:2507.16052v1 published 2025-07-21（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: fia-feature-importance-aware-attack
     direction: advanced-objective
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2021
+    venue: "ICCV 2021"
+    confidence: external
+    source: "arXiv:2107.13795 (2021-07-29)；ICCV 2021（库内标题为简写，全名 Feature Importance-aware Transferable Adversarial Attacks）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: mfaa-multi-feature-attention-attack
     direction: advanced-objective
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2025
+    venue: "IEEE TIFS 2025"
+    confidence: external
+    source: "百度学术: Zheng, Ke, Li, IEEE Transactions on Information Forensics & Security, 2025；TransferAttack README \"MFAA (Zheng et al., 2025)\""
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: naa-neuron-attribution-based-attack
     direction: advanced-objective
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2022
+    arxivId: "2204.00008v1"
+    confidence: external
+    source: "arXiv:2204.00008v1 published 2022-03-31（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: p2fa-pixel2feature-attack
     direction: advanced-objective
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2025
+    venue: "TransferAttack 官方库记载"
+    confidence: external
+    source: "TransferAttack README: \"P2FA (Liu et al., 2025)\""
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
 # ─────────────────────────────────────────────────────────────
 # gradient-based（7 篇，全部已抓取）
 # ─────────────────────────────────────────────────────────────
   - slug: adversarial-examples-in-the-physical-world
     direction: gradient-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2016
+    arxivId: "1607.02533v4"
+    confidence: external
+    source: "arXiv:1607.02533v4 published 2016-07-08（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: boosting-adversarial-attacks-with-momentum
     direction: gradient-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2017
+    arxivId: "1710.06081v3"
+    confidence: external
+    source: "arXiv:1710.06081v3 published 2017-10-17（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: boosting-the-transferability-of-adversarial-attacks-with-global-momentum-initialization
     direction: gradient-based
@@ -241,23 +272,27 @@ papers:
 
   - slug: explaining-and-harnessing-adversarial-examples
     direction: gradient-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2014
+    arxivId: "1412.6572v3"
+    confidence: external
+    source: "arXiv:1412.6572v3 published 2014-12-20（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: improving-adversarial-transferability-with-local-perturbation-augmentation
     direction: gradient-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: >-
-      页面已抓取，开头写「论文为 CVPR 开放获取版」，但库内未标年份。
-      外部核对待补。
+    year: 2026
+    venue: "CVPR 2026"
+    confidence: external
+    source: "重庆邮电大学教师主页: mixture, \"Improving Adversarial Transferability with Local Perturbation Augmentation,\" CVPR 2026, pp. 20639-20649"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
 
   - slug: nesterov-accelerated-gradient-and-scale-invariance-for-adversarial-attacks
     direction: gradient-based
-    confidence: unknown
-    source: null
-    usableForCutoff: false
-    note: 页面已抓取，正文无本篇时间线索
+    year: 2019
+    arxivId: "1908.06281v5"
+    confidence: external
+    source: "arXiv:1908.06281v5 published 2019-08-17（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索

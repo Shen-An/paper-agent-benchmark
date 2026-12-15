@@ -21,7 +21,7 @@
 
 合计 164 题，切 train 96 / val 48 / test 40 供 RSI 三用途隔离使用。弃权题内嵌各组（10–15%），不单设一组。
 
-I-T 组用后发论文的核心机制作为奖励信号，通过隔离快照、证据锚定和禁名令防止 Agent 靠参数记忆背答案。它依赖 [paper-years.yaml](paper-years.yaml)：全库 28 篇中只有 8 篇能从库内线索定年（6 篇有 arXiv 戳/DOI，2 篇可推断），其余 20 篇标为 unknown，补全前不能进 cutoff 快照。详见 [§3.4](bench-design.md#34-it-轨时间外推-idea新增-24-题)。
+I-T 组用后发论文的核心机制作为奖励信号，通过隔离快照、证据锚定和禁名令防止 Agent 靠参数记忆背答案。它依赖 [paper-years.yaml](paper-years.yaml)：28 篇已全部核对，26 篇可切分（6 篇库内直接证据、2 篇库内线索、18 篇外部核对），2 篇未定年不进 cutoff。详见 [§3.4](bench-design.md#34-it-轨时间外推-idea新增-24-题)。
 
 ## 判分架构
 
