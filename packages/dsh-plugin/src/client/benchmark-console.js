@@ -3,6 +3,7 @@ import {
   INITIAL_BASELINES,
   INITIAL_CASES,
   INITIAL_FEEDBACK,
+  INITIAL_MODEL_DEPLOYMENTS,
   INITIAL_RSI_EXPERIMENTS,
   INITIAL_RUNS,
   INITIAL_SUITES,
@@ -20,6 +21,19 @@ export function createBenchmarkConsole(React) {
 
   function cloneInitial(data) {
     return JSON.parse(JSON.stringify(data))
+  }
+
+  function deploymentFields(deployment) {
+    return {
+      modelDeploymentId: deployment?.modelDeploymentId || 'md-demo-standard',
+      modelName: deployment?.displayName || 'Demo · Standard',
+      modelId: deployment?.modelId || 'local-stub-standard',
+      revisionLabel: deployment?.revisionLabel || 'stub-v1',
+    }
+  }
+
+  function modelLabel(run) {
+    return `${run.modelName || run.modelLabel || 'Demo · Standard'} · ${run.revisionLabel || 'UNPINNED'}`
   }
 
   function formatNow() {
@@ -98,7 +112,7 @@ export function createBenchmarkConsole(React) {
     )
   }
 
-  function NewRunModal({ agents, suites, initialAgentKey, initialSuiteId, onClose, onSubmit }) {
+  function NewRunModal({ agents, suites, modelDeployments, initialAgentKey, initialSuiteId, initialModelDeploymentId, onClose, onSubmit }) {
     const [mAgentKey, setMAgentKey] = useState(initialAgentKey || agents[0]?.agentKey || 'paper-agent')
     const mAgent = agents.find((a) => a.agentKey === mAgentKey) || agents[0]
     const [mRelease, setMRelease] = useState(mAgent.activeRelease)
@@ -108,7 +122,12 @@ export function createBenchmarkConsole(React) {
         ? initialSuiteId
         : (mSuites[0]?.suiteVersionId || suites[0]?.suiteVersionId || ''),
     )
-    const [mModel, setMModel] = useState('local-stub / standard')
+    const [mModelDeploymentId, setMModelDeploymentId] = useState(
+      modelDeployments.some((deployment) => deployment.modelDeploymentId === initialModelDeploymentId)
+        ? initialModelDeploymentId
+        : (modelDeployments[0]?.modelDeploymentId || 'md-demo-standard'),
+    )
+    const selectedDeployment = modelDeployments.find((deployment) => deployment.modelDeploymentId === mModelDeploymentId) || modelDeployments[0]
 
     return h(
       ModalFrame,
@@ -127,7 +146,7 @@ export function createBenchmarkConsole(React) {
               agentKey: mAgentKey,
               agentVersion: mRelease,
               suiteVersionId: mSuiteId,
-              modelLabel: mModel,
+              modelDeployment: selectedDeployment,
             }),
           }, '提交运行'),
         ],
@@ -192,13 +211,21 @@ export function createBenchmarkConsole(React) {
         h(
           'div',
           { className: 'pa-field' },
-          h('label', { className: 'pa-field-label', htmlFor: 'pa-nr-model' }, '评测模型端口（阶段 1 固定测试桩）'),
-          h('input', {
-            id: 'pa-nr-model',
-            className: 'pa-input',
-            value: mModel,
-            onChange: (e) => setMModel(e.target.value),
-          }),
+          h('label', { className: 'pa-field-label', htmlFor: 'pa-nr-model' }, '目标模型部署（阶段 1 演示数据）'),
+          h(
+            'select',
+            {
+              id: 'pa-nr-model',
+              className: 'pa-select',
+              value: mModelDeploymentId,
+              onChange: (e) => setMModelDeploymentId(e.target.value),
+            },
+            modelDeployments.map((deployment) => h(
+              'option',
+              { key: deployment.modelDeploymentId, value: deployment.modelDeploymentId },
+              `${deployment.displayName} · ${deployment.modelId} · ${deployment.revisionLabel}`,
+            )),
+          ),
         ),
       ),
     )
@@ -408,7 +435,11 @@ export function createBenchmarkConsole(React) {
     const [agents, setAgents] = usePersistedState(store, 'agents', () => cloneInitial(INITIAL_AGENTS))
     const [cases, setCases] = usePersistedState(store, 'cases', () => cloneInitial(INITIAL_CASES))
     const [suites, setSuites] = usePersistedState(store, 'suites', () => cloneInitial(INITIAL_SUITES))
-    const [runs, setRuns] = usePersistedState(store, 'runs', () => cloneInitial(INITIAL_RUNS))
+    const [modelDeployments] = usePersistedState(store, 'modelDeployments', () => cloneInitial(INITIAL_MODEL_DEPLOYMENTS))
+    const [runs, setRuns] = usePersistedState(store, 'runs', () => cloneInitial(INITIAL_RUNS).map((run) => ({
+      ...run,
+      ...deploymentFields(modelDeployments[0]),
+    })))
     const [baselines, setBaselines] = usePersistedState(store, 'baselines', () => cloneInitial(INITIAL_BASELINES))
     const [feedbacks, setFeedbacks] = usePersistedState(store, 'feedbacks', () => cloneInitial(INITIAL_FEEDBACK))
     const [rsiList, setRsiList] = usePersistedState(store, 'rsiList', () => cloneInitial(INITIAL_RSI_EXPERIMENTS))
@@ -416,6 +447,11 @@ export function createBenchmarkConsole(React) {
     const [entryMode, setEntryMode] = usePersistedState(store, 'entryMode', 'agent')
     const [selectedAgentKey, setSelectedAgentKey] = usePersistedState(store, 'selectedAgentKey', 'paper-agent')
     const [selectedSuiteId, setSelectedSuiteId] = usePersistedState(store, 'selectedSuiteId', 'SV-2026.12-03')
+    const [selectedModelDeploymentId, setSelectedModelDeploymentId] = usePersistedState(
+      store,
+      'selectedModelDeploymentId',
+      modelDeployments[0]?.modelDeploymentId || 'md-demo-standard',
+    )
     const [activeTab, setActiveTab] = usePersistedState(store, 'activeTab', 'overview')
     const [trendWindow, setTrendWindow] = usePersistedState(store, 'trendWindow', '14d')
 
@@ -469,11 +505,18 @@ export function createBenchmarkConsole(React) {
 
     const activeAgent = agents.find((a) => a.agentKey === selectedAgentKey) || agents[0]
     const activeSuite = suites.find((s) => s.suiteVersionId === selectedSuiteId) || suites[0]
-    const currentScopeKey = scopeKey(selectedAgentKey, selectedSuiteId)
+    const activeModelDeployment = modelDeployments.find(
+      (deployment) => deployment.modelDeploymentId === selectedModelDeploymentId,
+    ) || modelDeployments[0]
+    const currentScopeKey = scopeKey(selectedAgentKey, selectedSuiteId, activeModelDeployment.modelDeploymentId)
 
     const scopedRuns = useMemo(
-      () => runs.filter((r) => r.agentKey === selectedAgentKey && r.suiteVersionId === selectedSuiteId),
-      [runs, selectedAgentKey, selectedSuiteId],
+      () => runs.filter((r) => (
+        r.agentKey === selectedAgentKey
+        && r.suiteVersionId === selectedSuiteId
+        && r.modelDeploymentId === activeModelDeployment.modelDeploymentId
+      )),
+      [runs, selectedAgentKey, selectedSuiteId, activeModelDeployment.modelDeploymentId],
     )
 
     const latestDecidableRun = useMemo(
@@ -501,6 +544,7 @@ export function createBenchmarkConsole(React) {
           const run = runs.find(
             (r) => r.agentKey === selectedAgentKey
               && r.suiteVersionId === suite.suiteVersionId
+              && r.modelDeploymentId === activeModelDeployment.modelDeploymentId
               && canSetBaseline(r),
           )
           if (!run) return null
@@ -518,6 +562,7 @@ export function createBenchmarkConsole(React) {
         const run = runs.find(
           (r) => r.agentKey === ag.agentKey
             && r.suiteVersionId === selectedSuiteId
+            && r.modelDeploymentId === activeModelDeployment.modelDeploymentId
             && canSetBaseline(r),
         )
         if (!run) return null
@@ -529,12 +574,15 @@ export function createBenchmarkConsole(React) {
           passRate: m.passRate,
         }
       }).filter(Boolean)
-    }, [entryMode, compatibleSuites, compatibleAgents, runs, selectedAgentKey, selectedSuiteId, trendWindow])
+    }, [entryMode, compatibleSuites, compatibleAgents, runs, selectedAgentKey, selectedSuiteId, activeModelDeployment.modelDeploymentId, trendWindow])
 
     // ── Mutation Handlers (In-Memory Stage 1 State) ──
 
-    function handleCreateRun({ agentKey, agentVersion, suiteVersionId, modelLabel }) {
+    function handleCreateRun({ agentKey, agentVersion, suiteVersionId, modelDeployment }) {
       const suite = suites.find((s) => s.suiteVersionId === suiteVersionId)
+      const resolvedDeployment = modelDeployments.find(
+        (deployment) => deployment.modelDeploymentId === modelDeployment?.modelDeploymentId,
+      ) || modelDeployments[0]
       const nextNum = runs.reduce((max, r) => {
         const num = Number(r.runId.replace('RUN-', '')) || 2400
         return Math.max(max, num)
@@ -565,7 +613,8 @@ export function createBenchmarkConsole(React) {
         executedCases: 0,
         basePassed: 0,
         baseFailed: 0,
-        modelLabel: modelLabel || 'local-stub / standard',
+        modelLabel: `${resolvedDeployment.modelId} / ${resolvedDeployment.displayName}`,
+        ...deploymentFields(resolvedDeployment),
         caseResults: memberCases,
       }
       setRuns((prev) => [nextRun, ...prev])
@@ -589,7 +638,14 @@ export function createBenchmarkConsole(React) {
         agentKey: run.agentKey,
         agentVersion: run.agentVersion,
         suiteVersionId: run.suiteVersionId,
-        modelLabel: run.modelLabel,
+        modelDeployment: modelDeployments.find(
+          (deployment) => deployment.modelDeploymentId === run.modelDeploymentId,
+        ) || {
+          modelDeploymentId: run.modelDeploymentId,
+          displayName: run.modelName || run.modelLabel,
+          modelId: run.modelId || 'unknown',
+          revisionLabel: run.revisionLabel || 'UNPINNED',
+        },
       })
     }
 
@@ -598,9 +654,9 @@ export function createBenchmarkConsole(React) {
         showToast(`仅允许将已完成或待复核且有可判定用例的运行设为基线（${run?.runId || ''} 不可用）`)
         return
       }
-      const key = scopeKey(run.agentKey, run.suiteVersionId)
+      const key = scopeKey(run.agentKey, run.suiteVersionId, run.modelDeploymentId)
       setBaselines((prev) => ({ ...prev, [key]: run.runId }))
-      showToast(`已将 ${run.runId} 设为 ${run.suiteVersionId} 当前基线`)
+      showToast(`已将 ${run.runId} 设为 ${run.suiteVersionId} / ${modelLabel(run)} 当前基线`)
     }
 
     function handleManualReview(runId, caseId, verdict) {
@@ -802,8 +858,8 @@ export function createBenchmarkConsole(React) {
     function renderOverview() {
       const summaryRows = entryMode === 'agent'
         ? compatibleSuites.map((suite) => {
-            const run = runs.find((r) => r.agentKey === selectedAgentKey && r.suiteVersionId === suite.suiteVersionId && canSetBaseline(r))
-              || runs.find((r) => r.agentKey === selectedAgentKey && r.suiteVersionId === suite.suiteVersionId)
+            const run = runs.find((r) => r.agentKey === selectedAgentKey && r.suiteVersionId === suite.suiteVersionId && r.modelDeploymentId === activeModelDeployment.modelDeploymentId && canSetBaseline(r))
+              || runs.find((r) => r.agentKey === selectedAgentKey && r.suiteVersionId === suite.suiteVersionId && r.modelDeploymentId === activeModelDeployment.modelDeploymentId)
             return {
               key: suite.suiteVersionId,
               label: `${suite.suiteVersionId} · ${suite.name}`,
@@ -812,8 +868,8 @@ export function createBenchmarkConsole(React) {
             }
           })
         : compatibleAgents.map((ag) => {
-            const run = runs.find((r) => r.agentKey === ag.agentKey && r.suiteVersionId === selectedSuiteId && canSetBaseline(r))
-              || runs.find((r) => r.agentKey === ag.agentKey && r.suiteVersionId === selectedSuiteId)
+            const run = runs.find((r) => r.agentKey === ag.agentKey && r.suiteVersionId === selectedSuiteId && r.modelDeploymentId === activeModelDeployment.modelDeploymentId && canSetBaseline(r))
+              || runs.find((r) => r.agentKey === ag.agentKey && r.suiteVersionId === selectedSuiteId && r.modelDeploymentId === activeModelDeployment.modelDeploymentId)
             return {
               key: ag.agentKey,
               label: `${ag.name} · ${ag.activeRelease}`,
@@ -887,7 +943,23 @@ export function createBenchmarkConsole(React) {
                       onClick: () => pickSuite(su.suiteVersionId),
                     }, `${su.suiteVersionId} · ${su.name}`)),
                   ),
-                  h('span', { className: 'pa-card-meta' }, `当前范围：${activeAgent.name} ${activeAgent.activeRelease} × ${activeSuite.suiteVersionId} · ${scopedRuns.length} 次运行`),
+                  h('span', { className: 'pa-card-meta' }, `当前范围：${activeAgent.name} ${activeAgent.activeRelease} × ${activeSuite.suiteVersionId} × ${activeModelDeployment.displayName} · ${scopedRuns.length} 次运行`),
+                ),
+                h(
+                  'div',
+                  { key: 'models', className: 'pa-scope-row' },
+                  h(
+                    'div',
+                    { className: 'pa-scope-group' },
+                    h('span', { className: 'pa-scope-label' }, '目标模型'),
+                    modelDeployments.map((deployment) => h('button', {
+                      key: deployment.modelDeploymentId,
+                      type: 'button',
+                      className: 'pa-chip-btn',
+                      'aria-pressed': deployment.modelDeploymentId === activeModelDeployment.modelDeploymentId,
+                      onClick: () => setSelectedModelDeploymentId(deployment.modelDeploymentId),
+                    }, `${deployment.displayName} · ${deployment.revisionLabel}`)),
+                  ),
                 ),
               ]
             : [
@@ -922,7 +994,23 @@ export function createBenchmarkConsole(React) {
                       onClick: () => pickAgent(ag.agentKey),
                     }, `${ag.name} · ${ag.activeRelease}`)),
                   ),
-                  h('span', { className: 'pa-card-meta' }, `当前范围：${activeSuite.suiteVersionId} × ${activeAgent.name} · ${scopedRuns.length} 次运行`),
+                  h('span', { className: 'pa-card-meta' }, `当前范围：${activeSuite.suiteVersionId} × ${activeAgent.name} × ${activeModelDeployment.displayName} · ${scopedRuns.length} 次运行`),
+                ),
+                h(
+                  'div',
+                  { key: 'models-suite-first', className: 'pa-scope-row' },
+                  h(
+                    'div',
+                    { className: 'pa-scope-group' },
+                    h('span', { className: 'pa-scope-label' }, '目标模型'),
+                    modelDeployments.map((deployment) => h('button', {
+                      key: deployment.modelDeploymentId,
+                      type: 'button',
+                      className: 'pa-chip-btn',
+                      'aria-pressed': deployment.modelDeploymentId === activeModelDeployment.modelDeploymentId,
+                      onClick: () => setSelectedModelDeploymentId(deployment.modelDeploymentId),
+                    }, `${deployment.displayName} · ${deployment.revisionLabel}`)),
+                  ),
                 ),
               ],
         ),
@@ -937,7 +1025,7 @@ export function createBenchmarkConsole(React) {
             h(
               'span',
               { className: latestDecidableRun ? 'pa-kpi-note pa-kpi-note-success' : 'pa-kpi-note' },
-              latestDecidableRun ? `运行 ${latestDecidableRun.runId}（${latestDecidableRun.agentVersion}）` : '暂无可判定运行',
+              latestDecidableRun ? `运行 ${latestDecidableRun.runId}（${latestDecidableRun.agentVersion} · ${modelLabel(latestDecidableRun)}）` : '暂无可判定运行',
             ),
           ),
           h(
@@ -1382,6 +1470,7 @@ export function createBenchmarkConsole(React) {
                   h('th', { scope: 'col' }, '运行'),
                   h('th', { scope: 'col' }, 'Agent / 版本'),
                   h('th', { scope: 'col' }, '评测集'),
+                  h('th', { scope: 'col' }, '目标模型'),
                   h('th', { scope: 'col' }, '通过率'),
                   h('th', { scope: 'col' }, '覆盖率'),
                   h('th', { scope: 'col' }, '状态'),
@@ -1394,7 +1483,7 @@ export function createBenchmarkConsole(React) {
                 filtered.map((run) => {
                   const m = computeRunMetrics(run)
                   const st = formatRunStatus(run.status)
-                  const isBase = baselines[scopeKey(run.agentKey, run.suiteVersionId)] === run.runId
+                  const isBase = baselines[scopeKey(run.agentKey, run.suiteVersionId, run.modelDeploymentId)] === run.runId
                   const ag = agents.find((a) => a.agentKey === run.agentKey)
                   return h(
                     'tr',
@@ -1410,6 +1499,11 @@ export function createBenchmarkConsole(React) {
                     ),
                     h('td', { className: 'pa-nowrap' }, `${ag ? ag.name : run.agentKey} · ${run.agentVersion}`),
                     h('td', { className: 'pa-mono pa-nowrap' }, run.suiteVersionId),
+                    h(
+                      'td',
+                      { className: 'pa-nowrap', title: `${run.modelId || 'unknown'} · ${run.modelDeploymentId || 'unknown'}` },
+                      modelLabel(run),
+                    ),
                     h('td', { className: 'pa-nowrap' }, m.passRateText),
                     h('td', { className: 'pa-nowrap' }, m.coverageText),
                     h('td', { className: 'pa-nowrap' }, h('span', { className: `pa-badge pa-badge-${st.tone}` }, st.label)),
@@ -1462,11 +1556,17 @@ export function createBenchmarkConsole(React) {
     function renderReport() {
       const baseRun = runs.find((r) => r.runId === compareBaseId) || runs[0] || null
       const candRun = runs.find((r) => r.runId === compareCandId) || runs[1] || baseRun
+      const sameSuite = Boolean(baseRun && candRun && baseRun.suiteVersionId === candRun.suiteVersionId)
+      const sameCorpus = Boolean(baseRun && candRun && baseRun.corpusRev === candRun.corpusRev)
+      const sameModel = Boolean(baseRun && candRun && baseRun.modelDeploymentId === candRun.modelDeploymentId)
       const comparable = Boolean(
-        baseRun && candRun
-        && baseRun.suiteVersionId === candRun.suiteVersionId
-        && baseRun.corpusRev === candRun.corpusRev,
+        baseRun && candRun && sameSuite && sameCorpus && sameModel,
       )
+      const comparisonLabel = !sameSuite || !sameCorpus
+        ? '评测集或语料修订不一致 · 仅供参考'
+        : !sameModel
+          ? '目标模型不同 · 仅作模型对照'
+          : '条件一致 · 可直接对照'
       const candCanBeBaseline = canSetBaseline(candRun)
 
       const caseIds = Array.from(new Set([
@@ -1517,7 +1617,7 @@ export function createBenchmarkConsole(React) {
             'div',
             null,
             h('h1', { className: 'pa-title' }, '结果与对照'),
-            h('p', { className: 'pa-subtitle' }, '在一致评测集与语料修订条件下对比版本回归差异，并设置当前基线'),
+            h('p', { className: 'pa-subtitle' }, '在一致评测集、语料与模型条件下对比 Agent 回归，或明确切换模型进行模型对照'),
           ),
           h(
             'div',
@@ -1560,7 +1660,7 @@ export function createBenchmarkConsole(React) {
                 value: baseRun?.runId || '',
                 onChange: (e) => setCompareBaseId(e.target.value),
               },
-              runs.map((r) => h('option', { key: r.runId, value: r.runId }, `${r.runId} (${r.agentVersion} · ${r.suiteVersionId})`)),
+              runs.map((r) => h('option', { key: r.runId, value: r.runId }, `${r.runId} (${r.agentVersion} · ${r.suiteVersionId} · ${modelLabel(r)})`)),
             ),
             h('label', { className: 'pa-scope-label', htmlFor: 'pa-cmp-cand' }, '候选运行'),
             h(
@@ -1571,13 +1671,13 @@ export function createBenchmarkConsole(React) {
                 value: candRun?.runId || '',
                 onChange: (e) => setCompareCandId(e.target.value),
               },
-              runs.map((r) => h('option', { key: r.runId, value: r.runId }, `${r.runId} (${r.agentVersion} · ${r.suiteVersionId})`)),
+              runs.map((r) => h('option', { key: r.runId, value: r.runId }, `${r.runId} (${r.agentVersion} · ${r.suiteVersionId} · ${modelLabel(r)})`)),
             ),
           ),
           h(
             'span',
             { className: comparable ? 'pa-badge pa-badge-success' : 'pa-badge pa-badge-warn' },
-            comparable ? '条件一致 · 可直接对照' : '评测集或语料修订不一致 · 仅供参考',
+            comparisonLabel,
           ),
         ),
         h(
@@ -1623,6 +1723,8 @@ export function createBenchmarkConsole(React) {
               'dl',
               { className: 'pa-kv-list' },
               [
+                ['基线模型', baseRun ? modelLabel(baseRun) : '—'],
+                ['候选模型', candRun ? modelLabel(candRun) : '—'],
                 ['基线通过率', baseRun ? computeRunMetrics(baseRun).passRateText : '—'],
                 ['候选通过率', candRun ? computeRunMetrics(candRun).passRateText : '—'],
                 ['基线覆盖率', baseRun ? computeRunMetrics(baseRun).coverageText : '—'],
@@ -1898,8 +2000,10 @@ export function createBenchmarkConsole(React) {
         return h(NewRunModal, {
           agents,
           suites,
+          modelDeployments,
           initialAgentKey: modal.agentKey,
           initialSuiteId: modal.suiteVersionId,
+          initialModelDeploymentId: modal.modelDeploymentId || selectedModelDeploymentId,
           onClose: closeModal,
           onSubmit: handleCreateRun,
         })
@@ -1922,7 +2026,7 @@ export function createBenchmarkConsole(React) {
           ModalFrame,
           {
             title: `运行详情 · ${run.runId}`,
-            subtitle: `${run.agentKey}@${run.agentVersion} × ${run.suiteVersionId} · 语料 ${run.corpusRev} · 模型 ${run.modelLabel}`,
+            subtitle: `${run.agentKey}@${run.agentVersion} × ${run.suiteVersionId} · 语料 ${run.corpusRev} · 模型 ${modelLabel(run)}`,
             onClose: closeModal,
             footer: [
               run.status === 'QUEUED' || run.status === 'RUNNING'

@@ -671,14 +671,21 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   const openNewRunInRunsBtn = collectNodes(tree, (n) => n.type === 'button' && collectText(n).includes('发起评测运行'))[0]
   openNewRunInRunsBtn.props.onClick()
   tree = reactRuntime.renderTree(bmMain.component)
+  const modelSelect = collectNodes(tree, (n) => n.type === 'select' && n.props?.id === 'pa-nr-model')[0]
+  assert.ok(modelSelect, 'New Run modal model deployment select must exist')
+  assert.ok(modelSelect.props.children.length >= 3, 'model deployment select must expose demo options')
+  modelSelect.props.onChange({ target: { value: 'md-demo-reasoning' } })
+  tree = reactRuntime.renderTree(bmMain.component)
   collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-new-run')[0].props.onClick()
   tree = reactRuntime.renderTree(bmMain.component)
   assert.equal(tree.props['data-active-tab'], 'runs')
   assert.match(collectText(tree), /RUN-2413/)
+  assert.match(collectText(tree), /Demo · Reasoning · stub-v2/)
 
   // Open RUN-2413 detail modal: baseline button must be disabled for QUEUED run, cancel & rerun work
   collectNodes(tree, (n) => n.props?.['data-run-open'] === 'RUN-2413')[0].props.onClick({ stopPropagation() {} })
   tree = reactRuntime.renderTree(bmMain.component)
+  assert.match(collectText(tree), /Demo · Reasoning · stub-v2/)
   const baselineBtnQueued = collectNodes(tree, (n) => n.props?.['data-modal-set-baseline'] === 'RUN-2413')[0]
   assert.equal(baselineBtnQueued.props.disabled, true, 'QUEUED run cannot be set as baseline')
 
@@ -691,6 +698,7 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   rerunBtn.props.onClick()
   tree = reactRuntime.renderTree(bmMain.component)
   assert.match(collectText(tree), /RUN-2414/)
+  assert.match(collectText(tree), /Demo · Reasoning · stub-v2/)
 
   // Close modal via Escape, then open RUN-2411 (REVIEW_REQUIRED) and submit manual reviews for C-1033 & C-1034
   winEvents.dispatch('keydown', { key: 'Escape' })
@@ -716,7 +724,7 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   assert.equal(baselineBtnCompleted.props.disabled, false)
   baselineBtnCompleted.props.onClick()
   tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /已将 RUN-2409 设为 SV-2026\.12-03 当前基线/)
+  assert.match(collectText(tree), /已将 RUN-2409 设为 SV-2026\.12-03 \/ Demo · Standard · stub-v1 当前基线/)
   winEvents.dispatch('keydown', { key: 'Escape' })
   tree = reactRuntime.renderTree(bmMain.component)
 

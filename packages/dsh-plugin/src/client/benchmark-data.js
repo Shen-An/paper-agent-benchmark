@@ -157,6 +157,27 @@ export const INITIAL_SUITES = [
   },
 ]
 
+export const INITIAL_MODEL_DEPLOYMENTS = [
+  {
+    modelDeploymentId: 'md-demo-standard',
+    displayName: 'Demo · Standard',
+    modelId: 'local-stub-standard',
+    revisionLabel: 'stub-v1',
+  },
+  {
+    modelDeploymentId: 'md-demo-reasoning',
+    displayName: 'Demo · Reasoning',
+    modelId: 'local-stub-reasoning',
+    revisionLabel: 'stub-v2',
+  },
+  {
+    modelDeploymentId: 'md-demo-long-context',
+    displayName: 'Demo · Long Context',
+    modelId: 'test-double-long-context',
+    revisionLabel: 'UNPINNED',
+  },
+]
+
 export const INITIAL_RUNS = [
   {
     runId: 'RUN-2412',
@@ -331,12 +352,12 @@ export const INITIAL_RUNS = [
 ]
 
 export const INITIAL_BASELINES = {
-  'paper-agent::SV-2026.12-03': 'RUN-2411',
-  'paper-agent::SV-2026.12-02': 'RUN-2407',
-  'paper-agent::SV-2026.11-28': 'RUN-2405',
-  'paper-agent::SV-2026.11-20': 'RUN-2403',
-  'survey-agent::SV-2026.12-03': 'RUN-2402',
-  'survey-agent::SV-2026.12-02': 'RUN-2401',
+  'paper-agent::SV-2026.12-03::md-demo-standard': 'RUN-2411',
+  'paper-agent::SV-2026.12-02::md-demo-standard': 'RUN-2407',
+  'paper-agent::SV-2026.11-28::md-demo-standard': 'RUN-2405',
+  'paper-agent::SV-2026.11-20::md-demo-standard': 'RUN-2403',
+  'survey-agent::SV-2026.12-03::md-demo-standard': 'RUN-2402',
+  'survey-agent::SV-2026.12-02::md-demo-standard': 'RUN-2401',
 }
 
 export const INITIAL_FEEDBACK = [
@@ -403,8 +424,8 @@ export const INITIAL_RSI_EXPERIMENTS = [
   },
 ]
 
-export function scopeKey(agentKey, suiteVersionId) {
-  return `${agentKey}::${suiteVersionId}`
+export function scopeKey(agentKey, suiteVersionId, modelDeploymentId = 'all-models') {
+  return `${agentKey}::${suiteVersionId}::${modelDeploymentId}`
 }
 
 export function computeRunMetrics(run) {
