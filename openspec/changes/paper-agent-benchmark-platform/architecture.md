@@ -39,8 +39,8 @@ flowchart LR
 ```
 
 - **用户设备。** Windows 优先使用与项目版本锁一致的官方 DSH Desktop，通过 `desktop` profile 加载项目插件。Linux 通过同版的本机 `dsh web` 和 `web` profile 加载同一插件。插件注册 DSH 侧栏和主面板，Benchmark 复用宿主的 React、组件及主题。Host 侧插件处理设备授权、资料导入和本机任务，并用 HTTPS 调用云端平台。Windows 备选 Electron 壳启动同版 DSH Web Host。DSH 运行器使用论文专用 profile，进程与 UI 分开。[载体调研与验证条件](design.md#dsh-插件与桌面载体调研)
-- **云端容器化。** Docker Compose 部署一个 Spring Boot Benchmark 平台应用，统一管理账号、Agent 目录与发布版本、固定语料、用户逐项确认的反馈证据和评测审计。客户端通过平台 HTTPS 访问云端。评测执行器作为后台进程按需启动 Docker 沙箱，平台在执行器或沙箱不可用时继续提供登录、用例和历史报告。
-- **模型接入（阶段 6，插件化插入）。** 阶段 1–5 只依赖一个统一模型端口，实现在本机（`127.0.0.1` 端点或测试桩），先把问答、评测与 RSI 链路跑通；此时云端没有网关节点，也没有三模式切换。阶段 6 再把 `model-gateway` 以模块装配方式插入同一个 Spring Boot 应用——它不是独立服务：校验会话与设备、按人核算配额、转发到清单内的标准模型，只落 `userId`/`modelId`/Token 数/耗时，不保留正文。插入后默认 `PLATFORM_GATEWAY` 与云端考场使用同一模型版本，`LOCAL_ENDPOINT` 与 `BYOK` 仍由本机运行器直连用户配置的端点；账号或 Agent 停用时网关立即熔断，避免「平台已停用但仍能调用模型」的空窗。[模型接入设计](design.md#模型接入阶段-6-插件化) · [网关接口](development/agent-access/api.md#模型透传网关方案-c)
+- **云端容器化。** Docker Compose 部署一个 Spring Boot Benchmark 平台应用，统一管理账号、Agent 目录与发布版本、模型部署快照、固定语料、用户逐项确认的反馈证据和评测审计。客户端通过平台 HTTPS 访问云端。评测执行器作为后台进程按需启动 Docker 沙箱，平台在执行器或沙箱不可用时继续提供登录、用例和历史报告。
+- **模型接入（阶段 6，插件化插入）。** 阶段 1–5 只依赖一个统一模型端口，实现在本机（`127.0.0.1` 端点或测试桩），先把问答、评测与 RSI 链路跑通；此时云端没有网关节点，也没有三模式切换。阶段 6 再把 `model-gateway` 以模块装配方式插入同一个 Spring Boot 应用——它不是独立服务：校验会话与设备、按人核算配额、转发到清单内的标准模型，只落 `userId`/`modelId`/Token 数/耗时，不保留正文。插入后默认 `PLATFORM_GATEWAY` 与云端考场使用同一模型部署，`LOCAL_ENDPOINT` 与 `BYOK` 仍由本机运行器直连用户配置的端点；账号或 Agent 停用时网关立即熔断，避免「平台已停用但仍能调用模型」的空窗。[模型接入设计](design.md#模型接入阶段-6-插件化) · [网关接口](development/agent-access/api.md#模型透传网关方案-c)
 - **离线评测和 RSI。** Benchmark 执行器从平台领取冻结清单，按需拉起受限 Docker 沙箱（只读挂载 `wiki/read`、禁止外网访问、资源与并发隔离）运行云端用例，汇总评分和证据并写回平台。RSI 执行器沿用同一套 Docker 沙箱评测链，提交经登记和校验的实验候选，跑出不同版本的 Skill 与提示词后交由平台发布。论文 Agent 的客户端制品和云端评测制品共享指令及 Skills。平台能在用户设备离线时运行评测和查看报告。
 
 ## DSH 外部插件与项目配置
@@ -75,10 +75,10 @@ dsh --profile web --patch "$PWD/profiles/web/cordis.patch.yml" --no-open --host 
 
 | 入口 | 固定上下文 | 可以做什么 |
 | --- | --- | --- |
-| 按 Agent 管理 | `agentKey`，可按发布版本筛选 | 查看该 Agent 获准使用的多个评测集、各集合下的运行和基线，可对某集合发起回归。报告按评测集分别归档。 |
-| 按评测集管理 | `benchmarkSuiteId`，固定语料修订、用例与评分规则 | 首期查看论文 Agent 的多个发布版本，运行并查看逐例差异。查询保留 `agentKey`，供后续加入更多 Agent 时使用。 |
+| 按 Agent 管理 | `agentKey`，可按发布版本和目标模型部署筛选 | 查看该 Agent 获准使用的多个评测集、各集合下的运行和基线，可对某集合发起回归。报告按评测集及可比作用域分别归档。 |
+| 按评测集管理 | `benchmarkSuiteId`，固定语料修订、用例、评分规则和评审资源 | 首期查看论文 Agent 的多个发布版本与模型部署，运行并查看逐例差异或模型矩阵。查询保留 `agentKey`，供后续加入更多 Agent 时使用。 |
 
-两个入口读取同一套评测记录。运行固定 `agentKey`、Agent 发布版本、评测集记录及语料修订。基线按 `(agentKey, benchmarkSuiteId)` 保存。首期对照选择论文 Agent 的两个运行，固定同一评测集记录、语料、评分、覆盖及预算，并展示实际发布、模型与其他执行条件。测试条件有差异时标记可比性。按 Agent 查看多个评测集时分别呈现各自的通过率和覆盖率。[详细设计](design.md#benchmark-维护台) · [Benchmark 双入口接口](development/agent-access/api.md#benchmark-双入口)
+两个入口读取同一套评测记录。运行固定 `agentKey`、Agent 发布版本、目标模型部署、评测集业务记录、运行配置、评分器及语料修订。基线按 `(agentKey, benchmarkSuiteId, modelDeploymentId, runtimeProfileDigest, evaluatorVersionId)` 可比作用域保存，更换模型部署不会覆盖原基线。Agent 版本对照固定模型，模型对照固定 Agent；两种对照都列出固定维度、变化维度及不可比原因，并展示实际发布、模型名称、修订或指纹与其他执行条件。按 Agent 查看多个评测集或模型时分别呈现各自的通过率和覆盖率，不把不同模型连接成单一提升曲线。[详细设计](design.md#评测身份模型部署与可比组) · [Benchmark 双入口接口](development/agent-access/api.md#benchmark-双入口)
 
 ## 仓库目录
 

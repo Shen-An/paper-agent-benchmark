@@ -78,21 +78,33 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 > [!IMPORTANT]
 > **状态：预留契约，阶段 6 启用。** 阶段 1–5 不注册 `/api/v1/model-gateway/**` 路由（调用返回 `404`），本机运行器与评测执行器使用本机 `127.0.0.1` 端点或测试桩。本节的字段与错误码先行冻结，供阶段 6 的插件实现对齐；`model_quota_usage` 同期建表并保持为空。
 
-阶段 6 启用后，本机运行器默认不直连外部供应商，而是经平台的无状态透传接口调用与云端考场同一版本的标准模型。网关只做鉴权、配额与转发，**不写用户提问或模型回答正文**：日志和数据库仅记录 `userId`、`modelId`、Token 数量、耗时与状态。
+阶段 6 启用后，本机运行器默认不直连外部供应商，而是经平台的无状态透传接口调用与云端考场同一版本的标准模型。网关只做鉴权、配额与转发，**不写用户提问或模型回答正文**：日志和数据库仅记录 `userId`、`modelDeploymentId`、实际解析的模型标识与修订/指纹、Token 数量、耗时与状态。
 
 | 方法与路径 | 请求 | 响应 |
 | --- | --- | --- |
-| `POST /api/v1/model-gateway/chat/completions` | 当前会话、`deviceId`、`modelId`、标准化的 `messages`、生成参数与幂等键 | 流式或一次性补全；响应头回传本次 `modelMode`、`modelProvider`、`modelId`，Token 用量在一次性响应体 `usage` 或 SSE 流尾最终 `usage` 事件块回传 |
+| `POST /api/v1/model-gateway/chat/completions` | 当前会话、`deviceId`、`modelDeploymentId`、标准化的 `messages`、生成参数与幂等键 | 流式或一次性补全；响应头回传本次 `modelMode`、`modelDeploymentId`、`modelProvider`、`modelId`、解析修订或指纹，Token 用量在一次性响应体 `usage` 或 SSE 流尾最终 `usage` 事件块回传 |
 | `GET /api/v1/model-gateway/quota` | 当前会话 | 当前计费周期内的 Token 上限、已用量、剩余量与重置时间 |
 
-- **模式取值。** `modelMode` 为 `PLATFORM_GATEWAY`（默认网关）、`LOCAL_ENDPOINT`（本机 `127.0.0.1` 开源模型）或 `BYOK`（白名单自备 Key）；`modelProvider` 为供应商标识，`modelId` 为实际部署型号。三种模式下的回答都必须在 `local_message_meta` 与反馈中记录这三个字段，供评测与反馈归因。
+- **模式取值。** `modelMode` 为 `PLATFORM_GATEWAY`（默认网关）、`LOCAL_ENDPOINT`（本机 `127.0.0.1` 开源模型）或 `BYOK`（白名单自备 Key）；`modelProvider` 为供应商标识，`modelId` 为实际部署型号。三种模式下的回答都必须在 `local_message_meta` 与反馈中记录模式、模型部署和实际解析结果，供评测与反馈归因。
 - **准入与熔断。** 请求须携带有效会话与设备绑定；账号被停用、Agent 入口停用或发布许可失效时返回 `403 AGENT_DISABLED`／`RELEASE_LEASE_EXPIRED`，网关不做排队补偿。个人配额或限流超限返回 `429 MODEL_QUOTA_EXCEEDED`，响应给出重置时间，客户端提示等待或切换到 `LOCAL_ENDPOINT`／`BYOK`。
-- **转发边界。** 网关只接受清单内 `modelId`，拒绝任意上游 URL；请求体不落盘、不进入链路日志与错误详情。`BYOK` 与 `LOCAL_ENDPOINT` 模式不经过该接口，由本机运行器直连用户配置的端点，Key 仅存本机凭据库。
-- **审计与断流记账。** 平台保存按 `(principalType, principalId, periodKey, modelId)` 聚合的用量记录，`principalType` 区分 `USER` 与 `WORKER`，不含正文；流式补全在客户端中途断开连接或上游流提前终止时，按本次输入与已转发输出分片结算实际消耗并落库，防止提前断流绕过配额统计。用户配额与评测/RSI 执行器配额分开核算，互不占用。
+- **转发边界。** 网关只接受清单内已登记的 `modelDeploymentId`，拒绝任意上游 URL；请求体不落盘、不进入链路日志与错误详情。`BYOK` 与 `LOCAL_ENDPOINT` 模式不经过该接口，由本机运行器直连用户配置的端点，Key 仅存本机凭据库。
+- **审计与断流记账。** 平台保存按 `(principalType, principalId, periodKey, modelDeploymentId)` 聚合的用量记录，`principalType` 区分 `USER` 与 `WORKER`，不含正文；流式补全在客户端中途断开连接或上游流提前终止时，按本次输入与已转发输出分片结算实际消耗并落库，防止提前断流绕过配额统计。用户配额与评测/RSI 执行器配额分开核算，互不占用。
+
+## 模型部署与评分资源
+
+| 方法与路径 | 请求 | 响应 |
+| --- | --- | --- |
+| `GET /api/v1/admin/model-deployments` | 可选 `modelMode`、供应方、标准通道状态、可复现状态及分页游标 | 不可变模型部署快照、生成参数摘要、解析修订或指纹、`revisionStatus` 和引用它的运行数 |
+| `POST /api/v1/admin/model-deployments` | `modelMode`、供应方、`modelId`、可选部署修订或权重指纹、生成参数、端点策略、展示名称及标准通道标记 | `201`，`modelDeploymentId`、稳定 `modelFingerprint` 和快照 |
+| `GET /api/v1/admin/model-deployments/{id}` | 模型部署 ID | 完整快照、可复现状态、审计记录和引用关系 |
+
+`model_deployment` 一经创建不可修改；模型别名、部署修订、权重指纹、生成参数、端点策略或标准通道标记变更时创建新快照。服务端以规范化字段计算 `modelFingerprint`。无法确认部署修订或权重指纹时返回 `revisionStatus=UNPINNED`，接口仍允许用于已授权实验，但运行和报告必须展示不可完全复现警告；标准模型通道需要维护者显式确认。`modelDeploymentId` 未知、已停用或与所选运行模式不兼容时返回 `422 MODEL_DEPLOYMENT_UNAVAILABLE`。
+
+使用模型评分时，评审模型必须作为 `evaluatorVersionId` 的组成部分登记并随运行清单冻结。RSI Proposer、Reflection 或其他优化器模型的资源标识记录在实验和轮次中，不写入目标模型或 Agent 的模型归因曲线。
 
 ## 评测执行器与 Docker 沙箱契约
 
-- 平台冻结运行清单，记录 Agent 发布或候选、运行镜像、模型配置、语料修订、用例、评分规则、版本、用途和访问权限。常规评测使用已登记发布制品，RSI 候选限所属实验。执行器仅能领取授权运行并访问清单内的制品、语料和证据。
+- 平台冻结运行清单，记录 Agent 发布或候选、运行镜像、目标 `modelDeploymentId` 与实际解析模型、生成参数、语料修订、用例、评分规则、评审资源、运行配置、用途和访问权限。常规评测使用已登记发布制品和模型部署，RSI 候选限所属实验。执行器仅能领取授权运行并访问清单内的制品、语料和证据。
 - 评测执行器按清单直接启动 Docker 沙箱。沙箱只读挂载固定 `wiki/read`，使用独立工作目录和 CPU/内存限额，禁止直接访问外网。使用外部模型时，由执行器提供受控调用通道，按清单固定模型和调用权限。Benchmark 与 RSI 复用同一条执行链。本机任务经本机接口受理。
 - 执行器以执行标识、执行代次、请求摘要和截止时间核对重试、进度及结果。执行标识、代次和摘要均相同的重复提交复用原执行，过期代次的结果不覆盖现有记录。取消保留已提交的逐例结果，复跑使用原始冻结清单并检查依赖。
 
@@ -153,10 +165,10 @@ Benchmark 面板经 DSH 本机 Host 访问下列平台管理接口。UI 发送�
 
 | 管理入口 | 接口 | 行为 |
 | --- | --- | --- |
-| 按 Agent 查看不同评测集 | `GET /api/v1/admin/benchmark-suites` 传 `agentKey`，`GET /api/v1/admin/benchmark-runs` 传 `agentKey`，可加 `benchmarkSuiteId` | 返回兼容评测集与运行。各评测集分别展示基线和指标。 |
-| 按评测集查看运行与发布版本 | `GET /api/v1/admin/agents` 传 `benchmarkSuiteId`，`GET /api/v1/admin/benchmark-runs` 传 `benchmarkSuiteId` | 返回兼容的论文 Agent 和该评测集业务记录的运行，可选择论文 Agent 的两个运行进行对照。接口按 `agentKey` 区分 Agent，为将来扩展保留维度。 |
+| 按 Agent 查看不同评测集 | `GET /api/v1/admin/benchmark-suites` 传 `agentKey`，`GET /api/v1/admin/benchmark-runs` 传 `agentKey`，可加 `benchmarkSuiteId`、`modelDeploymentId` 和可比作用域 | 返回兼容评测集与运行。各评测集、模型部署和可比作用域分别展示基线与指标。 |
+| 按评测集查看运行与发布版本 | `GET /api/v1/admin/agents` 传 `benchmarkSuiteId`，`GET /api/v1/admin/benchmark-runs` 传 `benchmarkSuiteId`，可加 `modelDeploymentId` | 返回兼容的论文 Agent、模型部署和该评测集业务记录的运行，可选择两个同 Agent 或同目标模型的运行进行对照。接口按 `agentKey` 区分 Agent，为将来扩展保留维度。 |
 
-两个入口共享运行详情、基线与对照接口。兼容筛选和提交校验使用相同的语料、版本与能力规则。
+两个入口共享运行详情、基线与对照接口。兼容筛选和提交校验使用相同的语料、版本、模型部署与能力规则。页面显示模型展示名称以及修订/指纹和可复现状态，不只显示内部 ID。
 
 ## 评测运行
 
@@ -164,12 +176,12 @@ Benchmark 面板经 DSH 本机 Host 访问下列平台管理接口。UI 发送�
 | --- | --- | --- |
 | `GET /api/v1/admin/agents/{agentKey}/releases` | Agent 标识 | 已登记版本及可运行状态 |
 | `GET /api/v1/admin/benchmark-runs` | `agentKey`、`benchmarkSuiteId`、状态及分页游标 | 运行列表、进度计数和时间 |
-| `POST /api/v1/admin/benchmark-runs` | `agentReleaseId`、`benchmarkSuiteId`、`corpusRevisionId`、执行配置 | `202`，运行 ID 和状态 |
-| `GET /api/v1/admin/benchmark-runs/{id}` | 运行 ID | 冻结配置、运行状态和各类结果计数 |
+| `POST /api/v1/admin/benchmark-runs` | `agentReleaseId`、`modelDeploymentId`、`benchmarkSuiteId`、`corpusRevisionId`、`runtimeProfile`、可选 `evaluatorVersionId` 及变化维度 | `202`，运行 ID、`comparisonScopeKey` 和状态 |
+| `GET /api/v1/admin/benchmark-runs/{id}` | 运行 ID | 冻结配置（含模型名称、修订/指纹和可比作用域）、运行状态和各类结果计数 |
 | `POST /api/v1/admin/benchmark-runs/{id}/cancel` | 运行 ID | 当前取消状态，已提交结果仍可查询 |
 | `POST /api/v1/admin/benchmark-runs/{id}/rerun` | 原运行 ID | `202`，新运行 ID，关联原运行清单 |
 
-运行状态为 `QUEUED`、`RUNNING`、`REVIEW_REQUIRED`、`COMPLETED`、`FAILED`、`CANCELLING` 或 `CANCELLED`。前端可轮询运行详情更新进度。提交校验 Agent 发布版本、语料授权和评测集能力，组合不兼容时返回 `422 AGENT_SUITE_INCOMPATIBLE`。复跑所需的固定依赖缺失时返回 `409 REPLAY_DEPENDENCY_UNAVAILABLE`，响应指出缺失的依赖。
+运行状态为 `QUEUED`、`RUNNING`、`REVIEW_REQUIRED`、`COMPLETED`、`FAILED`、`CANCELLING` 或 `CANCELLED`。前端可轮询运行详情更新进度。阶段 1 本地预览使用同一运行表单形状，发起评测时从演示模型列表选择模型，运行列表和结果详情展示模型名称与版本标识。提交校验 Agent 发布版本、目标模型部署、语料授权和评测集能力；组合不兼容时返回 `422 AGENT_SUITE_INCOMPATIBLE` 或 `422 MODEL_DEPLOYMENT_UNAVAILABLE`。复跑所需的固定依赖缺失时返回 `409 REPLAY_DEPENDENCY_UNAVAILABLE`，响应指出缺失的依赖。
 
 ## 评测报告、基线与回归对照
 
@@ -179,21 +191,21 @@ Benchmark 面板经 DSH 本机 Host 访问下列平台管理接口。UI 发送�
 | `GET /api/v1/admin/benchmark-runs/{id}/results` | 判定、用例类型及分页游标 | 逐例判定、耗时、理由及可访问的证据引用 |
 | `GET /api/v1/admin/benchmark-runs/{id}/results/{resultId}/evidence/{evidenceId}` | 结果与证据 ID | 经权限校验的回答、评分证据或产物 |
 | `PUT /api/v1/admin/benchmark-runs/{id}/results/{resultId}/review` | 待复核结果的 `verdict` 与 `reason` | 已保存的人工判定及审计信息 |
-| `GET /api/v1/admin/benchmark-baselines` | 可选 Agent 标识与评测集业务记录 ID | 当前基线运行及指定时间 |
-| `PUT /api/v1/admin/benchmark-baselines/{agentKey}/suites/{benchmarkSuiteId}` | 已完成的 `runId`，匹配路径中的 Agent 与评测集 | 当前基线和审计记录 |
-| `GET /api/v1/admin/benchmark-comparisons` | `baselineRunId`、`candidateRunId`、可选差异类型及分页游标 | 可比性、条件差异、汇总和逐例改善、退化、持平或不可比结果 |
+| `GET /api/v1/admin/benchmark-baselines` | 可选 Agent、评测集业务记录 ID、`modelDeploymentId`、`runtimeProfileDigest` 与 `evaluatorVersionId` | 对应可比作用域的当前基线运行、`comparisonScopeKey` 及指定时间 |
+| `PUT /api/v1/admin/benchmark-baselines/{agentKey}/suites/{benchmarkSuiteId}` | 已完成的 `runId`、`modelDeploymentId`、`runtimeProfileDigest` 与 `evaluatorVersionId`，且须匹配路径和运行清单 | 当前基线、`comparisonScopeKey` 和审计记录 |
+| `GET /api/v1/admin/benchmark-comparisons` | `baselineRunId`、`candidateRunId`、可选差异类型及分页游标 | `fixedDimensions`、`variedDimension`、模型快照、可比性、条件差异、汇总和逐例改善、退化、持平或不可比结果 |
 
-逐例判定为 `PASSED`、`FAILED`、`INFRA_ERROR`、`PENDING_REVIEW` 或 `NOT_RUN`。**可判定数固定为 `PASSED` 与 `FAILED` 之和，凡出现「已判定用例数」字样处一律等同此定义，不得改用其他分母。** 报告与趋势统一输出 `totalCount`（用例总数）、`decidableCount`（可判定数）、`passRate = PASSED / decidableCount`、`coverageRate = decidableCount / totalCount` 与 `outcomeCounts`（五态计数），比例取值 `0`–`1`，`decidableCount` 为 `0` 时两个比例均返回 `null` 而非 `0`。复核只接受待复核的记录，完成后的判定作为历史证据，并同步修正 `decidableCount`。首期常规回归对照在同一 `benchmarkSuiteId`、语料、评分和执行条件下，按 `benchmarkCaseId` 比较论文 Agent 的两个发布版本。条件或可判定用例集合有差异时返回差异详情，汇总通过率变化仅对可比运行提供。
+逐例判定为 `PASSED`、`FAILED`、`INFRA_ERROR`、`PENDING_REVIEW` 或 `NOT_RUN`。**可判定数固定为 `PASSED` 与 `FAILED` 之和，凡出现「已判定用例数」字样处一律等同此定义，不得改用其他分母。** 报告与趋势统一输出 `totalCount`（用例总数）、`decidableCount`（可判定数）、`passRate = PASSED / decidableCount`、`coverageRate = decidableCount / totalCount` 与 `outcomeCounts`（五态计数），比例取值 `0`–`1`，`decidableCount` 为 `0` 时两个比例均返回 `null` 而非 `0`。复核只接受待复核的记录，完成后的判定作为历史证据，并同步修正 `decidableCount`。首期常规 Agent 回归对照固定 `benchmarkSuiteId`、语料、目标模型部署、生成参数、运行配置、评分和评审模型，按 `benchmarkCaseId` 比较论文 Agent 的两个发布版本；模型对照固定 Agent、`benchmarkSuiteId`、运行配置与评分器，把目标模型部署作为唯一变化维度。条件或可判定用例集合有差异时返回差异详情，汇总通过率变化仅对可比运行提供，并把 Agent 改进与模型差异区分展示。
 
 ## Benchmark 图表数据
 
 | 图表 | 数据接口 | 字段 |
 | --- | --- | --- |
-| 历史趋势 | `GET /api/v1/admin/benchmark-metrics/trend`，传 `agentKey`、`benchmarkSuiteId`、时间范围与可选分页游标 | 每个已完成运行的 `runId`、`completedAt`、`agentReleaseId`、`passRate`、`coverageRate`、可判定数、总数与评测条件分组标识。按完成时间排序。 |
+| 历史趋势 | `GET /api/v1/admin/benchmark-metrics/trend`，传 `agentKey`、`benchmarkSuiteId`、可选 `modelDeploymentId`、`comparisonScopeKey`、时间范围与分页游标 | 每个已完成运行的 `runId`、`completedAt`、`agentReleaseId`、`modelDeploymentId`、模型展示名称、修订/指纹状态、`comparisonScopeKey`、`passRate`、`coverageRate`、可判定数与总数。按完成时间排序。 |
 | 运行结果分布 | 运行报告接口 | `outcomeCounts` 按五类逐例状态统计，合计等于同一报告的用例总数。 |
 | 回归差异 | 版本对照接口 | `diffCounts` 包含改善、退化、持平、不可比总数，按整个对照计算。逐例分页和差异筛选不会改变总数。 |
 
-比例使用 `0` 到 `1`。分母为零时比例返回 `null`。趋势中评测条件分组不同的运行由前端分开呈现。三个接口沿用 Benchmark 管理权限。
+比例使用 `0` 到 `1`。分母为零时比例返回 `null`。趋势中 `comparisonScopeKey` 不同的运行由前端分开呈现；模型对照可并排显示相同 Agent 与评测集下的不同模型序列，但不得连接成单一 Agent 改进曲线。三个接口沿用 Benchmark 管理权限。
 
 ## 回答评价与反馈审核
 
@@ -209,12 +221,12 @@ React 通过本机 Host 保存和更新评价，Host 记录用户确认分享的
 
 | 方法与路径 | 请求 | 响应 |
 | --- | --- | --- |
-| `POST /api/v1/admin/rsi-experiments` | 基线发布 ID、固定的训练集、验证集、独立测试集版本、允许改动的范围及预算 | 实验 ID 和状态。逻辑用例 ID 跨集合重复时拒绝创建并指出重复项 |
+| `POST /api/v1/admin/rsi-experiments` | 基线发布 ID、固定的目标 `modelDeploymentId`、生成参数、运行配置、评分器、训练集、验证集、独立测试集版本、允许改动的范围及预算 | 实验 ID 和状态。逻辑用例 ID 跨集合重复时拒绝创建并指出重复项；目标模型或评分器不可用时返回 `422 MODEL_DEPLOYMENT_UNAVAILABLE` |
 | `GET /api/v1/admin/rsi-experiments` | 分页及实验状态 | 实验记录、当前轮次和状态 |
-| `GET /api/v1/admin/rsi-experiments/{id}` | 实验 ID | 迭代记录、候选差异及独立测试结果 |
+| `GET /api/v1/admin/rsi-experiments/{id}` | 实验 ID | 冻结目标模型与评分条件、优化器资源、迭代记录、候选差异及独立测试结果 |
 | `POST /api/v1/admin/rsi-experiments/{id}/cancel` | 实验 ID、中止理由 | `CANCELLING` 或 `CANCELLED`，附已跑轮次、候选与证据的保留说明；中断后不自动续跑 |
 | `PUT /api/v1/admin/agents/{agentKey}/active-release` | 通过发布检查的 `releaseId` 及理由 | 新会话的签名发布版本及操作记录，客户端刷新并完成验签后生效 |
 
-创建实验时，改动范围限于 Target 授权的论文 Agent 行为 Prompt 和指定 Skill，可选择其中一类或两类。候选差异随迭代记录查询。实验状态为 `QUEUED`、`RUNNING`、`INDEPENDENT_TESTING`、`COMPLETED`、`COMPLETED_INCOMPLETE_TEST`、`BUDGET_EXHAUSTED`、`CANCELLING`、`CANCELLED`、`FAILED`；晋级判定须同时满足可比、覆盖率不降、原通过题零退化与通过率严格提高，结论写入每轮的 `selectorReason`。[首期优化范围](../../design.md#首期优化范围)
+创建实验时，改动范围限于 Target 授权的论文 Agent 行为 Prompt 和指定 Skill，可选择其中一类或两类。目标模型部署、生成参数、运行配置、评分器和评审模型在实验创建时冻结，同一实验的父版本、候选、验证和独立测试不得切换这些条件。Proposer、Reflection 或其他优化器模型记录为实验资源，不替代目标模型。候选差异随迭代记录查询。实验状态为 `QUEUED`、`RUNNING`、`INDEPENDENT_TESTING`、`COMPLETED`、`COMPLETED_INCOMPLETE_TEST`、`BUDGET_EXHAUSTED`、`CANCELLING`、`CANCELLED`、`FAILED`；晋级判定须同时满足可比、覆盖率不降、原通过题零退化与通过率严格提高，结论写入每轮的 `selectorReason`。[首期优化范围](../../design.md#首期优化范围)
 
 本机 Host 与云端执行流见[本机和云端接口设计](../../design.md#本机和云端接口)。接口持久化的表、字段、类型、comment、审计字段和流水表例外见[数据库设计](database-design.md)。整体验收后，将本章归并至 `openspec/development/agent-access/api.md`，并按验收通过的实现更新端口与接口契约。

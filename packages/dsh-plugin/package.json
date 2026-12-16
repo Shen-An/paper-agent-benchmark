@@ -3,22 +3,23 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Stage 1 DSH Cordis plugin providing Benchmark console and Paper Agent workspace static previews.",
+  "description": "Stage 1 DSH Cordis plugin providing Benchmark console and Paper Agent three-pane workspace workbench.",
   "engines": {
     "node": ">=22.0.0"
   },
   "main": "./index.js",
   "exports": {
     ".": "./index.js",
-    "./client": "./src/client/index.js"
+    "./client": "./dist/client.js"
   },
   "files": [
     "index.js",
     "cordis.patch.yml",
-    "src/client/index.js"
+    "dist/client.js"
   ],
   "scripts": {
-    "check": "node --check index.js && node --check src/client/index.js",
+    "build": "node scripts/build-client.mjs",
+    "check": "node --check index.js && node --check dist/client.js && node --check scripts/build-client.mjs && node --check src/client/index.js && node --check src/client/styles.js && node --check src/client/benchmark-data.js && node --check src/client/benchmark-console.js && node --check src/client/workspace-samples.js && node --check src/client/workspace-workbench.js",
     "test": "node --test tests/plugin.test.mjs"
   },
   "dsh": {
