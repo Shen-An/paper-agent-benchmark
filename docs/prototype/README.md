@@ -44,7 +44,7 @@ benchmark-console.html?page=overview|cases|suites|runs|report|rsi
 | --- | --- | --- |
 | 是什么 | 可复跑题的共享池，独立于任何评测集 | 某个用途下的一组**冻结清单** |
 | 生命周期 | 用例以稳定 `caseKey` 归组，每条可审核记录有自己的 `benchmarkCaseId` 和 `versionNo` | 选定已审核用例业务记录后发布，发布记录不可改 |
-| 谁引用谁 | 一条用例业务记录可被多个评测集业务记录同时引用（C-1031 同时在 12-03 与 11-20 里） | 通过 `benchmark_suite_case` 引用「`benchmarkCaseId` + 顺序」 |
+| 谁引用谁 | 一条用例业务记录可被多个评测集业务记录同时引用（C-1031 同时在 12-03 与 11-20 里） | 通过 `benchmark_suites.case_ids` 有序 JSON 引用「`benchmarkCaseId` + 顺序」 |
 | 改动影响 | 改用例 → 新业务记录和新 `benchmarkCaseId`，旧记录仍在旧评测集里有效 | 修改评测集 → 新业务记录和新 `benchmarkSuiteId`，原运行仍指向旧快照 |
 
 对应接口：`POST /api/v1/admin/benchmark-suites/{benchmarkSuiteId}/versions` 的入参是「同一修订内**有序的已审核 `benchmarkCaseId`**」，返回新的 `benchmarkSuiteId`；

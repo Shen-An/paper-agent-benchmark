@@ -147,7 +147,7 @@ Benchmark 面板经 DSH 本机 Host 访问下列平台管理接口。UI 发送�
 | `POST /api/v1/admin/benchmark-cases/{benchmarkCaseId}/submit` | 用例业务记录 ID | `IN_REVIEW` |
 | `PUT /api/v1/admin/benchmark-cases/{benchmarkCaseId}/review` | `decision`、`reason` | `APPROVED` 或 `CHANGES_REQUESTED` |
 
-`kind` 为 `QA` 或 `TASK`。问答预期记录参考要点和引用规则，执行预期记录产物类型、必填字段和通过条件。退回需记录理由。`benchmarkCaseId` 始终指向一条具体的不可变用例业务记录，以 `caseKey + versionNo` 标识；评测集和运行直接固定该 ID，不另设对外版本记录 ID。编辑草稿使用 `PUT`，编辑已审核记录返回 `409 CASE_VERSION_LOCKED`，修改已审核内容必须通过 `POST .../versions` 创建新业务记录。
+`kind` 为 `QA`、`CITATION_CHECK` 或 `TASK`（`CITATION_CHECK` 表示引用核查类问答）。问答预期记录参考要点和引用规则，执行预期记录产物类型、必填字段和通过条件。退回需记录理由。`benchmarkCaseId` 始终指向一条具体的不可变用例业务记录，以 `caseKey + versionNo` 标识；评测集和运行直接固定该 ID，不另设对外版本记录 ID。编辑草稿使用 `PUT`，编辑已审核记录返回 `409 CASE_VERSION_LOCKED`，修改已审核内容必须通过 `POST .../versions` 创建新业务记录。
 
 ## Benchmark 评测集与发布
 
@@ -215,7 +215,7 @@ Benchmark 面板经 DSH 本机 Host 访问下列平台管理接口。UI 发送�
 | `GET /api/v1/admin/feedback` | 分页及审核状态 | 可审核反馈及授权范围内的证据，含该条回答的 `modelMode`／`modelProvider`／`modelId` |
 | `POST /api/v1/admin/feedback/{id}/benchmark-case` | 脱敏后的输入、来源与验收条件 | 待审核用例及版本 ID |
 
-React 通过本机 Host 保存和更新评价，Host 记录用户确认分享的范围，再向云端提交评价元数据。用户可以只提交评价和版本信息。客户端在共享原因或证据前展示将发送的内容。**模型归因三元组由客户端从 `local_message_meta` 取实际值强制提交，不信任 UI 传入**；缺失或与本机记录不一致时本机拒绝提交并返回 `422 INVALID_MODEL_ATTRIBUTION`。云端以账户、来源设备和回答标识定位当前评价，提交重试按设备及 `clientOpId` 去重。管理员只可读取许可范围内的证据，并在审核页区分「标准网关模型」与「用户自选非标模型」，避免把非标模型的失败计入同一条版本归因曲线。
+React 通过本机 Host 保存和更新评价，Host 记录用户确认分享的范围，再向云端提交评价元数据。用户可以只提交评价和版本信息。客户端在共享原因或证据前展示将发送的内容。**模型归因三元组由客户端从 `local_message_meta` 取实际值强制提交，不信任 UI 传入**；缺失或与本机记录不一致时本机拒绝提交并返回 `422 INVALID_MODEL_ATTRIBUTION`。云端以账户、来源设备和回答标识定位当前评价，提交重试按设备及 `clientOpId` 去重。管理员只可读取许可范围内的证据，并在审核页区分「标准网关模型」与「用户自选非标模型」，避免把非标模型的失败计入同一条版本归因曲线。用户撤销共享时，平台将反馈置为 `REVOKED`、写入 `revokedAt`，不再返回 `evidence_excerpt`，本机原始记录保留。
 
 ## RSI 实验与 Agent 版本采用
 
@@ -223,10 +223,12 @@ React 通过本机 Host 保存和更新评价，Host 记录用户确认分享的
 | --- | --- | --- |
 | `POST /api/v1/admin/rsi-experiments` | 基线发布 ID、固定的目标 `modelDeploymentId`、生成参数、运行配置、评分器、训练集、验证集、独立测试集版本、允许改动的范围及预算 | 实验 ID 和状态。逻辑用例 ID 跨集合重复时拒绝创建并指出重复项；目标模型或评分器不可用时返回 `422 MODEL_DEPLOYMENT_UNAVAILABLE` |
 | `GET /api/v1/admin/rsi-experiments` | 分页及实验状态 | 实验记录、当前轮次和状态 |
-| `GET /api/v1/admin/rsi-experiments/{id}` | 实验 ID | 冻结目标模型与评分条件、优化器资源、迭代记录、候选差异及独立测试结果 |
+| `GET /api/v1/admin/rsi-experiments/{id}` | 实验 ID | 冻结目标模型与评分条件、优化器资源、执行状态、采用状态、迭代记录、候选差异及独立测试结果 |
 | `POST /api/v1/admin/rsi-experiments/{id}/cancel` | 实验 ID、中止理由 | `CANCELLING` 或 `CANCELLED`，附已跑轮次、候选与证据的保留说明；中断后不自动续跑 |
 | `PUT /api/v1/admin/agents/{agentKey}/active-release` | 通过发布检查的 `releaseId` 及理由 | 新会话的签名发布版本及操作记录，客户端刷新并完成验签后生效 |
 
-创建实验时，改动范围限于 Target 授权的论文 Agent 行为 Prompt 和指定 Skill，可选择其中一类或两类。目标模型部署、生成参数、运行配置、评分器和评审模型在实验创建时冻结，同一实验的父版本、候选、验证和独立测试不得切换这些条件。Proposer、Reflection 或其他优化器模型记录为实验资源，不替代目标模型。候选差异随迭代记录查询。实验状态为 `QUEUED`、`RUNNING`、`INDEPENDENT_TESTING`、`COMPLETED`、`COMPLETED_INCOMPLETE_TEST`、`BUDGET_EXHAUSTED`、`CANCELLING`、`CANCELLED`、`FAILED`；晋级判定须同时满足可比、覆盖率不降、原通过题零退化与通过率严格提高，结论写入每轮的 `selectorReason`。[首期优化范围](../../design.md#首期优化范围)
+实验分别保存执行状态（`executionStatus`：`QUEUED`、`RUNNING`、`INDEPENDENT_TESTING`、`COMPLETED`、`COMPLETED_INCOMPLETE_TEST`、`BUDGET_EXHAUSTED`、`CANCELLING`、`CANCELLED`、`FAILED`）和采用状态（`adoptionStatus`：`NONE`、`CANDIDATE_READY`、`ADOPTED`、`ROLLED_BACK`、`SUPERSEDED`）；响应中的 `status` 在进入采用阶段后采用 `adoptionStatus`，否则采用 `executionStatus`。
 
-本机 Host 与云端执行流见[本机和云端接口设计](../../design.md#本机和云端接口)。接口持久化的表、字段、类型、comment、审计字段和流水表例外见[数据库设计](database-design.md)。整体验收后，将本章归并至 `openspec/development/agent-access/api.md`，并按验收通过的实现更新端口与接口契约。
+创建实验时，改动范围限于 Target 授权的论文 Agent 行为 Prompt 和指定 Skill，可选择其中一类或两类。目标模型部署、生成参数、运行配置、评分器和评审模型在实验创建时冻结，同一实验的父版本、候选、验证和独立测试不得切换这些条件。Proposer、Reflection 或其他优化器模型记录为实验资源，不替代目标模型。候选差异随迭代记录查询。执行状态为 `QUEUED`、`RUNNING`、`INDEPENDENT_TESTING`、`COMPLETED`、`COMPLETED_INCOMPLETE_TEST`、`BUDGET_EXHAUSTED`、`CANCELLING`、`CANCELLED`、`FAILED`；晋级判定须同时满足可比、覆盖率不降、原通过题零退化与通过率严格提高，结论写入每轮的 `selectorReason`。[首期优化范围](../../design.md#首期优化范围)
+
+本机 Host 与云端执行流见[本机和云端接口设计](../../design.md#本机和云端接口)。接口对应的表、字段和关系见[数据库设计](../../../../../docs/design/database-design.md)。整体验收后，将本章归并至 `openspec/development/agent-access/api.md`，并按验收通过的实现更新端口与接口契约。

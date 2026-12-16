@@ -60,23 +60,23 @@ DSH 以官方 `dsh-v0.2.2-rc.5` 为源码和宿主联调基线。该版本的源
 
 ### 本机持久化与云端数据库
 
-- DSH 默认使用 `dsh-session-persistence-jsonl` 将会话事件保存在 `DSH_HOME/sessions`，应用通过锁定的 SDK 和原工作路径恢复。DSH 另有 SQLite 会话 provider，采用它需要单独验证迁移和恢复。首期保留原生 JSONL，本机应用 SQLite 保存工作空间、任务、文件摘要、会话映射、反馈草稿和最小上传状态。文件正文保存在账户专属文件目录。Agent 侧目前没有需要独立部署 PostgreSQL 的事务数据。[默认 profile](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/bundle/base/cordis.patch.yml) · [SQLite 会话 provider](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/session/session-persistence-sqlite/README.md) · [DSH SDK](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/python/sdk/README.md)
-- SQLite 采用事务和单一写入方，启用 WAL 时用 SQLite 备份机制或停写后做一致快照。客户端更新按 schema 版本执行迁移，迁移前备份。DSH 会话目录按原 profile 和路径单独恢复。云端不保存工作区投影或跨设备副本。
-- 云端 MySQL 使用原有编号 SQL 交付方式。客户端和服务器分别管理数据库版本。完整运行上下文只在本机恢复；设备损坏仅通过本机备份恢复。
-- 云端 MySQL 与本机 SQLite 的表、字段、类型、comment、审计字段和流水表例外详见[数据库设计](development/agent-access/database-design.md)。
+- DSH 默认使用 `dsh-session-persistence-jsonl` 将会话事件保存在 `DSH_HOME/sessions`，应用通过锁定的 SDK 和原工作路径恢复。首期保留原生 JSONL；工作区、文件、任务和会话由 DSH/宿主管理，不新增本机 SQLite 表。Agent 侧目前没有需要独立部署 PostgreSQL 的事务数据。[默认 profile](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/bundle/base/cordis.patch.yml) · [DSH SDK](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/python/sdk/README.md)
+- DSH 会话目录按原 profile 和路径单独恢复；云端不保存工作区投影或跨设备副本。后续如在本机新增 SQLite 表，再按实际字段补充迁移、WAL 和备份策略。
+- 云端使用 MySQL 8.4，客户端和服务器分别管理数据库版本。完整运行上下文只在本机恢复；设备损坏仅通过本机备份恢复。
+- 云端 MySQL 的首期 12 张表、字段、索引和不建表边界详见[数据库设计](../../../docs/design/database-design.md)。
 
 ### 数据归属与 MySQL 模型
 
 | 数据 | 主要存放位置 | 隔离与保留 |
 | --- | --- | --- |
-| 账户、角色与设备 | 云端 MySQL `user_account`、`client_device`、`auth_session` | `user_account.role_code` 保存每账户唯一的 `USER` 或 `ADMIN` 角色；平台只给设备会话绑定账户。设备凭据由 Host 保管，Windows 用系统凭据存储，Linux 用系统密钥环或当前用户权限独占存储。 |
-| 语料与 Agent 发布 | MySQL `agent_registration`、`agent_release`、`agent_release_item`、`corpus_source`、`corpus_revision`、`paper_source`；S3 与本地缓存 | 每个发布记录固定 Skill/Prompt 授权项，并在发布元数据中固定允许语料与默认语料。客户端按版本、内容摘要及授权下载，本地缓存快照。 |
-| 模型部署与评分资源 | MySQL `model_deployment`、`evaluator_version`；对象存储保存可选清单元数据 | `model_deployment` 冻结供应方、模型标识、部署修订或权重指纹、访问模式、生成参数和端点策略。修改任一字段创建新快照；无法取得固定修订时标记不可完全复现。评审模型作为评分条件单独登记，RSI 优化器资源另记于实验记录。 |
-| 用户会话与任务 | 设备 SQLite、DSH home、工作空间文件目录 | 保留消息、引用、任务状态、文件 ID、完整本机产物和原会话映射。云端没有对应工作区或跨设备副本，原设备继续持有完整历史。 |
-| 反馈与已共享证据 | MySQL `answer_feedback`、`feedback_evidence`、对象存储 | 按用户、来源设备和回答标识记录评价与版本归因。用户可只提交评价和版本信息，正文或文件证据必须逐项确认。 |
-| Benchmark、RSI 与审计 | MySQL `benchmark_case`、`benchmark_suite`、`benchmark_suite_case`、`benchmark_run`、`benchmark_case_result`、`benchmark_baseline`、`rsi_experiment`、`rsi_round`、`agent_candidate`、`operation_audit`，S3 | 用例和评测集每次修改新增不可变业务记录，分别以 `业务键 + version_no` 标识；发布后冻结。运行固定 Agent 发布、目标模型部署、运行配置、评分器及可比作用域，基线按该作用域分别保存。逐例结果按运行、固定用例记录及执行尝试去重，工件保留摘要、读权限、实际运行版本和证据用途。 |
+| 账户、角色与设备 | 云端 MySQL `users`；设备凭据由 Host 保管 | `users.role` 保存 `USER` 或 `ADMIN`；登录会话和设备凭据由认证层与宿主管理，不建业务表。 |
+| 语料与 Agent 发布 | 云端 MySQL `agents`、`agent_releases`；引用行保存 `corpus_rev` 字符串 | 发布版本按 Agent 登记，当前版本记在 `agents.active_release_id`；签名清单、摘要、能力和签名随 `agent_releases` 保存。首期不单独建语料表。 |
+| 模型部署与评分资源 | 云端 MySQL `model_deployments`；运行与基线保存 `evaluator_version` 字符串 | 模型部署冻结供应方、模型标识、访问模式、修订/指纹、生成参数和端点策略，修改产生新行；评审和优化器资源按实际需要记录，不预建目录表。 |
+| 用户会话与任务 | DSH home、工作空间文件目录；云端不建表 | 消息、引用、任务、文件和产物保留在本机，云端不保存工作区映射或跨设备副本；首期不新增本机 SQLite 表。 |
+| 反馈与已共享证据 | 云端 MySQL `feedback` | 一条反馈保存脱敏问题、摘要、证据文本、来源和版本/模型归因；用户可只提交评价和版本信息，附件上传接入时再增加对象存储。 |
+| Benchmark、RSI 与审计 | 云端 MySQL `benchmark_cases`、`benchmark_suites`、`benchmark_runs`、`benchmark_results`、`benchmark_baselines`、`rsi_experiments`、`rsi_rounds`；操作人记在各业务行 | 用例、评测集和运行不可变；评测集成员以 `case_ids` 有序 JSON 冻结；运行指标由逐例结果计算；基线按可比作用域保存一行；RSI 每轮明细保存在 `rsi_rounds`；首期不单建审计表和运行尝试/事件表。 |
 
-本机生成 UUID 并以设备和账户绑定身份，云端使用 UUID 与非机密摘要对齐来源。时间使用 UTC 和数据库事务顺序。反馈按 `userId + sourceDeviceId + messageId` 去重；同一 `clientOpId` 同内容重复提交返回原记录，异内容返回冲突。证据对象先暂存，核对摘要、归属和大小后再发布元数据。撤销证据后停止访问正文和对象。本机任务状态和进度事件序号以本地 SQLite 为准，云端只记录评测运行进度，不接收本机任务事件。
+时间使用 UTC。所有普通业务表统一包含 `created_at`、`updated_at`、`deleted_at`；仅后续新增纯追加流水表可按流水表例外不设后两者。反馈按 `user_id + source_device_id + source_message_id` 去重，`client_op_id` 负责重试幂等；各业务行保存 `author_id`/`created_by`/`set_by` 等操作人。本机任务状态和进度事件由本机/DSH 维护，云端只记录评测运行状态。
 
 ### 页面入口和角色权限
 
@@ -125,7 +125,7 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 
 一次评测运行采用不可变的五类身份：`agentReleaseId`（Agent 制品与 Prompt/Skill）、`modelDeploymentId`（被测目标模型及生成参数）、`benchmarkSuiteId`（用例、语料、评分规则和评审资源）、`runtimeProfileDigest`（DSH、镜像、工具权限及沙箱配置）和 `evaluatorVersionId`（执行判分逻辑）。清单同时记录实际解析出的模型供应方、模型标识、部署修订或权重指纹、`modelMode` 与用量，不能只保存可漂移的模型别名。
 
-`model_deployment` 是独立于 Agent 发布版本的不可变快照。至少固定供应方、请求模型标识、实际部署修订或权重指纹、访问模式（平台网关、本机端点或 BYOK）、生成参数、端点白名单和登记时间，并计算稳定的 `modelFingerprint`。任一字段变化产生新 ID；无法取得修订或权重指纹时保存 `revisionStatus=UNPINNED`，在运行、对照和图表中持续提示结果不可完全复现。平台、本机端点和评测执行器中的生产模型都应引用登记快照；测试桩可以使用专门登记的测试部署。
+`model_deployments` 是独立于 Agent 发布版本的不可变快照。首期固定供应方、请求模型标识、访问模式（平台网关、本机端点或 BYOK）、部署修订标签、可复现状态与指纹、生成参数、端点策略和登记时间；修改已存字段产生新 ID，无法取得固定修订时标记 `UNPINNED`，在运行、对照和图表中持续提示结果不可完全复现。平台、本机端点和评测执行器中的生产模型都应引用登记快照；测试桩可以使用专门登记的测试部署。
 
 模型有三种互不混淆的角色：
 
@@ -198,7 +198,7 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 | 结果与回归对照 | 查看 Agent、目标模型名称与修订/指纹、运行配置、通过率、覆盖率、耗时和逐例证据。将已完成运行设为相同可比作用域下的基线，再与另一运行对照，查看改善、退化、持平与不可比项；可从模型矩阵入口对照两个模型部署。 |
 | 反馈与 RSI | 审核点踩并整理出可单独执行的用例。从已发布评测集发起 RSI、查看迭代与独立测试，再决定是否采用或回退 Agent 版本。 |
 
-- **用例、评测集和基线数据。** `benchmark_case` 的每条业务记录保存稳定 `case_key`、递增 `version_no`、审核状态、来源和评分规则；修改时新增一条记录，不另设版本表。`benchmark_suite` 同样以 `suite_key + version_no` 冻结一组有序的 `benchmark_suite_case` 成员，并固定语料修订、评分规则及评审资源。使用 `benchmark_baseline` 记录同一 `(agent_key, benchmark_suite_id, model_deployment_id, runtime_profile_digest, evaluator_version_id)` 可比作用域下的当前基线运行、选择人和时间，变更记录进入 `operation_audit`。历史对照继续通过具体运行 ID 复查。
+- **用例、评测集和基线数据。** `benchmark_cases` 每行是一个不可变用例版本，以 `case_key + version` 唯一；修改已审核内容新增版本行（如 `C-1031@v4`），不另设版本表。`benchmark_suites` 以 `case_ids` 有序 JSON 冻结成员，并固定语料修订；发布新成员或顺序创建新评测集 ID。`benchmark_runs` 保存冻结配置与 `frozen_manifest_json`，`benchmark_results` 保存逐例证据和复核信息；`benchmark_baselines` 按 `(agent_key, suite_id, model_deployment_id, runtime_profile_digest, evaluator_version)` 保存当前基线运行、选择人和时间；`rsi_rounds` 保存 RSI 每轮候选、差异和选择理由。历史对照继续通过具体运行 ID 复查，首期不单建审计表。
 - **受理、复跑和取消。** 提交时保存运行清单，记录 AgentBundle、镜像、`modelDeploymentId`、实际模型解析结果与指纹、生成参数、语料、评测集、规则、评审器版本、权限和预算。运行状态包括排队、执行、待评分复核、完成、故障、取消中和已取消。取消保留已提交的逐例结果，未执行项标为未完成。复跑复制原清单并关联原运行；依赖已失效时返回具体依赖及处置结果。
 - **执行与评分。** 评测执行器在 Docker 沙箱内启动固定版本的 DSH，每次执行使用独立工作目录。问答按参考要点和引用支撑性评分，执行按任务终态和产物规则评分。需要人工复核的用例先显示待复核，复核保存判定、理由、操作者和证据。完成后的结果与运行清单保留供历史查询。
 - **指标与比较。** 通过率使用可判定用例为分母，覆盖率使用**可判定用例数**除以用例总数（可判定固定为 `PASSED` + `FAILED`，不含 `INFRA_ERROR`、`PENDING_REVIEW`、`NOT_RUN`；凡文档中出现「已判定用例数」一律指此数，不得改用其他分母）。运行异常、待复核与未完成分别显示，分母为零时标明无可用结果。论文 Agent 的版本回归固定 `benchmarkSuiteId`、目标模型部署、生成参数、语料、评分、覆盖和外部执行条件；模型对照固定 Agent、`benchmarkSuiteId`、运行配置和评分器，只变化目标模型部署。逐例按 `benchmarkCaseId` 匹配，同时展示被测发布及模型快照。覆盖是否一致按可判定用例集合比较。条件不同或集合不一致时展示具体差异和变化维度，仅在可比时展示汇总通过率变化。不同评测集或不同 Agent 改进曲线的指标分别呈现，不把不同模型的运行连接成单一提升曲线。
