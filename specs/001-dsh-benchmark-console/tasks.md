@@ -25,16 +25,21 @@
 
 - [X] T007 已在 `openspec/changes/paper-agent-benchmark-platform/breakdown.md` 的 R01 条目记录实测 DSH `0.2.2-rc.5` 版本、插件提交 `a909208124`、`--dump-config` 结果、浏览器实机验收与零控制台报错结论（四张亮/暗截图随阶段 1 PR 附带）。 [OpenSpec 拆分表](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md#子需求与实施依赖)
 
+## Phase 5 · 模型选择与结果展示增量
+
+- [X] T008 [US1] 在 `NewRunModal` 中把模型端口自由文本改为演示模型部署下拉选择，提交时传入 `modelDeploymentId`、`displayName`、`modelId` 和 `revisionLabel`；同步扩展会话假数据、模型筛选和重跑复制逻辑，覆盖 FR-002。
+- [ ] T009 [US1] 在评测运行表和结果详情显示模型名称、模型标识及修订/指纹标识，并让对照摘要明确当前所选运行的模型条件。自动化实现与 `npm run check`、`node --test` 已通过，DSH Web 页面点击与截图复验待完成；通过后更新 R01 状态并记录新插件提交。
+
 ## Dependencies & Execution Order
 
 ```mermaid
 flowchart LR
     T001 --> T003
     T002 --> T003
-    T003 --> T004 --> T005 --> T006 --> T007
+    T003 --> T004 --> T005 --> T006 --> T007 --> T008 --> T009
 ```
 
-T001 准备 DSH 临时环境，T002 检查插件制品，两项可并行。T004 与 T005 同改 `packages/dsh-plugin/src/client/index.js`，按顺序完成。Windows 载体冒烟按 OpenSpec Task 1.0 执行，可与 R01 并行。 [Windows 验收指南](quickstart.md#windows-载体冒烟) · [OpenSpec 父任务](../../openspec/changes/paper-agent-benchmark-platform/tasks.md#1-客户端载体验证与平台接入)
+T001 准备 DSH 临时环境，T002 检查插件制品，两项可并行。T004 与 T005 同改 `packages/dsh-plugin/src/client/index.js`，按顺序完成。T008 与 T009 是模型选择与结果展示的增量，完成后需要撤回并重建 R01 的完整验收证据。Windows 载体冒烟按 OpenSpec Task 1.0 执行，可与 R01 并行。 [Windows 验收指南](quickstart.md#windows-载体冒烟) · [OpenSpec 父任务](../../openspec/changes/paper-agent-benchmark-platform/tasks.md#1-客户端载体验证与平台接入)
 
 ## Implementation Strategy
 

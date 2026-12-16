@@ -4,11 +4,11 @@
 
 **Created** 2026-12-09
 
-**Status** 待实现（`a909208124` 已验证的旧前台为「标题 + 问答占位」；本规格的三段式工作台与工作区选择尚未实现）
+**Status** 已验证（DSH Web `0.2.2-rc.5` 实机通过：独立侧栏入口 `论文工作空间`、三段式工作台、双向定位高亮、收起/最大化对话区、工作区切换与明暗主题联动均已核验）
 
 **关联变更** `paper-agent-benchmark-platform / R02`
 
-阶段 1 在 R01 的同一插件包（`packages/dsh-plugin/src/client/index.js`）中添加论文 Agent 前台预览。前台是一个三段式工作台：左侧是文件树与论文的 LaTeX 源码，右侧显示渲染结果，下方是带工作区选择的聊天框。由同一 `AppShell` 主面板实例通过宿主 React `useState` 管理 `benchmark` / `workspace` 视图切换，并复用 DSH `--dsw-alias-*` 主题与字体变量。[R01 规格](../001-dsh-benchmark-console/spec.md) · [插件 Browser 入口](../../packages/dsh-plugin/src/client/index.js) · [阶段 1 设计](../../docs/design/phase1-dsh-benchmark-plugin.md)
+阶段 1 在 R01 的同一插件包（`packages/dsh-plugin/`）中新增独立侧栏入口 **`论文工作空间`**（`sidebar.panellist.id` 与 `main.key` 均为 `paper-workspace-workbench`），与 `Benchmark · 维护台`（`paper-benchmark-preview`）在宿主侧栏并列切换，而非挤在同一个页面内切换。前台采用三段式工作台：上方左侧是文件树与带行号的 LaTeX 源码，上方右侧显示静态渲染占位，下方是带工作区选择的聊天框，支持回答与文档双向定位、对话区收起/最大化及高度拖动，并复用 DSH `--dsw-alias-*` / `--ds-font-family-code` 主题与字体变量。[R01 规格](../001-dsh-benchmark-console/spec.md) · [插件源码入口](../../packages/dsh-plugin/src/client/index.js) · [阶段 1 设计](../../docs/design/phase1-dsh-benchmark-plugin.md)
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -66,7 +66,7 @@
 
 ### Functional Requirements
 
-- **FR-001** 同一个插件必须提供论文 Agent 前台与 Benchmark 后台的页面选择，两个页面共用 R01 的侧栏入口和主面板。
+- **FR-001** 同一个插件必须在宿主侧栏 `sidebar.panellist` 注册 `Benchmark · 维护台`（`paper-benchmark-preview`）与 `论文工作空间`（`paper-workspace-workbench`）两个独立入口及对应 `main` 面板，通过宿主侧栏选项直接切换两页，并在插件会话内存中保持各自页面状态。
 - **FR-002** 论文 Agent 前台必须采用三段式布局：上方左侧为 LaTeX 源码区（内含文件树与带行号的源码两栏），上方右侧为渲染结果区，下方为聊天框。三段同时可见，不互相遮挡。
 - **FR-003** LaTeX 源码区必须显示随包交付的 `.tex` 样例源码，保留换行与缩进，可滚动；阶段 1 不提供编辑、保存或写回文件。
 - **FR-004** 渲染结果区必须显示与源码样例对应的静态排版预览，并明确标注为占位渲染、未经过 LaTeX 编译；阶段 1 不引入 TeX 引擎或编译链路。
@@ -82,7 +82,7 @@
 
 ### Key Entities
 
-- **当前视图**：`benchmark` 或 `workspace`，保存在主面板实例内存中。
+- **双侧栏面板入口**：宿主 `sidebar.panellist` 与 `main` 注册的两对独立条目（`paper-benchmark-preview` 与 `paper-workspace-workbench`），跨面板状态保存在插件会话内存 `sessionStore` 中。
 - **工作区选项**：来自宿主工作区列表的标识、标题与路径；阶段 1 只用于展示与切换，不涉及本机目录读写。
 - **论文样例**：随包交付的 LaTeX 源码文本与对应的渲染占位内容。
 - **文件树样例**：随包交付的目录与文件条目（`.tex`、`.bib`、图片、样式），每个工作区一份，用于展示当前文件与选中态。
@@ -92,7 +92,7 @@
 
 ### Measurable Outcomes
 
-- **SC-001** 在一次本机 DSH Web 会话中，从宿主界面先打开前台再打开后台，两页都显示对应内容；前台打开时 LaTeX 区（含文件树与行号）、渲染区、聊天框三块同时可见，覆盖 FR-001 至 FR-005、FR-010、FR-011。
+- **SC-001** 在一次本机 DSH Web 会话中，从宿主侧栏先打开 `论文工作空间` 再切换到 `Benchmark · 维护台`，两页都显示对应内容；前台打开时 LaTeX 区（含文件树与行号）、渲染区、聊天框三块同时可见，覆盖 FR-001 至 FR-005、FR-010、FR-011。
 - **SC-002** 在同一次会话中，通过底部选择器切换到一个不同的工作区后，LaTeX 区与渲染区内容发生变化，覆盖 FR-006。
 - **SC-003** 宿主只注册一个工作区或工作区列表加载失败时，前台仍显示默认样例与状态提示，页面不空白，覆盖 FR-007。
 - **SC-004** 切换宿主主题或字体后，前台的三块区域与选择控件随之更新，且当前工作区选择不丢失，覆盖 FR-009。
@@ -101,7 +101,7 @@
 ## Assumptions
 
 - 复用 R01 已装载的插件和本机测试 Host。[OpenSpec 父需求](../../openspec/changes/paper-agent-benchmark-platform/specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览)
-- 插件提交 `a909208124` 已在 DSH Web `0.2.2-rc.5` 实机验证旧前台（工作空间标题 + 问答占位）的前后台双向切换、明暗主题联动与零控制台报错；本规格改版后需按 SC-001 至 SC-004 重新验收。
+- 插件提交 `920645f97f` 已在 DSH Web `0.2.2-rc.5` 实机完成双侧栏独立面板、三段式论文工作台、双向定位高亮、收起/最大化对话区、工作区切换与明暗主题联动验证，覆盖 SC-001 至 SC-005。
 - 阶段 1 的渲染结果是静态排版占位，不代表真实 LaTeX 编译产物；真实编译、编辑与写回文件在后续阶段交付。
 - 宿主工作区列表由宿主自身注册，前台只读取列表，不创建、重命名或删除工作区。
 - 工作区切换只改变页面上展示的样例内容，不读取该工作区目录下的真实论文文件。
