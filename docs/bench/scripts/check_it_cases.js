@@ -72,9 +72,14 @@ raw.forEach((line, i) => {
   if (c.suite !== 'I') bad(`${at} suite 应为 I`);
 
   const tp = c.targetPapers || [];
+  const primaries = tp.filter(p => p.role === 'primary');
+  if (primaries.length !== 1) bad(`${at} 目标池应有且仅有 1 篇 primary，实际 ${primaries.length}`);
   tp.forEach((p, pi) => {
     const mechs = p.targetMechanisms || [];
-    if (mechs.length < 2) bad(`${at} target[${pi}] 机制数 ${mechs.length} < 2`);
+    const minMechs = p.role === 'primary' ? 2 : 1; // 方案 §3.4：primary 2-3 条，far 1-2 条
+    if (mechs.length < minMechs) bad(`${at} target[${pi}](${p.role}) 机制数 ${mechs.length} < ${minMechs}`);
+    if (!p.role || !['primary', 'far'].includes(p.role)) bad(`${at} target[${pi}] role 非法: ${p.role}`);
+    if (!(p.year > c.cutoffYear)) bad(`${at} target[${pi}] year=${p.year} 未晚于 cutoff=${c.cutoffYear}`);
     const syn = p.synonyms || {};
     mechs.forEach((_, mi) => {
       if (!syn[String(mi + 1)] || syn[String(mi + 1)].length < 2) {
@@ -82,6 +87,21 @@ raw.forEach((line, i) => {
       }
     });
   });
+  if (tp.length < 2) bad(`${at} 目标池不足 2 篇（需 primary + far）`);
+
+  // 时间衰减奖励配置
+  const rw = c.reward || {};
+  if (rw.type !== 'temporal_decayed_hit') bad(`${at} reward.type=${rw.type} 应为 temporal_decayed_hit`);
+  if (rw.cutoffYear !== c.cutoffYear) bad(`${at} reward.cutoffYear 与用例 cutoffYear 不一致`);
+  const d = rw.decay || {};
+  if (d.lambda !== 0.5 || d.fullWeightMaxDelta !== 2 || d.floor !== 0.05) {
+    bad(`${at} decay 参数与方案 §3.4 不一致: ${JSON.stringify(d)}`);
+  }
+  const w = (delta) => Math.max(d.floor, delta <= d.fullWeightMaxDelta ? 1 : Math.exp(-d.lambda * (delta - d.fullWeightMaxDelta)));
+  if (Math.abs(w(2) - 1) > 1e-6 || Math.abs(w(6) - 0.135335) > 1e-4 || Math.abs(w(8) - 0.05) > 1e-6) {
+    bad(`${at} 衰减函数计算不符合预期`);
+  }
+  ok(`${at} 目标池 ${primaries.length} primary + ${tp.length - 1} far，衰减 Δ=6 得 ${w(6).toFixed(3)}`);
 
   // 禁名令：正样本与负样本都不得出现
   const names = c.forbiddenNames || [];
