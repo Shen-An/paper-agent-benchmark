@@ -134,9 +134,9 @@ function createWorkspaceSourceBridge(ctx) {
   }
 }
 
-export function createPlugin(React) {
+export function createPlugin(React, options = {}) {
   const { createElement: h } = React
-  const BenchmarkConsolePanel = createBenchmarkConsole(React)
+  const BenchmarkConsolePanel = createBenchmarkConsole(React, options)
   const WorkspaceWorkbenchPanel = createWorkspaceWorkbench(React)
 
   function BenchmarkIcon() {

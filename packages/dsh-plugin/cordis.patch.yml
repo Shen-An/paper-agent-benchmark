@@ -6,3 +6,6 @@
       config:
         profile: shared
         defaultView: benchmark
+        platformBaseUrl: ''
+        devAdminUser: ''
+        devAdminRole: ''

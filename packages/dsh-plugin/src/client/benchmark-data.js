@@ -494,3 +494,132 @@ export function formatCaseStatus(status) {
   }
   return map[status] || { label: status, tone: 'neutral' }
 }
+
+const SUITE_PURPOSE_LABELS = Object.freeze({
+  REGRESSION: '回归评测（REGRESSION）',
+  TRAIN: '训练集（TRAIN）',
+  VAL: '验证集（VAL）',
+  TEST: '测试集（TEST）',
+  RSI_TRAIN: 'RSI 训练集（RSI_TRAIN）',
+  RSI_VAL: 'RSI 验证集（RSI_VAL）',
+  RSI_TEST: 'RSI 测试集（RSI_TEST）',
+})
+
+export function formatSuitePurpose(purpose) {
+  return SUITE_PURPOSE_LABELS[purpose] || purpose || '未设置'
+}
+
+
+// ── Platform API adapters (R15) ────────────────────────────────────────────
+
+const CASE_KIND_LABELS = Object.freeze({
+  QA: '问答核对',
+  CITATION_CHECK: '引用核查',
+  TASK: '执行任务',
+})
+
+const CASE_KIND_BY_LABEL = Object.freeze({
+  问答核对: 'QA',
+  引用核查: 'CITATION_CHECK',
+  执行任务: 'TASK',
+})
+
+function splitCaseId(value) {
+  const raw = String(value || '')
+  const at = raw.lastIndexOf('@')
+  if (at < 0) return { caseKey: raw, version: 'v1' }
+  return { caseKey: raw.slice(0, at), version: raw.slice(at + 1) || 'v1' }
+}
+
+export function toCaseKind(kindOrLabel) {
+  return CASE_KIND_BY_LABEL[kindOrLabel] || kindOrLabel || 'QA'
+}
+
+export function toCaseTypeLabel(kind) {
+  return CASE_KIND_LABELS[kind] || kind || '问答核对'
+}
+
+function formatPlatformTime(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+export function adaptPlatformCase(apiCase) {
+  const id = apiCase?.benchmarkCaseId || ''
+  const { caseKey, version } = splitCaseId(id)
+  return {
+    benchmarkCaseId: id,
+    caseId: caseKey || apiCase?.caseKey || id,
+    caseKey: apiCase?.caseKey || caseKey,
+    version: apiCase?.version || version,
+    title: apiCase?.title || '',
+    kind: apiCase?.kind || 'QA',
+    type: toCaseTypeLabel(apiCase?.kind),
+    status: apiCase?.status || 'DRAFT',
+    corpusRevisionId: apiCase?.corpusRevisionId || '',
+    corpusRev: apiCase?.corpusRevisionId || '',
+    sourceIds: apiCase?.sourceIds ?? [],
+    prompt: apiCase?.input || '',
+    input: apiCase?.input || '',
+    expectation: apiCase?.expectation ?? null,
+    rubric: apiCase?.rubric || '',
+    author: apiCase?.author || 'admin',
+    reviewedBy: apiCase?.reviewedBy || null,
+    reviewedAt: apiCase?.reviewedAt || null,
+    reviewReason: apiCase?.reviewReason || null,
+    createdAt: apiCase?.createdAt || null,
+    updatedAt: formatPlatformTime(apiCase?.updatedAt || apiCase?.createdAt),
+  }
+}
+
+export function adaptPlatformSuite(apiSuite) {
+  const caseIds = Array.isArray(apiSuite?.caseIds) ? apiSuite.caseIds : []
+  const cases = Array.isArray(apiSuite?.cases) ? apiSuite.cases.map(adaptPlatformCase) : []
+  return {
+    benchmarkSuiteId: apiSuite?.benchmarkSuiteId || '',
+    suiteVersionId: apiSuite?.benchmarkSuiteId || '',
+    suiteKey: apiSuite?.suiteKey || '',
+    versionNo: apiSuite?.versionNo ?? 0,
+    name: apiSuite?.name || '',
+    description: apiSuite?.description || '',
+    purpose: apiSuite?.purpose || 'REGRESSION',
+    corpusRevisionId: apiSuite?.corpusRevisionId || '',
+    corpusRev: apiSuite?.corpusRevisionId || '',
+    status: apiSuite?.status || 'DRAFT',
+    totalCases: caseIds.length,
+    agents: Array.isArray(apiSuite?.compatibleAgents) ? apiSuite.compatibleAgents : [],
+    members: caseIds,
+    cases,
+    publishedBy: apiSuite?.publishedBy || null,
+    publishedAt: formatPlatformTime(apiSuite?.publishedAt),
+    createdAt: apiSuite?.createdAt || null,
+    updatedAt: apiSuite?.updatedAt || null,
+  }
+}
+
+export function toCreateCasePayload({ title, type, prompt, rubric, corpusRevisionId }) {
+  return {
+    title: String(title || '').trim(),
+    kind: toCaseKind(type),
+    corpusRevisionId: String(corpusRevisionId || 'transferattack-wiki@706a2d4').trim(),
+    sourceIds: [],
+    input: String(prompt || '').trim(),
+    expectation: {},
+    rubric: String(rubric || '').trim(),
+  }
+}
+
+export function toUpdateCasePayload(item, { title, type, prompt, rubric }) {
+  return {
+    title: String(title || '').trim(),
+    kind: toCaseKind(type),
+    corpusRevisionId: String(item?.corpusRevisionId || item?.corpusRev || '').trim(),
+    sourceIds: item?.sourceIds ?? [],
+    expectation: item?.expectation ?? {},
+    input: String(prompt || '').trim(),
+    rubric: String(rubric || '').trim(),
+  }
+}

@@ -11,12 +11,17 @@ import {
   computeRunMetrics,
   formatCaseStatus,
   formatRunStatus,
+  formatSuitePurpose,
+  adaptPlatformCase,
+  adaptPlatformSuite,
   getCompatibleAgents,
   getCompatibleSuites,
   scopeKey,
+  toCreateCasePayload,
+  toUpdateCasePayload,
 } from './benchmark-data.js'
 
-export function createBenchmarkConsole(React) {
+export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
   const { createElement: h, useEffect, useMemo, useRef, useState } = React
 
   function cloneInitial(data) {
@@ -32,8 +37,21 @@ export function createBenchmarkConsole(React) {
     }
   }
 
+  function modelRevisionLabel(run) {
+    return run.revisionLabel || run.modelFingerprint || run.fingerprint || 'UNPINNED'
+  }
+
   function modelLabel(run) {
-    return `${run.modelName || run.modelLabel || 'Demo · Standard'} · ${run.revisionLabel || 'UNPINNED'}`
+    const name = run.modelName || run.modelLabel || 'Demo · Standard'
+    const modelId = run.modelId || 'unknown'
+    return `${name} · ${modelId} · ${modelRevisionLabel(run)}`
+  }
+
+  function sameModelCondition(left, right) {
+    if (!left || !right) return false
+    return (left.modelDeploymentId || '') === (right.modelDeploymentId || '')
+      && (left.modelId || '') === (right.modelId || '')
+      && modelRevisionLabel(left) === modelRevisionLabel(right)
   }
 
   function formatNow() {
@@ -231,16 +249,23 @@ export function createBenchmarkConsole(React) {
     )
   }
 
-  function NewCaseModal({ onClose, onSubmit }) {
-    const [title, setTitle] = useState('')
-    const [type, setType] = useState('问答核对')
-    const [prompt, setPrompt] = useState('')
-    const [rubric, setRubric] = useState('')
+  function isCaseEditable(item) {
+    return item?.status === 'DRAFT' || item?.status === 'CHANGES_REQUESTED'
+  }
+
+  function NewCaseModal({ onClose, onSubmit, initialCase = null }) {
+    const editing = Boolean(initialCase)
+    const [title, setTitle] = useState(initialCase?.title || '')
+    const [type, setType] = useState(initialCase?.type || '问答核对')
+    const [prompt, setPrompt] = useState(initialCase?.prompt || '')
+    const [rubric, setRubric] = useState(initialCase?.rubric || '')
     return h(
       ModalFrame,
       {
-        title: '新建评测用例',
-        subtitle: '新建后进入待审核（IN_REVIEW）状态，可在用例库审核通过',
+        title: editing ? `编辑评测用例 · ${initialCase.caseId}@${initialCase.version}` : '新建评测用例',
+        subtitle: editing
+          ? '仅草稿或需修改的用例可编辑；保存后不会自动提交审核'
+          : '保存到平台数据库并提交审核（IN_REVIEW），刷新页面后仍保留',
         onClose,
         footer: [
           h('button', { key: 'c', type: 'button', className: 'pa-btn', onClick: onClose }, '取消'),
@@ -248,9 +273,9 @@ export function createBenchmarkConsole(React) {
             key: 'ok',
             type: 'button',
             className: 'pa-btn pa-btn-primary',
-            'data-action': 'confirm-new-case',
+            'data-action': editing ? 'confirm-edit-case' : 'confirm-new-case',
             onClick: () => onSubmit({ title, type, prompt, rubric }),
-          }, '保存并提交审核'),
+          }, editing ? '保存修改' : '保存到平台并提交审核'),
         ],
       },
       h(
@@ -327,7 +352,7 @@ export function createBenchmarkConsole(React) {
           h(
             'select',
             { id: 'pa-ns-purpose', className: 'pa-select', value: purpose, onChange: (e) => setPurpose(e.target.value) },
-            ['REGRESSION', 'TRAIN', 'VAL', 'TEST'].map((p) => h('option', { key: p, value: p }, p)),
+            ['REGRESSION', 'TRAIN', 'VAL', 'TEST'].map((p) => h('option', { key: p, value: p }, formatSuitePurpose(p))),
           ),
         ),
         h(
@@ -433,20 +458,22 @@ export function createBenchmarkConsole(React) {
     const store = sessionStore || fallbackStoreRef.current
 
     const [agents, setAgents] = usePersistedState(store, 'agents', () => cloneInitial(INITIAL_AGENTS))
-    const [cases, setCases] = usePersistedState(store, 'cases', () => cloneInitial(INITIAL_CASES))
-    const [suites, setSuites] = usePersistedState(store, 'suites', () => cloneInitial(INITIAL_SUITES))
+    const [cases, setCases] = usePersistedState(store, 'cases', () => (seedDemoData ? cloneInitial(INITIAL_CASES) : []))
+    const [suites, setSuites] = usePersistedState(store, 'suites', () => (seedDemoData ? cloneInitial(INITIAL_SUITES) : []))
     const [modelDeployments] = usePersistedState(store, 'modelDeployments', () => cloneInitial(INITIAL_MODEL_DEPLOYMENTS))
-    const [runs, setRuns] = usePersistedState(store, 'runs', () => cloneInitial(INITIAL_RUNS).map((run) => ({
-      ...run,
-      ...deploymentFields(modelDeployments[0]),
-    })))
-    const [baselines, setBaselines] = usePersistedState(store, 'baselines', () => cloneInitial(INITIAL_BASELINES))
-    const [feedbacks, setFeedbacks] = usePersistedState(store, 'feedbacks', () => cloneInitial(INITIAL_FEEDBACK))
-    const [rsiList, setRsiList] = usePersistedState(store, 'rsiList', () => cloneInitial(INITIAL_RSI_EXPERIMENTS))
+    const [runs, setRuns] = usePersistedState(store, 'runs', () => (seedDemoData
+      ? cloneInitial(INITIAL_RUNS).map((run) => ({
+          ...run,
+          ...deploymentFields(modelDeployments[0]),
+        }))
+      : []))
+    const [baselines, setBaselines] = usePersistedState(store, 'baselines', () => (seedDemoData ? cloneInitial(INITIAL_BASELINES) : {}))
+    const [feedbacks, setFeedbacks] = usePersistedState(store, 'feedbacks', () => (seedDemoData ? cloneInitial(INITIAL_FEEDBACK) : []))
+    const [rsiList, setRsiList] = usePersistedState(store, 'rsiList', () => (seedDemoData ? cloneInitial(INITIAL_RSI_EXPERIMENTS) : []))
 
     const [entryMode, setEntryMode] = usePersistedState(store, 'entryMode', 'agent')
     const [selectedAgentKey, setSelectedAgentKey] = usePersistedState(store, 'selectedAgentKey', 'paper-agent')
-    const [selectedSuiteId, setSelectedSuiteId] = usePersistedState(store, 'selectedSuiteId', 'SV-2026.12-03')
+    const [selectedSuiteId, setSelectedSuiteId] = usePersistedState(store, 'selectedSuiteId', seedDemoData ? 'SV-2026.12-03' : '')
     const [selectedModelDeploymentId, setSelectedModelDeploymentId] = usePersistedState(
       store,
       'selectedModelDeploymentId',
@@ -458,19 +485,71 @@ export function createBenchmarkConsole(React) {
     const [caseFilter, setCaseFilter] = usePersistedState(store, 'caseFilter', 'ALL')
     const [caseSearch, setCaseSearch] = usePersistedState(store, 'caseSearch', '')
     const [runFilter, setRunFilter] = usePersistedState(store, 'runFilter', 'ALL')
-    const [expandedSuites, setExpandedSuites] = usePersistedState(store, 'expandedSuites', () => ({ 'SV-2026.12-03': true }))
+    const [expandedSuites, setExpandedSuites] = usePersistedState(store, 'expandedSuites', () => (seedDemoData ? { 'SV-2026.12-03': true } : {}))
 
-    const [compareBaseId, setCompareBaseId] = usePersistedState(store, 'compareBaseId', 'RUN-2409')
-    const [compareCandId, setCompareCandId] = usePersistedState(store, 'compareCandId', 'RUN-2411')
+    const [compareBaseId, setCompareBaseId] = usePersistedState(store, 'compareBaseId', seedDemoData ? 'RUN-2409' : '')
+    const [compareCandId, setCompareCandId] = usePersistedState(store, 'compareCandId', seedDemoData ? 'RUN-2411' : '')
     const [compareCatFilter, setCompareCatFilter] = usePersistedState(store, 'compareCatFilter', 'ALL')
     const [fbFilter, setFbFilter] = usePersistedState(store, 'fbFilter', 'ALL')
 
     const [modal, setModal] = useState(null)
     const [toast, setToast] = useState('')
+    const [platformStatus, setPlatformStatus] = useState('loading')
+    const [platformError, setPlatformError] = useState('')
 
     function showToast(text) {
       setToast(text)
     }
+
+    async function platformRequest(path, options = {}) {
+      const response = await fetch(path, {
+        credentials: 'same-origin',
+        headers: {
+          accept: 'application/json',
+          ...(options.body ? { 'content-type': 'application/json' } : {}),
+          ...(options.headers || {}),
+        },
+        ...options,
+      })
+      const text = await response.text()
+      let payload = null
+      try { payload = text ? JSON.parse(text) : null } catch { payload = text }
+      if (!response.ok) {
+        const message = payload && typeof payload === 'object'
+          ? (payload.detail || payload.title || payload.message || `请求失败（${response.status}）`)
+          : (payload || `请求失败（${response.status}）`)
+        const error = new Error(message)
+        error.status = response.status
+        error.payload = payload
+        throw error
+      }
+      return payload
+    }
+
+    async function refreshPlatformData() {
+      setPlatformStatus('loading')
+      setPlatformError('')
+      try {
+        const [casePage, suitePage] = await Promise.all([
+          platformRequest('/paper-agent-platform/benchmark-cases?limit=200'),
+          platformRequest('/paper-agent-platform/benchmark-suites?limit=200'),
+        ])
+        setCases((casePage?.items || []).map(adaptPlatformCase))
+        // Draft rows are editable containers, not published suite versions; keep them out of
+        // the version picker and suite cards while retaining their IDs for future editing.
+        setSuites((suitePage?.items || [])
+          .filter((suite) => suite?.status !== 'DRAFT' && (suite?.versionNo ?? 1) > 0)
+          .map(adaptPlatformSuite))
+        setPlatformStatus('connected')
+      } catch (error) {
+        setPlatformStatus('unavailable')
+        setPlatformError(error instanceof Error ? error.message : String(error))
+      }
+    }
+
+    useEffect(() => {
+      refreshPlatformData()
+    }, [])
 
     useEffect(() => {
       if (!toast || typeof setTimeout !== 'function') return undefined
@@ -504,7 +583,15 @@ export function createBenchmarkConsole(React) {
     }
 
     const activeAgent = agents.find((a) => a.agentKey === selectedAgentKey) || agents[0]
-    const activeSuite = suites.find((s) => s.suiteVersionId === selectedSuiteId) || suites[0]
+    const activeSuite = suites.find((s) => s.suiteVersionId === selectedSuiteId) || suites[0] || {
+      suiteVersionId: '',
+      name: '暂无评测集',
+      purpose: 'REGRESSION',
+      corpusRev: '',
+      totalCases: 0,
+      agents: [],
+      members: [],
+    }
     const activeModelDeployment = modelDeployments.find(
       (deployment) => deployment.modelDeploymentId === selectedModelDeploymentId,
     ) || modelDeployments[0]
@@ -644,7 +731,7 @@ export function createBenchmarkConsole(React) {
           modelDeploymentId: run.modelDeploymentId,
           displayName: run.modelName || run.modelLabel,
           modelId: run.modelId || 'unknown',
-          revisionLabel: run.revisionLabel || 'UNPINNED',
+          revisionLabel: modelRevisionLabel(run),
         },
       })
     }
@@ -687,55 +774,135 @@ export function createBenchmarkConsole(React) {
       showToast(`已提交人工复核：${runId} / ${caseId} → ${verdict === 'PASS' ? '通过' : '失败'}`)
     }
 
-    function handleCaseStatus(caseId, nextStatus) {
-      setCases((prev) => prev.map((c) => (
-        c.caseId === caseId ? { ...c, status: nextStatus, updatedAt: '刚刚' } : c
-      )))
-      showToast(`用例 ${caseId} 状态已更新为 ${formatCaseStatus(nextStatus).label}`)
+    async function handleCaseStatus(caseId, nextStatus) {
+      const item = cases.find((c) => c.caseId === caseId)
+      const benchmarkCaseId = item?.benchmarkCaseId || caseId
+      if (platformStatus !== 'connected') {
+        showToast(`平台未连接，无法更新用例 ${caseId}`)
+        return
+      }
+      try {
+        if (nextStatus === 'IN_REVIEW') {
+          await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(benchmarkCaseId)}/submit`, { method: 'POST' })
+        } else if (nextStatus === 'APPROVED') {
+          await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(benchmarkCaseId)}/review`, {
+            method: 'PUT',
+            body: JSON.stringify({ decision: 'APPROVED', reason: '维护台审核通过' }),
+          })
+        } else if (nextStatus === 'CHANGES_REQUESTED') {
+          await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(benchmarkCaseId)}/review`, {
+            method: 'PUT',
+            body: JSON.stringify({ decision: 'CHANGES_REQUESTED', reason: '维护台退回修改' }),
+          })
+        } else {
+          throw new Error(`不支持的用例状态：${nextStatus}`)
+        }
+        await refreshPlatformData()
+        showToast(`用例 ${caseId} 状态已更新为 ${formatCaseStatus(nextStatus).label}`)
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error))
+      }
     }
 
-    function handleCreateCase({ title, type, prompt, rubric }) {
-      const nextNum = cases.reduce((max, c) => {
-        const num = Number(c.caseId.replace('C-', '')) || 1030
-        return Math.max(max, num)
-      }, 1038) + 1
-      const newCaseId = `C-${nextNum}`
-      const created = {
-        caseId: newCaseId,
-        version: 'v1',
-        title: title.trim() || `新建评测用例 ${newCaseId}`,
-        type,
-        status: 'IN_REVIEW',
-        corpusRev: 'transferattack-wiki @ 706a2d4',
-        prompt: prompt.trim() || '请按绑定语料修订核对论文关键指标并附引用来源。',
-        rubric: rubric.trim() || '须给出可核查的出处与结论。',
-        author: 'admin',
-        updatedAt: '刚刚',
+    async function handleCreateCase({ title, type, prompt, rubric }) {
+      if (platformStatus !== 'connected') {
+        showToast('平台未连接，无法新建用例；请先启动 Spring 平台后端')
+        return
       }
-      setCases((prev) => [created, ...prev])
-      setModal(null)
-      showToast(`已新建用例 ${newCaseId} 并提交审核`)
+      try {
+        const payload = toCreateCasePayload({ title, type, prompt, rubric })
+        const created = await platformRequest('/paper-agent-platform/benchmark-cases', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        })
+        const adapted = adaptPlatformCase(created)
+        if (adapted.benchmarkCaseId) {
+          await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(adapted.benchmarkCaseId)}/submit`, { method: 'POST' })
+        }
+        await refreshPlatformData()
+        setModal(null)
+        showToast(`已新建用例 ${adapted.benchmarkCaseId} 并保存到数据库，状态：待审核`)
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error))
+      }
     }
 
-    function handlePublishSuite({ name, purpose, selectedMembers }) {
-      const maxSuffix = suites.reduce((max, s) => {
-        const m = s.suiteVersionId.match(/-(\d+)$/)
-        return Math.max(max, m ? Number(m[1]) : 0)
-      }, 3)
-      const nextId = `SV-2026.12-R${maxSuffix + 1}`
-      const nextSuite = {
-        suiteVersionId: nextId,
-        name: name.trim() || '自定义冻结评测集',
-        purpose,
-        corpusRev: '706a2d4',
-        totalCases: selectedMembers.length,
-        agents: ['paper-agent', 'survey-agent'],
-        publishedAt: formatNow(),
-        members: selectedMembers,
+    async function handleUpdateCase(caseId, { title, type, prompt, rubric }) {
+      const item = cases.find((c) => c.caseId === caseId)
+      if (!item) {
+        showToast(`未找到用例 ${caseId}`)
+        return
       }
-      setSuites((prev) => [nextSuite, ...prev])
-      setModal(null)
-      showToast(`已发布冻结评测集版本 ${nextId}（含 ${selectedMembers.length} 条用例）`)
+      if (!isCaseEditable(item)) {
+        showToast('仅草稿或需修改的用例可编辑；待审核或已通过用例已锁定')
+        return
+      }
+      if (platformStatus !== 'connected') {
+        showToast(`平台未连接，无法编辑用例 ${caseId}`)
+        return
+      }
+      try {
+        const benchmarkCaseId = item.benchmarkCaseId || caseId
+        const updated = await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(benchmarkCaseId)}`, {
+          method: 'PUT',
+          body: JSON.stringify(toUpdateCasePayload(item, { title, type, prompt, rubric })),
+        })
+        await refreshPlatformData()
+        setModal(null)
+        const nextStatus = adaptPlatformCase(updated).status || item.status
+        showToast(`已保存用例 ${caseId} 的修改，当前状态：${formatCaseStatus(nextStatus).label}`)
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error))
+      }
+    }
+
+    async function handlePublishSuite({ name, purpose, selectedMembers }) {
+      if (platformStatus !== 'connected') {
+        showToast('平台未连接，无法发布评测集；请先启动 Spring 平台后端')
+        return
+      }
+      try {
+        const suiteName = name.trim() || '自定义冻结评测集'
+        const selectedCases = selectedMembers
+          .map((ref) => cases.find((item) => `${item.caseId}@${item.version}` === ref))
+          .filter(Boolean)
+        const corpusRevisions = new Set(selectedCases
+          .map((item) => item.corpusRevisionId || item.corpusRev)
+          .filter(Boolean))
+        if (corpusRevisions.size > 1) {
+          showToast('所选用例来自不同语料修订，无法发布为同一评测集')
+          return
+        }
+        const corpusRevisionId = [...corpusRevisions][0] || 'transferattack-wiki@706a2d4'
+        const draft = await platformRequest('/paper-agent-platform/benchmark-suites', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: suiteName,
+            description: `维护台发布，包含 ${selectedMembers.length} 条已审核用例`,
+          }),
+        })
+        const draftId = draft?.benchmarkSuiteId
+        if (!draftId) throw new Error('平台未返回评测集草稿 ID')
+        const published = await platformRequest(
+          `/paper-agent-platform/benchmark-suites/${encodeURIComponent(draftId)}/versions`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              purpose,
+              corpusRevisionId,
+              caseIds: selectedMembers,
+              compatibleAgents: ['paper-agent'],
+            }),
+          },
+        )
+        await refreshPlatformData()
+        if (published?.benchmarkSuiteId) setSelectedSuiteId(published.benchmarkSuiteId)
+        setActiveTab('suites')
+        setModal(null)
+        showToast(`已发布冻结评测集版本 ${published?.benchmarkSuiteId || draftId}（含 ${selectedMembers.length} 条用例）`)
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error))
+      }
     }
 
     function handleConvertFeedback(fb) {
@@ -1303,15 +1470,30 @@ export function createBenchmarkConsole(React) {
                     h(
                       'td',
                       { className: 'pa-nowrap' },
-                      h('button', {
-                        type: 'button',
-                        className: 'pa-btn pa-btn-sm',
-                        'data-case-open': item.caseId,
-                        onClick: (e) => {
-                          e.stopPropagation()
-                          setModal({ type: 'case', caseId: item.caseId })
-                        },
-                      }, '详情 / 审核'),
+                      h(
+                        'div',
+                        { className: 'pa-actions' },
+                        isCaseEditable(item)
+                          ? h('button', {
+                              type: 'button',
+                              className: 'pa-btn pa-btn-sm',
+                              'data-case-edit': item.caseId,
+                              onClick: (e) => {
+                                e.stopPropagation()
+                                setModal({ type: 'editcase', caseId: item.caseId })
+                              },
+                            }, '编辑')
+                          : null,
+                        h('button', {
+                          type: 'button',
+                          className: 'pa-btn pa-btn-sm',
+                          'data-case-open': item.caseId,
+                          onClick: (e) => {
+                            e.stopPropagation()
+                            setModal({ type: 'case', caseId: item.caseId })
+                          },
+                        }, '详情 / 审核'),
+                      ),
                     ),
                   )
                 }),
@@ -1358,7 +1540,7 @@ export function createBenchmarkConsole(React) {
                 'div',
                 null,
                 h('h2', { className: 'pa-card-title' }, `${suite.suiteVersionId} · ${suite.name}`),
-                h('div', { className: 'pa-card-meta' }, `用途 ${suite.purpose} · 语料修订 ${suite.corpusRev} · 总用例 ${suite.totalCases}（样例展开 ${suite.members.length} 条）· 发布于 ${suite.publishedAt}`),
+                h('div', { className: 'pa-card-meta' }, `用途 ${formatSuitePurpose(suite.purpose)} · 语料修订 ${suite.corpusRev} · 总用例 ${suite.totalCases}（样例展开 ${suite.members.length} 条）· 发布于 ${suite.publishedAt}`),
               ),
               h(
                 'div',
@@ -1558,7 +1740,7 @@ export function createBenchmarkConsole(React) {
       const candRun = runs.find((r) => r.runId === compareCandId) || runs[1] || baseRun
       const sameSuite = Boolean(baseRun && candRun && baseRun.suiteVersionId === candRun.suiteVersionId)
       const sameCorpus = Boolean(baseRun && candRun && baseRun.corpusRev === candRun.corpusRev)
-      const sameModel = Boolean(baseRun && candRun && baseRun.modelDeploymentId === candRun.modelDeploymentId)
+      const sameModel = sameModelCondition(baseRun, candRun)
       const comparable = Boolean(
         baseRun && candRun && sameSuite && sameCorpus && sameModel,
       )
@@ -2011,6 +2193,16 @@ export function createBenchmarkConsole(React) {
       if (modal.type === 'newcase') {
         return h(NewCaseModal, { onClose: closeModal, onSubmit: handleCreateCase })
       }
+      if (modal.type === 'editcase') {
+        const item = cases.find((c) => c.caseId === modal.caseId)
+        if (!item || !isCaseEditable(item)) return null
+        return h(NewCaseModal, {
+          key: `edit-case-${item.benchmarkCaseId}`,
+          initialCase: item,
+          onClose: closeModal,
+          onSubmit: (fields) => handleUpdateCase(item.caseId, fields),
+        })
+      }
       if (modal.type === 'newsuite') {
         return h(NewSuiteModal, { cases, onClose: closeModal, onSubmit: handlePublishSuite })
       }
@@ -2122,23 +2314,36 @@ export function createBenchmarkConsole(React) {
             subtitle: `${item.type} · ${item.corpusRev} · 作者 ${item.author}`,
             onClose: closeModal,
             footer: [
+              isCaseEditable(item)
+                ? h('button', {
+                    key: 'edit',
+                    type: 'button',
+                    className: 'pa-btn',
+                    'data-case-edit-modal': item.caseId,
+                    onClick: () => setModal({ type: 'editcase', caseId: item.caseId }),
+                  }, '编辑用例')
+                : null,
               item.status === 'DRAFT' || item.status === 'CHANGES_REQUESTED'
                 ? h('button', { key: 'sub', type: 'button', className: 'pa-btn', onClick: () => handleCaseStatus(item.caseId, 'IN_REVIEW') }, '提交审核')
                 : null,
-              h('button', {
-                key: 'rej',
-                type: 'button',
-                className: 'pa-btn pa-btn-danger',
-                'data-case-reject': item.caseId,
-                onClick: () => handleCaseStatus(item.caseId, 'CHANGES_REQUESTED'),
-              }, '退回修改'),
-              h('button', {
-                key: 'app',
-                type: 'button',
-                className: 'pa-btn pa-btn-primary',
-                'data-case-approve': item.caseId,
-                onClick: () => handleCaseStatus(item.caseId, 'APPROVED'),
-              }, '通过审核'),
+              item.status === 'IN_REVIEW'
+                ? h('button', {
+                    key: 'rej',
+                    type: 'button',
+                    className: 'pa-btn pa-btn-danger',
+                    'data-case-reject': item.caseId,
+                    onClick: () => handleCaseStatus(item.caseId, 'CHANGES_REQUESTED'),
+                  }, '退回修改')
+                : null,
+              item.status === 'IN_REVIEW'
+                ? h('button', {
+                    key: 'app',
+                    type: 'button',
+                    className: 'pa-btn pa-btn-primary',
+                    'data-case-approve': item.caseId,
+                    onClick: () => handleCaseStatus(item.caseId, 'APPROVED'),
+                  }, '通过审核')
+                : null,
             ],
           },
           h('div', { className: 'pa-scope-group' }, h('span', { className: `pa-badge pa-badge-${st.tone}` }, st.label), h('strong', null, item.title)),
@@ -2296,8 +2501,13 @@ export function createBenchmarkConsole(React) {
             h(
               'div',
               { className: 'pa-notice-left' },
-              h('span', { className: 'pa-badge pa-badge-business' }, '阶段 1 本地交互态'),
-              h('span', null, '当前使用内置本地假数据驱动全部页签、筛选、弹窗、审核、发起运行与基线操作；不发送平台后端请求，阶段 4 接入 Spring 单体服务。'),
+              h('span', { className: platformStatus === 'connected' ? 'pa-badge pa-badge-success' : 'pa-badge pa-badge-warn' },
+                platformStatus === 'connected' ? '平台已连接' : platformStatus === 'loading' ? '正在连接平台' : '平台未连接'),
+              h('span', null, platformStatus === 'connected'
+                ? '用例库与评测集读取/写入 Spring 平台数据库；刷新页面后从后端重新加载。'
+                : platformStatus === 'loading'
+                  ? '正在读取 Spring 平台用例库与评测集…'
+                  : `无法读取平台数据：${platformError || '请检查后端是否启动'}`),
             ),
           ),
         ),
