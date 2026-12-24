@@ -1,0 +1,28 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:paper_agent;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  flyway:
+    enabled: true
+    locations: classpath:db/schema
+paper-agent:
+  security:
+    dev-header-auth-enabled: true
+  worker:
+    max-attempts: 3
+    lease-seconds: 60
+  run:
+    cancel-fallback-seconds: 30
+    cancel-fallback-scan-ms: 5000
+  redis:
+    probe-enabled: false
+platform:
+  storage:
+    s3:
+      enabled: false
+management:
+  health:
+    redis:
+      enabled: false

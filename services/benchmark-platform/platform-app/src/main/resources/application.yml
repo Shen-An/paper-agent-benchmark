@@ -5,15 +5,60 @@ server:
 spring:
   application:
     name: benchmark-platform
-  cloud:
-    nacos:
-      discovery:
-        enabled: "${NACOS_DISCOVERY_ENABLED:false}"
-        register-enabled: false
-        server-addr: "${NACOS_SERVER_ADDR:127.0.0.1:8848}"
+  datasource:
+    url: "${DB_URL:jdbc:mysql://127.0.0.1:3306/paper_agent?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC}"
+    username: "${DB_USERNAME:paper_agent}"
+    password: "${DB_PASSWORD:}"
+    driver-class-name: "${DB_DRIVER:com.mysql.cj.jdbc.Driver}"
+  flyway:
+    enabled: "${FLYWAY_ENABLED:true}"
+    locations: "classpath:db/schema"
+    baseline-on-migrate: true
+    validate-on-migrate: true
+  data:
+    redis:
+      host: "${REDIS_HOST:127.0.0.1}"
+      port: "${REDIS_PORT:6379}"
+      repositories:
+        enabled: false
+      connect-timeout: 500ms
+      timeout: 500ms
 
 management:
   endpoints:
     web:
       exposure:
         include: health
+  health:
+    redis:
+      # Redis is a coordination accelerator, never a source of truth or readiness gate.
+      enabled: false
+
+paper-agent:
+  model:
+    allowed-hosts: "${PAPER_AGENT_MODEL_ALLOWED_HOSTS:model-stub}"
+  security:
+    dev-header-auth-enabled: "${PAPER_AGENT_DEV_HEADER_AUTH:false}"
+  signing:
+    public-keys:
+      # Base64-encoded SubjectPublicKeyInfo or PEM; configured by deployment.
+      release-key-2026: "${PAPER_AGENT_RELEASE_KEY_2026:}"
+  worker:
+    token: "${PAPER_AGENT_WORKER_TOKEN:}"
+    max-attempts: "${PAPER_AGENT_WORKER_MAX_ATTEMPTS:3}"
+    lease-seconds: "${WORKER_LEASE_SECONDS:60}"
+  run:
+    cancel-fallback-seconds: "${PAPER_AGENT_RUN_CANCEL_FALLBACK_SECONDS:30}"
+    cancel-fallback-scan-ms: "${PAPER_AGENT_RUN_CANCEL_FALLBACK_SCAN_MS:5000}"
+  corpus:
+    store-dir: "${PAPER_AGENT_CORPUS_STORE_DIR:/home/shenan/paper-agent-corpora}"
+
+platform:
+  storage:
+    s3:
+      enabled: "${S3_ENABLED:false}"
+      endpoint: "${S3_ENDPOINT:http://127.0.0.1:18333}"
+      region: "${S3_REGION:us-east-1}"
+      bucket: "${S3_BUCKET:paper-agent-evidence}"
+      access-key: "${S3_ACCESS_KEY:}"
+      secret-key: "${S3_SECRET_KEY:}"

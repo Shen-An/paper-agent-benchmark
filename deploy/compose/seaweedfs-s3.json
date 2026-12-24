@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "paper-agent-dev",
+      "credentials": [
+        {
+          "accessKey": "paper-agent-dev-access-key",
+          "secretKey": "paper-agent-dev-secret-key-2026"
+        }
+      ],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

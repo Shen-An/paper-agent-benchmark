@@ -1,0 +1,53 @@
+{
+  "startedAtUtc": "2026-12-24T05:51:08Z",
+  "scenarioB": {
+    "scenario": "B",
+    "h2SampleFile": "/tmp/pa-005-mig-h2-twdyr7ae/h2-sample.json",
+    "h2RowCounts": {
+      "users": 2,
+      "agents": 1,
+      "agent_releases": 1,
+      "model_deployments": 1,
+      "benchmark_cases": 2,
+      "benchmark_suites": 2,
+      "benchmark_runs": 0,
+      "benchmark_results": 0,
+      "benchmark_baselines": 0,
+      "feedback": 0,
+      "rsi_experiments": 0,
+      "rsi_rounds": 0
+    },
+    "mysqlVersion": "8.4.13",
+    "importedCounts": {
+      "users": 2,
+      "agents": 1,
+      "agent_releases": 1,
+      "model_deployments": 1,
+      "benchmark_cases": 2,
+      "benchmark_suites": 2
+    },
+    "comparedRows": 9,
+    "comparedFields": 116,
+    "fieldDiffs": 0,
+    "apiChecks": {
+      "model": 200,
+      "case1": 200,
+      "case2": 200,
+      "suite": 200,
+      "suiteV1": 200,
+      "agent": 200,
+      "publicAgents": 200,
+      "casesList": 200,
+      "suitesList": 200,
+      "modelsList": 200,
+      "publishNewSuiteVersion": {
+        "status": 201,
+        "id": "SV-2026-12-24-v2",
+        "versionNo": 2
+      }
+    },
+    "newSuiteVersionId": "SV-2026-12-24-v2",
+    "ok": true
+  },
+  "ok": true
+}

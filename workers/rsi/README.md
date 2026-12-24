@@ -4,8 +4,7 @@ ARSI 上游的 DSH WikiSkill、Harness² 和 GEPA 示例通过 `application.agen
 
 | 路径 | 当前入口 |
 | --- | --- |
-| `services/benchmark-platform/platform-app/` | 早期平台验证骨架，开发端口 `8080`。 |
-| `services/agents/paper-agent/paper-agent-app/` | 早期 Agent 验证骨架，开发端口 `8081`（架构收敛前的遗留微服务骨架，目标架构不再部署，由阶段 4 `R07`／任务 `1.3` 移除）。 |
+| `services/benchmark-platform/platform-app/` | Spring Boot 单体平台入口，开发端口 `8080`；已清理 Nacos/Spring Cloud 并接入 MySQL/Flyway。 |
 | `services/agents/paper-agent/` | 论文 Agent 的 `AGENTS.md`、`.dsh/skills/` 和 AgentBundle 模板。 |
 | `packages/dsh-plugin/` | 阶段 1 DSH Cordis 外部插件包（原 `clients/dsh-plugin/` 迁移而来），提供 Benchmark 后台与论文 Agent 前台静态预览。 |
 | `profiles/web/cordis.patch.yml` | 阶段 1 项目级 DSH Web 覆盖配置，启动时通过 `--patch` 显式加载。 |
@@ -14,21 +13,14 @@ ARSI 上游的 DSH WikiSkill、Harness² 和 GEPA 示例通过 `application.agen
 
 ## 验证早期 Java 骨架
 
-使用 JDK 21 和 Maven 3.9，从仓库根目录分别构建。
+使用 JDK 21 和 Maven 3.9，从仓库根目录构建平台入口：
 
 ```bash
 mvn -f services/benchmark-platform/pom.xml verify
-mvn -f services/agents/paper-agent/pom.xml verify
-```
-
-用两个终端分别启动服务。
-
-```bash
 java -jar services/benchmark-platform/platform-app/target/platform-app-0.1.0-SNAPSHOT.jar
-java -jar services/agents/paper-agent/paper-agent-app/target/paper-agent-app-0.1.0-SNAPSHOT.jar
 ```
 
-服务默认监听本机回环，分别用 `curl -fsS http://127.0.0.1:8080/actuator/health` 和 `curl -fsS http://127.0.0.1:8081/actuator/health` 检查。现行目标架构已收敛为单体 Benchmark 平台和受限 Docker 沙箱，不再部署独立的 `8081` Agent Java 服务；`paper-agent-app` 仅作早期骨架留存，由阶段 4（`R07`／任务 `1.3`）随 Nacos 依赖一并清理退役。[目标架构](../../openspec/changes/paper-agent-benchmark-platform/architecture.md)
+平台默认监听本机回环 `8080`，用 `curl -fsS http://127.0.0.1:8080/actuator/health` 检查。本地自动化测试使用 H2 MySQL 模式；连接 MySQL 时设置 `DB_URL`、`DB_USERNAME` 和 `DB_PASSWORD`。独立 `paper-agent-app` 已移除，平台与论文 Agent 目录/发布接口由同一个 Spring Boot 应用提供。[目标架构](../../openspec/changes/paper-agent-benchmark-platform/architecture.md)
 
 ## 加载 DSH 原型插件
 

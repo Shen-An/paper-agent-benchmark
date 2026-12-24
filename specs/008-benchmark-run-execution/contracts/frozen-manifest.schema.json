@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paper-agent.local/schemas/008/frozen-manifest.schema.json",
+  "title": "BenchmarkRun FrozenManifest",
+  "description": "Immutable run manifest stored in benchmark_runs.frozen_manifest_json and returned by internal claim / admin detail.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion", "runId", "runPurpose", "agent", "model", "suite",
+    "runtimeProfile", "runtimeProfileDigest", "evaluatorVersion", "evaluatorVersionId",
+    "comparisonScope", "comparisonScopeKey", "requestedChangeDimension",
+    "scoringPolicy", "llmJudgeEnabled", "authorizationScope", "createdBy", "createdAt"
+  ],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "runId": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "runPurpose": { "const": "REGRESSION" },
+    "agent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agentKey", "agentReleaseId", "version", "bundleDigest", "evalImageDigest", "contractVersion", "manifestSha256"],
+      "properties": {
+        "agentKey": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "agentReleaseId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "version": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "bundleDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "evalImageDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "contractVersion": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "manifestSha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "model": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["modelDeploymentId", "displayName", "provider", "modelId", "modelMode", "revisionLabel", "revisionStatus", "modelFingerprint", "parameters", "endpointPolicy"],
+      "properties": {
+        "modelDeploymentId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "provider": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "modelId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "modelMode": { "const": "LOCAL_ENDPOINT" },
+        "revisionLabel": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "revisionStatus": { "enum": ["PINNED", "UNPINNED"] },
+        "modelFingerprint": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "parameters": { "type": "object" },
+        "endpointPolicy": {
+          "type": "object",
+          "description": "Sanitized endpoint policy; any key whose lowercase name contains apikey, api_key, secret, token or password must be removed before freezing."
+        }
+      }
+    },
+    "suite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["benchmarkSuiteId", "suiteKey", "versionNo", "purpose", "corpusRev", "benchmarkCaseIds", "cases"],
+      "properties": {
+        "benchmarkSuiteId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "suiteKey": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "versionNo": { "type": "integer", "minimum": 1 },
+        "purpose": { "const": "REGRESSION" },
+        "corpusRev": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}$" },
+        "benchmarkCaseIds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "cases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "caseKey", "version", "title", "caseType", "corpusRev", "prompt", "expectation", "rubric", "sourceRefs"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1, "maxLength": 64 },
+              "caseKey": { "type": "string", "minLength": 1, "maxLength": 32 },
+              "version": { "type": "string", "minLength": 1, "maxLength": 16 },
+              "title": { "type": "string", "minLength": 1, "maxLength": 256 },
+              "caseType": { "enum": ["QA", "CITATION_CHECK", "TASK"] },
+              "corpusRev": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,128}$" },
+              "prompt": { "type": "string", "minLength": 1 },
+              "expectation": {
+                "description": "Raw JSON value from benchmark_cases.expectation; never stringified twice.",
+                "oneOf": [{ "type": "object" }, { "type": "array" }, { "type": "null" }]
+              },
+              "rubric": { "type": "string", "minLength": 1 },
+              "sourceRefs": {
+                "oneOf": [{ "type": "array" }, { "type": "object" }, { "type": "null" }]
+              }
+            }
+          }
+        }
+      }
+    },
+    "runtimeProfile": {
+      "type": "object",
+      "required": ["dshVersion", "cpus", "memoryMb", "wallTimeoutSeconds", "toolPolicyVersion", "networkPolicy", "sandboxMaxConcurrent"],
+      "properties": {
+        "dshVersion": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+        "cpus": { "type": "number", "exclusiveMinimum": 0, "maximum": 4.0 },
+        "memoryMb": { "type": "integer", "minimum": 256, "maximum": 8192 },
+        "wallTimeoutSeconds": {
+          "type": "object",
+          "required": ["default"],
+          "properties": {
+            "default": { "type": "integer", "minimum": 30, "maximum": 1800 },
+            "byCaseType": { "type": "object" }
+          }
+        },
+        "toolPolicyVersion": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$" },
+        "networkPolicy": { "const": "ISOLATED" },
+        "sandboxMaxConcurrent": { "type": "integer", "minimum": 1, "maximum": 8 }
+      }
+    },
+    "runtimeProfileDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "evaluatorVersion": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "evaluatorVersionId": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "comparisonScope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["agentKey", "benchmarkSuiteId", "modelDeploymentId", "runtimeProfileDigest", "evaluatorVersion"],
+      "properties": {
+        "agentKey": { "type": "string", "minLength": 1 },
+        "benchmarkSuiteId": { "type": "string", "minLength": 1 },
+        "modelDeploymentId": { "type": "string", "minLength": 1 },
+        "runtimeProfileDigest": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+        "evaluatorVersion": { "type": "string", "minLength": 1 }
+      }
+    },
+    "comparisonScopeKey": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "requestedChangeDimension": { "type": ["string", "null"], "maxLength": 128 },
+    "scoringPolicy": { "const": "RULES_ONLY_DEC04" },
+    "llmJudgeEnabled": { "const": false },
+    "authorizationScope": {
+      "type": "object",
+      "required": ["corpusRevs", "bundleDigests"],
+      "properties": {
+        "corpusRevs": { "type": "array", "items": { "type": "string" } },
+        "bundleDigests": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "createdBy": { "type": "string", "minLength": 1, "maxLength": 64 },
+    "createdAt": { "type": "string", "format": "date-time" }
+  }
+}

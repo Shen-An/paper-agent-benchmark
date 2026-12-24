@@ -1,8 +1,8 @@
-# Paper Agent Benchmark 详细需求规格说明书（SRS v2.5）
+# Paper Agent Benchmark 详细需求规格说明书（SRS v2.6）
 
 | 文档属性 | 内容 |
 | --- | --- |
-| **文档版本** | v2.5（与 OpenSpec 的 Spring Boot 单体平台、Docker 沙箱、阶段化子需求、三段式论文工作台及本机执行优先边界对齐；首期数据库采用 12 张表精简设计，模型网关仍按方案 C 在阶段 6 插件化交付） |
+| **文档版本** | v2.6（与 OpenSpec 的 Spring Boot 单体平台、Docker 沙箱、阶段化子需求、三段式论文工作台及本机执行优先边界对齐；首期数据库采用 12 张表精简设计，模型网关仍按方案 C 在阶段 6 插件化交付） |
 | **需求细化基线** | `main@167055983690`（含 81 项论文研究 Skill 按需加载） |
 | **上位规格依据** | [proposal.md](../../openspec/changes/paper-agent-benchmark-platform/proposal.md)、[architecture.md](../../openspec/changes/paper-agent-benchmark-platform/architecture.md)、[design.md](../../openspec/changes/paper-agent-benchmark-platform/design.md)、[api.md](../../openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md)、[database-design.md](../design/database-design.md)、[tasks.md](../../openspec/changes/paper-agent-benchmark-platform/tasks.md)、[论文 Agent Skills](../../services/agents/paper-agent/README.md) 及 5 份能力 `spec.md` |
 | **配套阅读版** | [产品需求文档（人类友好阅读版）](PRD_human_readable.md) |
@@ -80,7 +80,7 @@ Paper Agent Benchmark 是一个面向科研论文场景的**「本机执行助�
 
 #### B. 云端核心数据（MySQL 8.4 + Redis + S3 兼容对象存储）
 
-> **首期实现口径**：云端数据库以 [数据库设计](../design/database-design.md) 的 12 张表为准。所有普通表均包含 `created_at`、`updated_at`、`deleted_at`；仅后续纯追加流水表可按流水表例外。旧稿的 47 张表清单取消。
+> **首期实现口径**：云端数据库以 [数据库设计](../design/database-design.md) 的 12 张表为准。所有普通表均包含 `created_at`、`updated_at`、`deleted_at`；跨表引用只使用应用层逻辑外键，不创建数据库级 `FOREIGN KEY`；仅后续纯追加流水表可按流水表例外。旧稿的 47 张表清单取消。
 
 | 核心实体 / 表 | 关键字段与业务约束 | 不可变性 / 保留规则 |
 | --- | --- | --- |
@@ -93,7 +93,7 @@ Paper Agent Benchmark 是一个面向科研论文场景的**「本机执行助�
 | `benchmark_results` | `resultId`、`runId`、`benchmarkCaseId`、`verdict`、`autoVerdict`、`score`、`durationMs`、`reason`、`evidenceJson`、复核人/时间/理由 | `(runId, benchmarkCaseId)` 唯一；人工复核保存最近复核信息，API 只允许复核 `PENDING_REVIEW` |
 | `benchmark_baselines` | `(agentKey, suiteId, modelDeploymentId, runtimeProfileDigest, evaluatorVersion)`、`runId`、`setBy`、`setAt` | 每个可比作用域一条当前基线，不建基线历史表 |
 | `feedback` | `userId`、Agent/发布/语料、模型归因三元组、`rating`、`status`、`consentScope`、来源设备/回答/幂等键、`revokedAt` | 按账户+设备+回答去重、按 `clientOpId` 幂等；撤销后隐藏证据正文但保留记录 |
-| `rsi_experiments`、`rsi_rounds` | `experimentId`、`baseReleaseId`、`candidateVersion`、目标模型、三套评测集、运行配置/评分器、预算、执行状态、采用状态、采用/回退记录、轮次候选/差异/选择理由 | 执行状态与采用状态分开；采用/回退更新 `agent_releases` 和 `agents.activeReleaseId`；轮次通过 `benchmark_runs` 关联 |
+| `rsi_experiments`、`rsi_rounds` | `experimentId`、`baseReleaseId`、`selectedRoundNo`、目标模型、三套评测集、运行配置/评分器、预算、执行状态、采用状态、采用/回退记录、轮次候选/差异/选择理由 | 执行状态与采用状态分开；轮次数、最终候选版本和验证/测试差值由 `rsi_rounds` 与关联运行派生，不重复存储；采用/回退更新 `agent_releases` 和 `agents.activeReleaseId`；轮次通过 `benchmark_runs` 关联 |
 
 首期不建 `workspace*`、`benchmark_suite_cases`、`benchmark_run_attempts/events`、`corpus_*`、`evaluator_version`、`operation_audit`、`agent_candidate`、`auth_session`/`client_device`、`model_quota_usage` 等表；需要时按数据库设计的演进规则增加。阶段 6 模型网关启用时再补配额/用量表。
 
@@ -622,6 +622,7 @@ flowchart TD
 
 | 版本 | 日期 | 变更内容 | 影响章节 |
 | --- | --- | --- | --- |
+| v2.6 | 2026-12-22 | ① 明确跨表关系只使用应用层逻辑外键，不创建数据库级 `FOREIGN KEY`；② 清理 RSI 派生冗余：实验表改为 `selectedRoundNo` 指针，轮次数和验证/测试差值由 `rsi_rounds` / `benchmark_runs` 计算，候选版本与选择理由以轮次为准；③ 补充软删除历史查询、自然键占用和反馈归因一致性规则 | 2.2、3、4.M5、4.M6、7、8.2 |
 | v2.5 | 2026-12-16 | ① 首期数据库设计收敛为 12 张表，删除旧 47 张表清单；② 为普通表统一补充 `created_at`、`updated_at`、`deleted_at`，并补充签名发布、模型部署归因、冻结运行清单、逐例证据、反馈撤销和 RSI 轮次字段；③ 阶段 1 不新增本机 SQLite 表，工作区与会话由 DSH 管理；④ 同步数据库设计链接与 API 中的用例类型、RSI 执行/采用状态口径 | 2.2、3、4.M4、4.M5、4.M6、6、7、8.2 |
 | v2.4 | 2026-12-13 | ① 明确工作空间、文件、会话、任务、草稿和产物只保存在产生设备，云端仅处理账号设备、签名发布、授权、固定语料、Lease、Benchmark/RSI 与用户逐项确认的反馈证据；② 数据库设计收敛为 47 张表，反馈改为 `local_feedback` / `local_feedback_upload` 与 `PUT /api/v1/feedback/{messageId}`；③ Benchmark 用例和评测集改用 `benchmarkCaseId` / `benchmarkSuiteId` 引用不可变业务记录；④ 删除通用同步队列、工作空间投影、跨设备副本和下载授权撤销语义 | 1.3、2.2、3、4.M2、4.M4、4.M5、4.M6、5、6、7、8.2 |
 | v2.2 | 2026-12-11 | ① **方案 C 模型接入整体降级为阶段 6、最后以插件形式插入**，阶段 1–5 不实施；② 新增 `FR-M4-07a` 统一模型端口契约冻结（三枚举不增第四值，测试桩走 `LOCAL_ENDPOINT`）与 `AC-M4-06`；③ `FR-M4-07`、`AC-M4-05`、`DEC-02` 标注阶段 6；④ 3.1 范围表、`model_quota_usage`、6.1 接口索引、`429 MODEL_QUOTA_EXCEEDED`、7.3 数据主权、7.4 验收场景 1/4 同步标注 | 1.1、1.6、2.2、6.1、6.2、7.3、7.4、8.1 |

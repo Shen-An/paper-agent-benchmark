@@ -1,0 +1,17 @@
+mvn -f services/benchmark-platform/platform-app/pom.xml test -DpaperAgent.export.dir=/home/shenan/.cache/pa-h2-export-check
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.506 s -- in org.paperagent.platform.storage.S3ObjectStoreTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.505 s -- in org.paperagent.platform.redis.RedisProbeTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.70 s -- in org.paperagent.platform.integration.BenchmarkRunMySqlIntegrationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.37 s -- in org.paperagent.platform.integration.MySql84IntegrationTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.568 s -- in org.paperagent.platform.integration.H2SampleExportTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.383 s -- in org.paperagent.platform.config.SchemaContractTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in org.paperagent.platform.service.BenchmarkRunRequestSupportTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.011 s -- in org.paperagent.platform.service.FrozenManifestBuilderTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.005 s -- in org.paperagent.platform.service.BenchmarkRunMetricsTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.136 s -- in org.paperagent.platform.web.BenchmarkCaseSuiteApiTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.086 s -- in org.paperagent.platform.web.ModelDeploymentScopeApiTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.305 s -- in org.paperagent.platform.web.PlatformApiTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.623 s -- in org.paperagent.platform.web.BenchmarkRunApiTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.027 s -- in org.paperagent.platform.web.ErrorMappingTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.205 s -- in org.paperagent.platform.web.BenchmarkRunWorkerDisabledApiTest
+[INFO] Tests run: 52, Failures: 0, Errors: 0, Skipped: 0

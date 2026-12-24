@@ -1299,4 +1299,19 @@ export const PLUGIN_CSS = `
   font-size: 0.84em;
   color: var(--dsw-alias-label-secondary);
 }
+
+.pa-evidence-pre {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  border: 1px solid var(--dsw-border, var(--dsw-alias-border-l2));
+  border-radius: 6px;
+  background: var(--dsw-surface-subtle, var(--dsw-alias-fill-l1));
+  font-family: var(--dsw-font-mono, monospace);
+  font-size: 12px;
+  color: var(--dsw-text, inherit);
+}
 `

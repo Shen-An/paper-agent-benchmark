@@ -11,12 +11,24 @@ import {
   computeRunMetrics,
   formatCaseStatus,
   formatRunStatus,
+  formatSuitePurpose,
+  adaptPlatformCase,
+  adaptPlatformSuite,
+  adaptPlatformRun,
+  adaptPlatformResult,
+  formatRunRate,
+  formatResultVerdict,
+  formatOutcomeCounts,
+  formatPlatformError,
+  isActiveRunStatus,
   getCompatibleAgents,
   getCompatibleSuites,
   scopeKey,
+  toCreateCasePayload,
+  toUpdateCasePayload,
 } from './benchmark-data.js'
 
-export function createBenchmarkConsole(React) {
+export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
   const { createElement: h, useEffect, useMemo, useRef, useState } = React
 
   function cloneInitial(data) {
@@ -25,15 +37,98 @@ export function createBenchmarkConsole(React) {
 
   function deploymentFields(deployment) {
     return {
-      modelDeploymentId: deployment?.modelDeploymentId || 'md-demo-standard',
-      modelName: deployment?.displayName || 'Demo · Standard',
-      modelId: deployment?.modelId || 'local-stub-standard',
-      revisionLabel: deployment?.revisionLabel || 'stub-v1',
+      modelDeploymentId: deployment?.modelDeploymentId || deployment?.id || '',
+      modelName: deployment?.displayName || '',
+      modelId: deployment?.modelId || '',
+      revisionLabel: deployment?.revisionLabel || '',
+      revisionStatus: deployment?.revisionStatus || 'PINNED',
+      modelFingerprint: deployment?.modelFingerprint || '',
+      unpinnedWarning: deployment?.revisionStatus === 'UNPINNED' || deployment?.unpinnedWarning === true,
     }
   }
 
+  function modelRevisionLabel(run) {
+    return run.revisionLabel || (run.unpinnedWarning ? 'UNPINNED' : '未知修订')
+  }
+
   function modelLabel(run) {
-    return `${run.modelName || run.modelLabel || 'Demo · Standard'} · ${run.revisionLabel || 'UNPINNED'}`
+    const name = run.modelName || run.modelLabel || run.modelId || '未知模型'
+    const modelId = run.modelId || 'unknown'
+    return `${name} · ${modelId} · ${modelRevisionLabel(run)}`
+  }
+
+  function isUnpinned(run) {
+    return run?.revisionStatus === 'UNPINNED' || run?.unpinnedWarning === true
+  }
+
+  function unpinnedBadge(run) {
+    return isUnpinned(run)
+      ? h('span', { className: 'pa-badge pa-badge-warn', 'data-unpinned': 'true', style: { marginLeft: '6px' } }, 'UNPINNED · 不可完全复现')
+      : null
+  }
+
+  function normalizeAgents(items) {
+    return (items || []).filter((a) => a && a.enabled !== false).map((a) => {
+      const rawReleases = Array.isArray(a.releases) ? a.releases : []
+      const releases = rawReleases.map((rel) => (typeof rel === 'string'
+        ? { releaseId: rel, version: rel, contractVersion: '', runnable: true }
+        : {
+            releaseId: rel?.releaseId || rel?.id || '',
+            version: rel?.version || rel?.releaseId || rel?.id || '',
+            contractVersion: rel?.contractVersion || '',
+            runnable: rel?.runnable !== false,
+          })).filter((rel) => rel.releaseId)
+      return {
+        ...a,
+        agentKey: a.agentKey || a.id || '',
+        activeRelease: a.activeRelease || a.activeReleaseId || releases[0]?.releaseId || '',
+        releases,
+      }
+    })
+  }
+
+  function normalizeModelDeployments(items) {
+    return (items || []).filter((m) => m && m.enabled !== false && m.modelMode === 'LOCAL_ENDPOINT').map((m) => ({
+      ...m,
+      modelDeploymentId: m.modelDeploymentId || m.id || '',
+      displayName: m.displayName || m.modelId || '未命名模型',
+      modelId: m.modelId || '',
+      revisionLabel: m.revisionLabel || (m.revisionStatus === 'UNPINNED' ? 'UNPINNED' : '默认'),
+      revisionStatus: m.revisionStatus || 'PINNED',
+      unpinnedWarning: m.revisionStatus === 'UNPINNED' || m.unpinnedWarning === true,
+    }))
+  }
+
+  function publishedRegressionSuites(suiteList) {
+    return (suiteList || []).filter((s) => (
+      s && s.purpose === 'REGRESSION' && s.status !== 'DRAFT'
+      && (Number(s.versionNo ?? s.version_no) > 0 || s.status === 'PUBLISHED')
+    ))
+  }
+
+  function newIdempotencyKey() {
+    if (typeof globalThis !== 'undefined' && globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+      return globalThis.crypto.randomUUID()
+    }
+    return `idem-${Date.now()}-${Math.random().toString(36).slice(2)}`
+  }
+
+  function shortId(value) {
+    const text = String(value || '')
+    return text.length > 18 ? `${text.slice(0, 18)}…` : text
+  }
+
+  function formatDuration(ms) {
+    if (ms === null || ms === undefined || Number.isNaN(Number(ms))) return '—'
+    const n = Number(ms)
+    return n >= 1000 ? `${(n / 1000).toFixed(1)}s` : `${n}ms`
+  }
+
+  function sameModelCondition(left, right) {
+    if (!left || !right) return false
+    return (left.modelDeploymentId || '') === (right.modelDeploymentId || '')
+      && (left.modelId || '') === (right.modelId || '')
+      && modelRevisionLabel(left) === modelRevisionLabel(right)
   }
 
   function formatNow() {
@@ -113,27 +208,68 @@ export function createBenchmarkConsole(React) {
   }
 
   function NewRunModal({ agents, suites, modelDeployments, initialAgentKey, initialSuiteId, initialModelDeploymentId, onClose, onSubmit }) {
-    const [mAgentKey, setMAgentKey] = useState(initialAgentKey || agents[0]?.agentKey || 'paper-agent')
-    const mAgent = agents.find((a) => a.agentKey === mAgentKey) || agents[0]
-    const [mRelease, setMRelease] = useState(mAgent.activeRelease)
-    const mSuites = getCompatibleSuites(suites, mAgentKey)
+    const runnableAgents = normalizeAgents(agents)
+    const availableSuites = publishedRegressionSuites(suites)
+    const enabledModels = normalizeModelDeployments(modelDeployments)
+    const [mAgentKey, setMAgentKey] = useState(
+      runnableAgents.some((a) => a.agentKey === initialAgentKey) ? initialAgentKey : (runnableAgents[0]?.agentKey || ''),
+    )
+    const mAgent = runnableAgents.find((a) => a.agentKey === mAgentKey) || runnableAgents[0]
+    const runnableReleases = (mAgent?.releases || []).filter((rel) => rel.runnable !== false)
+    const [mReleaseId, setMReleaseId] = useState(
+      runnableReleases.some((rel) => rel.releaseId === mAgent?.activeReleaseId)
+        ? mAgent.activeReleaseId : (runnableReleases[0]?.releaseId || ''),
+    )
+    const mSuites = getCompatibleSuites(availableSuites, mAgent?.agentKey || '')
     const [mSuiteId, setMSuiteId] = useState(
-      mSuites.some((s) => s.suiteVersionId === initialSuiteId)
-        ? initialSuiteId
-        : (mSuites[0]?.suiteVersionId || suites[0]?.suiteVersionId || ''),
+      mSuites.some((s) => s.suiteVersionId === initialSuiteId) ? initialSuiteId : (mSuites[0]?.suiteVersionId || ''),
     )
     const [mModelDeploymentId, setMModelDeploymentId] = useState(
-      modelDeployments.some((deployment) => deployment.modelDeploymentId === initialModelDeploymentId)
-        ? initialModelDeploymentId
-        : (modelDeployments[0]?.modelDeploymentId || 'md-demo-standard'),
+      enabledModels.some((m) => m.modelDeploymentId === initialModelDeploymentId)
+        ? initialModelDeploymentId : (enabledModels[0]?.modelDeploymentId || ''),
     )
-    const selectedDeployment = modelDeployments.find((deployment) => deployment.modelDeploymentId === mModelDeploymentId) || modelDeployments[0]
+    const [formError, setFormError] = useState('')
+    const [submitting, setSubmitting] = useState(false)
+    const idemStateRef = useRef({ fingerprint: '', key: '' })
+    const fingerprint = [mAgentKey, mReleaseId, mSuiteId, mModelDeploymentId].join('|')
+    if (idemStateRef.current.fingerprint !== fingerprint || !idemStateRef.current.key) {
+      idemStateRef.current = { fingerprint, key: newIdempotencyKey() }
+    }
+    const selectedDeployment = enabledModels.find((m) => m.modelDeploymentId === mModelDeploymentId)
+    const emptyHints = []
+    if (runnableAgents.length === 0 || runnableReleases.length === 0) {
+      emptyHints.push('暂无启用的 Agent 发布版本，请先登记并发布 Agent 版本')
+    }
+    if (availableSuites.length === 0 || mSuites.length === 0) {
+      emptyHints.push('暂无已发布的 REGRESSION 评测集，请先在评测集页发布评测集')
+    }
+    if (enabledModels.length === 0) {
+      emptyHints.push('暂无可用 LOCAL_ENDPOINT 模型快照，请先登记模型部署')
+    }
+    const canSubmit = !submitting && Boolean(mReleaseId && mSuiteId && mModelDeploymentId) && emptyHints.length === 0
+
+    async function handleSubmit() {
+      if (!canSubmit) return
+      setSubmitting(true)
+      setFormError('')
+      try {
+        await onSubmit({
+          agentReleaseId: mReleaseId,
+          benchmarkSuiteId: mSuiteId,
+          modelDeploymentId: mModelDeploymentId,
+          idempotencyKey: idemStateRef.current.key,
+        })
+      } catch (error) {
+        setFormError(formatPlatformError(error))
+        setSubmitting(false)
+      }
+    }
 
     return h(
       ModalFrame,
       {
         title: '发起评测运行',
-        subtitle: '阶段 1 本地内存态模拟，提交后立即插入 QUEUED 运行并更新列表',
+        subtitle: '提交后平台冻结配置并由云端 Docker 沙箱执行，结果写入数据库，刷新不丢失',
         onClose,
         footer: [
           h('button', { key: 'c', type: 'button', className: 'pa-btn', onClick: onClose }, '取消'),
@@ -142,18 +278,18 @@ export function createBenchmarkConsole(React) {
             type: 'button',
             className: 'pa-btn pa-btn-primary',
             'data-action': 'confirm-new-run',
-            onClick: () => onSubmit({
-              agentKey: mAgentKey,
-              agentVersion: mRelease,
-              suiteVersionId: mSuiteId,
-              modelDeployment: selectedDeployment,
-            }),
-          }, '提交运行'),
+            disabled: !canSubmit,
+            onClick: handleSubmit,
+          }, submitting ? '提交中…' : '提交运行'),
         ],
       },
       h(
         'div',
         { className: 'pa-form-grid' },
+        emptyHints.length > 0
+          ? h('div', { className: 'pa-notice pa-notice-left', 'data-testid': 'new-run-empty-hint' },
+              emptyHints.map((hint) => h('div', { key: hint }, hint)))
+          : null,
         h(
           'div',
           { className: 'pa-field' },
@@ -167,15 +303,17 @@ export function createBenchmarkConsole(React) {
               onChange: (e) => {
                 const next = e.target.value
                 setMAgentKey(next)
-                const nextAg = agents.find((a) => a.agentKey === next)
-                if (nextAg) setMRelease(nextAg.activeRelease)
-                const nextSu = getCompatibleSuites(suites, next)
-                if (nextSu.length > 0 && !nextSu.some((s) => s.suiteVersionId === mSuiteId)) {
-                  setMSuiteId(nextSu[0].suiteVersionId)
+                const nextAgent = runnableAgents.find((a) => a.agentKey === next)
+                const nextReleases = (nextAgent?.releases || []).filter((rel) => rel.runnable !== false)
+                setMReleaseId(nextAgent?.activeReleaseId && nextReleases.some((r) => r.releaseId === nextAgent.activeReleaseId)
+                  ? nextAgent.activeReleaseId : (nextReleases[0]?.releaseId || ''))
+                const nextSuites = getCompatibleSuites(availableSuites, next)
+                if (nextSuites.length > 0 && !nextSuites.some((s) => s.suiteVersionId === mSuiteId)) {
+                  setMSuiteId(nextSuites[0].suiteVersionId)
                 }
               },
             },
-            agents.map((a) => h('option', { key: a.agentKey, value: a.agentKey }, `${a.name} (${a.agentKey})`)),
+            runnableAgents.map((a) => h('option', { key: a.agentKey, value: a.agentKey }, `${a.name || a.agentKey} (${a.agentKey})`)),
           ),
         ),
         h(
@@ -187,10 +325,14 @@ export function createBenchmarkConsole(React) {
             {
               id: 'pa-nr-rel',
               className: 'pa-select',
-              value: mRelease,
-              onChange: (e) => setMRelease(e.target.value),
+              value: mReleaseId,
+              onChange: (e) => setMReleaseId(e.target.value),
             },
-            mAgent.releases.map((rel) => h('option', { key: rel, value: rel }, rel)),
+            runnableReleases.map((rel) => h(
+              'option',
+              { key: rel.releaseId, value: rel.releaseId },
+              `${mAgent?.agentKey || ''} ${rel.version} · ${shortId(rel.releaseId)}`,
+            )),
           ),
         ),
         h(
@@ -205,13 +347,17 @@ export function createBenchmarkConsole(React) {
               value: mSuiteId,
               onChange: (e) => setMSuiteId(e.target.value),
             },
-            mSuites.map((s) => h('option', { key: s.suiteVersionId, value: s.suiteVersionId }, `${s.suiteVersionId} · ${s.name} (${s.totalCases} 例)`)),
+            mSuites.map((s) => h(
+              'option',
+              { key: s.suiteVersionId, value: s.suiteVersionId },
+              `${s.name || s.suiteVersionId} v${s.versionNo ?? 1}（${s.totalCases} 例）`,
+            )),
           ),
         ),
         h(
           'div',
           { className: 'pa-field' },
-          h('label', { className: 'pa-field-label', htmlFor: 'pa-nr-model' }, '目标模型部署（阶段 1 演示数据）'),
+          h('label', { className: 'pa-field-label', htmlFor: 'pa-nr-model' }, '目标模型部署（LOCAL_ENDPOINT）'),
           h(
             'select',
             {
@@ -220,27 +366,38 @@ export function createBenchmarkConsole(React) {
               value: mModelDeploymentId,
               onChange: (e) => setMModelDeploymentId(e.target.value),
             },
-            modelDeployments.map((deployment) => h(
+            enabledModels.map((deployment) => h(
               'option',
               { key: deployment.modelDeploymentId, value: deployment.modelDeploymentId },
-              `${deployment.displayName} · ${deployment.modelId} · ${deployment.revisionLabel}`,
+              `${deployment.displayName}（${deployment.modelId} · ${deployment.revisionLabel}）`,
             )),
           ),
+          selectedDeployment && isUnpinned(selectedDeployment)
+            ? h('div', { className: 'pa-card-meta', 'data-unpinned': 'true' }, 'UNPINNED · 不可完全复现')
+            : null,
         ),
+        formError ? h('div', { className: 'pa-badge pa-badge-error', role: 'alert', 'data-testid': 'new-run-error' }, formError) : null,
       ),
     )
   }
 
-  function NewCaseModal({ onClose, onSubmit }) {
-    const [title, setTitle] = useState('')
-    const [type, setType] = useState('问答核对')
-    const [prompt, setPrompt] = useState('')
-    const [rubric, setRubric] = useState('')
+  function isCaseEditable(item) {
+    return item?.status === 'DRAFT' || item?.status === 'CHANGES_REQUESTED'
+  }
+
+  function NewCaseModal({ onClose, onSubmit, initialCase = null }) {
+    const editing = Boolean(initialCase)
+    const [title, setTitle] = useState(initialCase?.title || '')
+    const [type, setType] = useState(initialCase?.type || '问答核对')
+    const [prompt, setPrompt] = useState(initialCase?.prompt || '')
+    const [rubric, setRubric] = useState(initialCase?.rubric || '')
     return h(
       ModalFrame,
       {
-        title: '新建评测用例',
-        subtitle: '新建后进入待审核（IN_REVIEW）状态，可在用例库审核通过',
+        title: editing ? `编辑评测用例 · ${initialCase.caseId}@${initialCase.version}` : '新建评测用例',
+        subtitle: editing
+          ? '仅草稿或需修改的用例可编辑；保存后不会自动提交审核'
+          : '保存到平台数据库并提交审核（IN_REVIEW），刷新页面后仍保留',
         onClose,
         footer: [
           h('button', { key: 'c', type: 'button', className: 'pa-btn', onClick: onClose }, '取消'),
@@ -248,9 +405,9 @@ export function createBenchmarkConsole(React) {
             key: 'ok',
             type: 'button',
             className: 'pa-btn pa-btn-primary',
-            'data-action': 'confirm-new-case',
+            'data-action': editing ? 'confirm-edit-case' : 'confirm-new-case',
             onClick: () => onSubmit({ title, type, prompt, rubric }),
-          }, '保存并提交审核'),
+          }, editing ? '保存修改' : '保存到平台并提交审核'),
         ],
       },
       h(
@@ -327,7 +484,7 @@ export function createBenchmarkConsole(React) {
           h(
             'select',
             { id: 'pa-ns-purpose', className: 'pa-select', value: purpose, onChange: (e) => setPurpose(e.target.value) },
-            ['REGRESSION', 'TRAIN', 'VAL', 'TEST'].map((p) => h('option', { key: p, value: p }, p)),
+            ['REGRESSION', 'TRAIN', 'VAL', 'TEST'].map((p) => h('option', { key: p, value: p }, formatSuitePurpose(p))),
           ),
         ),
         h(
@@ -407,7 +564,7 @@ export function createBenchmarkConsole(React) {
           r: 5,
           tabIndex: 0,
           role: 'button',
-          'aria-label': `打开 ${pt.label} 运行 ${pt.runId}（通过率 ${pt.passRate.toFixed(1)}%）`,
+          'aria-label': `打开 ${pt.label} 运行 ${pt.runId}（通过率 ${Number(pt.passRate).toFixed(1)}%）`,
           className: 'pa-chart-dot',
           'data-trend-run': pt.runId,
           onClick: () => onSelectRun(pt.runId),
@@ -417,7 +574,7 @@ export function createBenchmarkConsole(React) {
               onSelectRun(pt.runId)
             }
           },
-        }, h('title', null, `${pt.label} · ${pt.runId} · ${pt.passRate.toFixed(1)}%`)),
+        }, h('title', null, `${pt.label} · ${pt.runId} · ${Number(pt.passRate).toFixed(1)}%`)),
         h('text', {
           x: pt.x,
           y: height - 8,
@@ -432,25 +589,24 @@ export function createBenchmarkConsole(React) {
     const fallbackStoreRef = useRef({})
     const store = sessionStore || fallbackStoreRef.current
 
-    const [agents, setAgents] = usePersistedState(store, 'agents', () => cloneInitial(INITIAL_AGENTS))
-    const [cases, setCases] = usePersistedState(store, 'cases', () => cloneInitial(INITIAL_CASES))
-    const [suites, setSuites] = usePersistedState(store, 'suites', () => cloneInitial(INITIAL_SUITES))
-    const [modelDeployments] = usePersistedState(store, 'modelDeployments', () => cloneInitial(INITIAL_MODEL_DEPLOYMENTS))
-    const [runs, setRuns] = usePersistedState(store, 'runs', () => cloneInitial(INITIAL_RUNS).map((run) => ({
-      ...run,
-      ...deploymentFields(modelDeployments[0]),
-    })))
-    const [baselines, setBaselines] = usePersistedState(store, 'baselines', () => cloneInitial(INITIAL_BASELINES))
-    const [feedbacks, setFeedbacks] = usePersistedState(store, 'feedbacks', () => cloneInitial(INITIAL_FEEDBACK))
-    const [rsiList, setRsiList] = usePersistedState(store, 'rsiList', () => cloneInitial(INITIAL_RSI_EXPERIMENTS))
+    const [agents, setAgents] = usePersistedState(store, 'agents', () => (seedDemoData ? cloneInitial(INITIAL_AGENTS) : []))
+    const [cases, setCases] = usePersistedState(store, 'cases', () => (seedDemoData ? cloneInitial(INITIAL_CASES) : []))
+    const [suites, setSuites] = usePersistedState(store, 'suites', () => (seedDemoData ? cloneInitial(INITIAL_SUITES) : []))
+    const [modelDeployments, setModelDeployments] = usePersistedState(
+      store, 'modelDeployments', () => (seedDemoData ? cloneInitial(INITIAL_MODEL_DEPLOYMENTS) : []),
+    )
+    const [runs, setRuns] = usePersistedState(store, 'runs', () => [])
+    const [baselines, setBaselines] = usePersistedState(store, 'baselines', () => (seedDemoData ? cloneInitial(INITIAL_BASELINES) : {}))
+    const [feedbacks, setFeedbacks] = usePersistedState(store, 'feedbacks', () => (seedDemoData ? cloneInitial(INITIAL_FEEDBACK) : []))
+    const [rsiList, setRsiList] = usePersistedState(store, 'rsiList', () => (seedDemoData ? cloneInitial(INITIAL_RSI_EXPERIMENTS) : []))
 
     const [entryMode, setEntryMode] = usePersistedState(store, 'entryMode', 'agent')
     const [selectedAgentKey, setSelectedAgentKey] = usePersistedState(store, 'selectedAgentKey', 'paper-agent')
-    const [selectedSuiteId, setSelectedSuiteId] = usePersistedState(store, 'selectedSuiteId', 'SV-2026.12-03')
+    const [selectedSuiteId, setSelectedSuiteId] = usePersistedState(store, 'selectedSuiteId', seedDemoData ? 'SV-2026.12-03' : '')
     const [selectedModelDeploymentId, setSelectedModelDeploymentId] = usePersistedState(
       store,
       'selectedModelDeploymentId',
-      modelDeployments[0]?.modelDeploymentId || 'md-demo-standard',
+      modelDeployments[0]?.modelDeploymentId || '',
     )
     const [activeTab, setActiveTab] = usePersistedState(store, 'activeTab', 'overview')
     const [trendWindow, setTrendWindow] = usePersistedState(store, 'trendWindow', '14d')
@@ -458,25 +614,141 @@ export function createBenchmarkConsole(React) {
     const [caseFilter, setCaseFilter] = usePersistedState(store, 'caseFilter', 'ALL')
     const [caseSearch, setCaseSearch] = usePersistedState(store, 'caseSearch', '')
     const [runFilter, setRunFilter] = usePersistedState(store, 'runFilter', 'ALL')
-    const [expandedSuites, setExpandedSuites] = usePersistedState(store, 'expandedSuites', () => ({ 'SV-2026.12-03': true }))
+    const [expandedSuites, setExpandedSuites] = usePersistedState(store, 'expandedSuites', () => (seedDemoData ? { 'SV-2026.12-03': true } : {}))
 
-    const [compareBaseId, setCompareBaseId] = usePersistedState(store, 'compareBaseId', 'RUN-2409')
-    const [compareCandId, setCompareCandId] = usePersistedState(store, 'compareCandId', 'RUN-2411')
+    const [compareBaseId, setCompareBaseId] = usePersistedState(store, 'compareBaseId', seedDemoData ? 'RUN-2409' : '')
+    const [compareCandId, setCompareCandId] = usePersistedState(store, 'compareCandId', seedDemoData ? 'RUN-2411' : '')
     const [compareCatFilter, setCompareCatFilter] = usePersistedState(store, 'compareCatFilter', 'ALL')
     const [fbFilter, setFbFilter] = usePersistedState(store, 'fbFilter', 'ALL')
 
     const [modal, setModal] = useState(null)
     const [toast, setToast] = useState('')
+    const [platformStatus, setPlatformStatus] = useState('loading')
+    const [platformError, setPlatformError] = useState('')
+    const [currentRunDetail, setCurrentRunDetail] = useState(null)
+    const [reviewDrafts, setReviewDrafts] = useState({})
+    const [expandedResults, setExpandedResults] = useState({})
+    const [evidencePreview, setEvidencePreview] = useState(null)
 
     function showToast(text) {
       setToast(text)
     }
+
+    async function platformRequest(path, options = {}) {
+      const response = await fetch(path, {
+        credentials: 'same-origin',
+        headers: {
+          accept: 'application/json',
+          ...(options.body ? { 'content-type': 'application/json' } : {}),
+          ...(options.headers || {}),
+        },
+        ...options,
+      })
+      const text = await response.text()
+      let payload = null
+      try { payload = text ? JSON.parse(text) : null } catch { payload = text }
+      if (!response.ok) {
+        const message = payload && typeof payload === 'object'
+          ? (payload.detail || payload.title || payload.message || `请求失败（${response.status}）`)
+          : (payload || `请求失败（${response.status}）`)
+        const error = new Error(message)
+        error.status = response.status
+        error.payload = payload
+        throw error
+      }
+      return payload
+    }
+
+    async function loadRuns(query = '') {
+      try {
+        const suffix = query ? `&${query}` : ''
+        const page = await platformRequest(`/paper-agent-platform/benchmark-runs?limit=200${suffix}`)
+        setRuns((page?.items || []).map(adaptPlatformRun))
+        return page
+      } catch (error) {
+        if (error?.status !== 404) throw error
+        return null
+      }
+    }
+
+    async function loadRunDetail(runId, includeResults = true) {
+      const detail = await platformRequest(
+        `/paper-agent-platform/benchmark-runs/${encodeURIComponent(runId)}${includeResults ? '' : '?includeResults=false'}`,
+      )
+      const adapted = adaptPlatformRun(detail)
+      setCurrentRunDetail(adapted)
+      return adapted
+    }
+
+    async function refreshPlatformData() {
+      setPlatformStatus('loading')
+      setPlatformError('')
+      try {
+        const [casePage, suitePage, agentPage, modelPage] = await Promise.all([
+          platformRequest('/paper-agent-platform/benchmark-cases?limit=200'),
+          platformRequest('/paper-agent-platform/benchmark-suites?limit=200'),
+          platformRequest('/paper-agent-platform/agents'),
+          platformRequest('/paper-agent-platform/model-deployments?enabled=true'),
+        ])
+        setCases((casePage?.items || []).map(adaptPlatformCase))
+        // Draft rows are editable containers, not published suite versions; keep them out of
+        // the version picker and suite cards while retaining their IDs for future editing.
+        setSuites((suitePage?.items || [])
+          .filter((suite) => suite?.status !== 'DRAFT' && (suite?.versionNo ?? 1) > 0)
+          .map(adaptPlatformSuite))
+        setAgents(normalizeAgents(agentPage?.items || []))
+        setModelDeployments(normalizeModelDeployments(modelPage?.items || []))
+        await loadRuns().catch(() => {})
+        setPlatformStatus('connected')
+      } catch (error) {
+        setPlatformStatus('unavailable')
+        setPlatformError(error instanceof Error ? error.message : String(error))
+      }
+    }
+
+    useEffect(() => {
+      refreshPlatformData()
+    }, [])
 
     useEffect(() => {
       if (!toast || typeof setTimeout !== 'function') return undefined
       const timer = setTimeout(() => setToast(''), 3200)
       return () => clearTimeout(timer)
     }, [toast])
+
+    const activeInList = runs.some((r) => isActiveRunStatus(r.status))
+    const modalRunId = modal?.type === 'run' ? modal.runId : null
+    const activeDetail = Boolean(
+      modalRunId && currentRunDetail?.runId === modalRunId && isActiveRunStatus(currentRunDetail.status),
+    )
+    useEffect(() => {
+      if (activeTab !== 'runs' || (!activeInList && !activeDetail) || typeof setInterval !== 'function') {
+        return undefined
+      }
+      const timer = setInterval(() => {
+        loadRuns().catch(() => {})
+        if (modalRunId) loadRunDetail(modalRunId).catch(() => {})
+      }, 3000)
+      return () => clearInterval(timer)
+    }, [activeTab, activeInList, activeDetail, modalRunId])
+
+    useEffect(() => {
+      if (modalRunId && (!currentRunDetail || currentRunDetail.runId !== modalRunId)) {
+        loadRunDetail(modalRunId).catch(() => {})
+      }
+      if (!modalRunId && currentRunDetail) setCurrentRunDetail(null)
+    }, [modalRunId])
+
+    useEffect(() => {
+      const pendingIds = new Set(
+        (currentRunDetail?.caseResults || []).filter((item) => item.verdict === 'PENDING_REVIEW').map((item) => item.resultId),
+      )
+      setReviewDrafts((prev) => {
+        const keys = Object.keys(prev)
+        const stale = keys.filter((key) => !pendingIds.has(key))
+        return stale.length === 0 ? prev : Object.fromEntries(keys.filter((key) => pendingIds.has(key)).map((key) => [key, prev[key]]))
+      })
+    }, [currentRunDetail])
 
     const compatibleSuites = useMemo(
       () => getCompatibleSuites(suites, selectedAgentKey),
@@ -503,11 +775,23 @@ export function createBenchmarkConsole(React) {
       }
     }
 
-    const activeAgent = agents.find((a) => a.agentKey === selectedAgentKey) || agents[0]
-    const activeSuite = suites.find((s) => s.suiteVersionId === selectedSuiteId) || suites[0]
+    const activeAgent = agents.find((a) => a.agentKey === selectedAgentKey) || agents[0] || {
+      agentKey: "",
+      name: "暂无 Agent 发布",
+      activeRelease: "",
+    }
+    const activeSuite = suites.find((s) => s.suiteVersionId === selectedSuiteId) || suites[0] || {
+      suiteVersionId: '',
+      name: '暂无评测集',
+      purpose: 'REGRESSION',
+      corpusRev: '',
+      totalCases: 0,
+      agents: [],
+      members: [],
+    }
     const activeModelDeployment = modelDeployments.find(
       (deployment) => deployment.modelDeploymentId === selectedModelDeploymentId,
-    ) || modelDeployments[0]
+    ) || modelDeployments[0] || { modelDeploymentId: "", displayName: "暂无可用模型" }
     const currentScopeKey = scopeKey(selectedAgentKey, selectedSuiteId, activeModelDeployment.modelDeploymentId)
 
     const scopedRuns = useMemo(
@@ -548,14 +832,15 @@ export function createBenchmarkConsole(React) {
               && canSetBaseline(r),
           )
           if (!run) return null
-          const m = computeRunMetrics(run)
+          const rawRate = run.passRate !== undefined && run.passRate !== null ? Number(run.passRate) : null
+          if (rawRate === null || Number.isNaN(rawRate)) return null
           return {
             runId: run.runId,
             label: `${suite.suiteVersionId} ${suite.name}`,
-            shortLabel: suite.suiteVersionId.replace('SV-2026.', ''),
-            passRate: m.passRate,
+            shortLabel: String(suite.suiteVersionId).replace('SV-2026.', ''),
+            passRate: rawRate * 100,
           }
-        }).filter(Boolean)
+        }).filter((p) => p && p.passRate !== null && !Number.isNaN(p.passRate))
         return trendWindow === '14d' ? list.slice(0, 3) : list
       }
       return compatibleAgents.map((ag) => {
@@ -566,176 +851,281 @@ export function createBenchmarkConsole(React) {
             && canSetBaseline(r),
         )
         if (!run) return null
-        const m = computeRunMetrics(run)
+        const rawRate = run.passRate !== undefined && run.passRate !== null ? Number(run.passRate) : null
+        if (rawRate === null || Number.isNaN(rawRate)) return null
         return {
           runId: run.runId,
           label: `${ag.name} ${ag.activeRelease}`,
           shortLabel: ag.name,
-          passRate: m.passRate,
+          passRate: rawRate * 100,
         }
-      }).filter(Boolean)
+      }).filter((p) => p && p.passRate !== null && !Number.isNaN(p.passRate))
     }, [entryMode, compatibleSuites, compatibleAgents, runs, selectedAgentKey, selectedSuiteId, activeModelDeployment.modelDeploymentId, trendWindow])
 
     // ── Mutation Handlers (In-Memory Stage 1 State) ──
 
-    function handleCreateRun({ agentKey, agentVersion, suiteVersionId, modelDeployment }) {
-      const suite = suites.find((s) => s.suiteVersionId === suiteVersionId)
-      const resolvedDeployment = modelDeployments.find(
-        (deployment) => deployment.modelDeploymentId === modelDeployment?.modelDeploymentId,
-      ) || modelDeployments[0]
-      const nextNum = runs.reduce((max, r) => {
-        const num = Number(r.runId.replace('RUN-', '')) || 2400
-        return Math.max(max, num)
-      }, 2412) + 1
-      const newRunId = `RUN-${nextNum}`
-      const memberCases = (suite?.members || []).map((ref) => {
-        const cid = ref.split('@')[0]
-        const found = cases.find((c) => c.caseId === cid)
-        return {
-          caseId: cid,
-          title: found ? found.title : cid,
-          verdict: 'PENDING',
-          score: null,
-          evidence: '已入队，等待评测执行器领取（阶段 1 本地假数据模拟）。',
-        }
-      })
-      const nextRun = {
-        runId: newRunId,
-        agentKey,
-        agentVersion,
-        suiteVersionId,
-        corpusRev: suite?.corpusRev || '706a2d4',
-        status: 'QUEUED',
-        dateLabel: '刚刚',
-        createdAt: formatNow(),
-        createdBy: 'admin',
-        totalCases: suite?.totalCases || memberCases.length || 20,
-        executedCases: 0,
-        basePassed: 0,
-        baseFailed: 0,
-        modelLabel: `${resolvedDeployment.modelId} / ${resolvedDeployment.displayName}`,
-        ...deploymentFields(resolvedDeployment),
-        caseResults: memberCases,
-      }
-      setRuns((prev) => [nextRun, ...prev])
-      setRunFilter('ALL')
-      setModal(null)
-      setActiveTab('runs')
-      showToast(`已发起评测运行 ${newRunId}（状态：QUEUED）`)
-    }
-
-    function handleCancelRun(runId) {
-      setRuns((prev) => prev.map((r) => (
-        r.runId === runId && (r.status === 'QUEUED' || r.status === 'RUNNING')
-          ? { ...r, status: 'CANCELLED' }
-          : r
-      )))
-      showToast(`已取消评测运行 ${runId}`)
-    }
-
-    function handleRerun(run) {
-      handleCreateRun({
-        agentKey: run.agentKey,
-        agentVersion: run.agentVersion,
-        suiteVersionId: run.suiteVersionId,
-        modelDeployment: modelDeployments.find(
-          (deployment) => deployment.modelDeploymentId === run.modelDeploymentId,
-        ) || {
-          modelDeploymentId: run.modelDeploymentId,
-          displayName: run.modelName || run.modelLabel,
-          modelId: run.modelId || 'unknown',
-          revisionLabel: run.revisionLabel || 'UNPINNED',
-        },
-      })
-    }
-
-    function handleSetBaseline(run) {
-      if (!canSetBaseline(run)) {
-        showToast(`仅允许将已完成或待复核且有可判定用例的运行设为基线（${run?.runId || ''} 不可用）`)
-        return
-      }
-      const key = scopeKey(run.agentKey, run.suiteVersionId, run.modelDeploymentId)
-      setBaselines((prev) => ({ ...prev, [key]: run.runId }))
-      showToast(`已将 ${run.runId} 设为 ${run.suiteVersionId} / ${modelLabel(run)} 当前基线`)
-    }
-
-    function handleManualReview(runId, caseId, verdict) {
-      const targetRun = runs.find((r) => r.runId === runId)
-      if (!targetRun || (targetRun.status !== 'REVIEW_REQUIRED' && targetRun.status !== 'COMPLETED')) {
-        showToast('仅已完成或待复核的运行支持逐例人工复核')
-        return
-      }
-      const existingItem = (targetRun.caseResults || []).find((c) => c.caseId === caseId)
-      if (!existingItem || existingItem.verdict === verdict) return
-
-      setRuns((prev) => prev.map((r) => {
-        if (r.runId !== runId) return r
-        const nextResults = r.caseResults.map((item) => {
-          if (item.caseId !== caseId) return item
-          const cleanEvidence = item.evidence.replace(/\s*\[人工复核：[^\]]+\]\s*$/g, '')
-          return {
-            ...item,
-            verdict,
-            score: verdict === 'PASS' ? 1.0 : 0.0,
-            evidence: `${cleanEvidence} [人工复核：${verdict === 'PASS' ? '通过' : '失败'}]`,
-          }
+    async function handleCreateRun({ agentReleaseId, modelDeploymentId, benchmarkSuiteId, idempotencyKey }) {
+      try {
+        const created = await platformRequest('/paper-agent-platform/benchmark-runs', {
+          method: 'POST',
+          body: JSON.stringify({ agentReleaseId, modelDeploymentId, benchmarkSuiteId, idempotencyKey }),
         })
-        const stillPending = nextResults.some((item) => item.verdict === 'NEEDS_REVIEW')
-        const nextStatus = r.status === 'REVIEW_REQUIRED' && !stillPending ? 'COMPLETED' : r.status
-        return { ...r, caseResults: nextResults, status: nextStatus }
-      }))
-      showToast(`已提交人工复核：${runId} / ${caseId} → ${verdict === 'PASS' ? '通过' : '失败'}`)
-    }
-
-    function handleCaseStatus(caseId, nextStatus) {
-      setCases((prev) => prev.map((c) => (
-        c.caseId === caseId ? { ...c, status: nextStatus, updatedAt: '刚刚' } : c
-      )))
-      showToast(`用例 ${caseId} 状态已更新为 ${formatCaseStatus(nextStatus).label}`)
-    }
-
-    function handleCreateCase({ title, type, prompt, rubric }) {
-      const nextNum = cases.reduce((max, c) => {
-        const num = Number(c.caseId.replace('C-', '')) || 1030
-        return Math.max(max, num)
-      }, 1038) + 1
-      const newCaseId = `C-${nextNum}`
-      const created = {
-        caseId: newCaseId,
-        version: 'v1',
-        title: title.trim() || `新建评测用例 ${newCaseId}`,
-        type,
-        status: 'IN_REVIEW',
-        corpusRev: 'transferattack-wiki @ 706a2d4',
-        prompt: prompt.trim() || '请按绑定语料修订核对论文关键指标并附引用来源。',
-        rubric: rubric.trim() || '须给出可核查的出处与结论。',
-        author: 'admin',
-        updatedAt: '刚刚',
+        const createdId = created?.id || created?.runId
+        await loadRuns().catch(() => {})
+        setRunFilter('ALL')
+        setActiveTab('runs')
+        setCurrentRunDetail(null)
+        if (createdId) setModal({ type: 'run', runId: createdId })
+        else setModal(null)
+        showToast(`已提交评测运行 ${createdId}（状态：${created?.status || 'QUEUED'}）`)
+        return created
+      } catch (error) {
+        showToast(formatPlatformError(error))
+        throw error
       }
-      setCases((prev) => [created, ...prev])
-      setModal(null)
-      showToast(`已新建用例 ${newCaseId} 并提交审核`)
     }
 
-    function handlePublishSuite({ name, purpose, selectedMembers }) {
-      const maxSuffix = suites.reduce((max, s) => {
-        const m = s.suiteVersionId.match(/-(\d+)$/)
-        return Math.max(max, m ? Number(m[1]) : 0)
-      }, 3)
-      const nextId = `SV-2026.12-R${maxSuffix + 1}`
-      const nextSuite = {
-        suiteVersionId: nextId,
-        name: name.trim() || '自定义冻结评测集',
-        purpose,
-        corpusRev: '706a2d4',
-        totalCases: selectedMembers.length,
-        agents: ['paper-agent', 'survey-agent'],
-        publishedAt: formatNow(),
-        members: selectedMembers,
+    async function handleCancelRun(runId) {
+      try {
+        await platformRequest(`/paper-agent-platform/benchmark-runs/${encodeURIComponent(runId)}/cancel`, {
+          method: 'POST',
+          body: JSON.stringify({}),
+        })
+        await loadRuns().catch(() => {})
+        if (modalRunId === runId) await loadRunDetail(runId).catch(() => {})
+        showToast(`已请求取消评测运行 ${runId}（已产生的结果会保留）`)
+      } catch (error) {
+        showToast(formatPlatformError(error))
       }
-      setSuites((prev) => [nextSuite, ...prev])
-      setModal(null)
-      showToast(`已发布冻结评测集版本 ${nextId}（含 ${selectedMembers.length} 条用例）`)
+    }
+
+    async function handleRerun(run) {
+      const runId = run?.runId || run?.id
+      if (!runId) return
+      try {
+        const created = await platformRequest(
+          `/paper-agent-platform/benchmark-runs/${encodeURIComponent(runId)}/rerun`,
+          { method: 'POST', body: JSON.stringify({}) },
+        )
+        const createdId = created?.id || created?.runId
+        await loadRuns().catch(() => {})
+        setModal({ type: 'run', runId: createdId })
+        showToast(`已按原配置发起复跑：新运行 ${createdId}（关联原运行 ${runId}）`)
+        return created
+      } catch (error) {
+        showToast(formatPlatformError(error))
+        return null
+      }
+    }
+
+    async function handleManualReview(runId, resultId, verdict, reason) {
+      const trimmed = String(reason || '').trim()
+      if (!trimmed) {
+        showToast('请填写复核理由')
+        return
+      }
+      try {
+        await platformRequest(
+          `/paper-agent-platform/benchmark-runs/${encodeURIComponent(runId)}/results/${encodeURIComponent(resultId)}/review`,
+          { method: 'PUT', body: JSON.stringify({ verdict, reason: trimmed }) },
+        )
+        setReviewDrafts((prev) => {
+          const next = { ...prev }
+          delete next[resultId]
+          return next
+        })
+        await loadRuns().catch(() => {})
+        const refreshed = await loadRunDetail(runId).catch(() => null)
+        showToast(refreshed?.status === 'COMPLETED'
+          ? '复核已保存，本次运行已全部完成'
+          : `已保存人工复核：${resultId} → ${verdict === 'PASSED' ? '通过' : '未通过'}`)
+      } catch (error) {
+        if (error?.status === 409) {
+          showToast('该结果已被复核或运行状态已变化')
+          await loadRunDetail(runId).catch(() => {})
+        } else {
+          showToast(formatPlatformError(error))
+        }
+      }
+    }
+
+    async function handleViewEvidence(runId, resultId, evidenceId) {
+      setEvidencePreview({ state: 'loading', evidenceId })
+      try {
+        const response = await fetch(
+          `/paper-agent-platform/benchmark-runs/${encodeURIComponent(runId)}/results/${encodeURIComponent(resultId)}/evidence/${encodeURIComponent(evidenceId)}`,
+          { credentials: 'same-origin', headers: { accept: 'application/json, text/plain, */*' } },
+        )
+        const text = await response.text()
+        if (!response.ok) {
+          let message = '证据不存在或已被清理'
+          try {
+            const parsed = JSON.parse(text)
+            if (parsed?.detail) message += `：${parsed.detail}`
+          } catch { /* keep default message */ }
+          setEvidencePreview({ state: 'error', evidenceId, message })
+          return
+        }
+        const contentType = response.headers?.get?.('content-type') || ''
+        const disposition = response.headers?.get?.('content-disposition') || ''
+        const sha256 = response.headers?.get?.('x-paper-agent-evidence-sha256') || ''
+        if (disposition.includes('attachment') || contentType.includes('application/octet-stream')) {
+          let downloadUrl = null
+          if (typeof Blob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+            try {
+              const blob = new Blob([text], { type: contentType || 'application/octet-stream' })
+              downloadUrl = URL.createObjectURL(blob)
+            } catch { downloadUrl = null }
+          }
+          setEvidencePreview({
+            state: 'binary', evidenceId, contentType, sha256, downloadUrl,
+            message: `二进制附件（${contentType || 'application/octet-stream'}）${sha256 ? ` · sha256 ${sha256.slice(0, 12)}…` : ''}`,
+          })
+          return
+        }
+        let content = text
+        if (contentType.includes('application/json')) {
+          try { content = JSON.stringify(JSON.parse(text), null, 2) } catch { content = text }
+        }
+        setEvidencePreview({ state: 'ready', evidenceId, contentType, sha256, content })
+      } catch (error) {
+        setEvidencePreview({ state: 'error', evidenceId, message: `证据读取失败：${formatPlatformError(error)}` })
+      }
+    }
+
+    function handleSetBaseline() {
+      showToast('基线管理与回归对照图表将在 R17/R18 提供，本批不在浏览器内存中写入假基线')
+    }
+
+    async function handleCaseStatus(caseId, nextStatus) {
+      const item = cases.find((c) => c.caseId === caseId)
+      const benchmarkCaseId = item?.benchmarkCaseId || caseId
+      if (platformStatus !== 'connected') {
+        showToast(`平台未连接，无法更新用例 ${caseId}`)
+        return
+      }
+      try {
+        if (nextStatus === 'IN_REVIEW') {
+          await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(benchmarkCaseId)}/submit`, { method: 'POST' })
+        } else if (nextStatus === 'APPROVED') {
+          await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(benchmarkCaseId)}/review`, {
+            method: 'PUT',
+            body: JSON.stringify({ decision: 'APPROVED', reason: '维护台审核通过' }),
+          })
+        } else if (nextStatus === 'CHANGES_REQUESTED') {
+          await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(benchmarkCaseId)}/review`, {
+            method: 'PUT',
+            body: JSON.stringify({ decision: 'CHANGES_REQUESTED', reason: '维护台退回修改' }),
+          })
+        } else {
+          throw new Error(`不支持的用例状态：${nextStatus}`)
+        }
+        await refreshPlatformData()
+        showToast(`用例 ${caseId} 状态已更新为 ${formatCaseStatus(nextStatus).label}`)
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error))
+      }
+    }
+
+    async function handleCreateCase({ title, type, prompt, rubric }) {
+      if (platformStatus !== 'connected') {
+        showToast('平台未连接，无法新建用例；请先启动 Spring 平台后端')
+        return
+      }
+      try {
+        const payload = toCreateCasePayload({ title, type, prompt, rubric })
+        const created = await platformRequest('/paper-agent-platform/benchmark-cases', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        })
+        const adapted = adaptPlatformCase(created)
+        if (adapted.benchmarkCaseId) {
+          await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(adapted.benchmarkCaseId)}/submit`, { method: 'POST' })
+        }
+        await refreshPlatformData()
+        setModal(null)
+        showToast(`已新建用例 ${adapted.benchmarkCaseId} 并保存到数据库，状态：待审核`)
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error))
+      }
+    }
+
+    async function handleUpdateCase(caseId, { title, type, prompt, rubric }) {
+      const item = cases.find((c) => c.caseId === caseId)
+      if (!item) {
+        showToast(`未找到用例 ${caseId}`)
+        return
+      }
+      if (!isCaseEditable(item)) {
+        showToast('仅草稿或需修改的用例可编辑；待审核或已通过用例已锁定')
+        return
+      }
+      if (platformStatus !== 'connected') {
+        showToast(`平台未连接，无法编辑用例 ${caseId}`)
+        return
+      }
+      try {
+        const benchmarkCaseId = item.benchmarkCaseId || caseId
+        const updated = await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(benchmarkCaseId)}`, {
+          method: 'PUT',
+          body: JSON.stringify(toUpdateCasePayload(item, { title, type, prompt, rubric })),
+        })
+        await refreshPlatformData()
+        setModal(null)
+        const nextStatus = adaptPlatformCase(updated).status || item.status
+        showToast(`已保存用例 ${caseId} 的修改，当前状态：${formatCaseStatus(nextStatus).label}`)
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error))
+      }
+    }
+
+    async function handlePublishSuite({ name, purpose, selectedMembers }) {
+      if (platformStatus !== 'connected') {
+        showToast('平台未连接，无法发布评测集；请先启动 Spring 平台后端')
+        return
+      }
+      try {
+        const suiteName = name.trim() || '自定义冻结评测集'
+        const selectedCases = selectedMembers
+          .map((ref) => cases.find((item) => `${item.caseId}@${item.version}` === ref))
+          .filter(Boolean)
+        const corpusRevisions = new Set(selectedCases
+          .map((item) => item.corpusRevisionId || item.corpusRev)
+          .filter(Boolean))
+        if (corpusRevisions.size > 1) {
+          showToast('所选用例来自不同语料修订，无法发布为同一评测集')
+          return
+        }
+        const corpusRevisionId = [...corpusRevisions][0] || 'transferattack-wiki@706a2d4'
+        const draft = await platformRequest('/paper-agent-platform/benchmark-suites', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: suiteName,
+            description: `维护台发布，包含 ${selectedMembers.length} 条已审核用例`,
+          }),
+        })
+        const draftId = draft?.benchmarkSuiteId
+        if (!draftId) throw new Error('平台未返回评测集草稿 ID')
+        const published = await platformRequest(
+          `/paper-agent-platform/benchmark-suites/${encodeURIComponent(draftId)}/versions`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              purpose,
+              corpusRevisionId,
+              caseIds: selectedMembers,
+              compatibleAgents: ['paper-agent'],
+            }),
+          },
+        )
+        await refreshPlatformData()
+        if (published?.benchmarkSuiteId) setSelectedSuiteId(published.benchmarkSuiteId)
+        setActiveTab('suites')
+        setModal(null)
+        showToast(`已发布冻结评测集版本 ${published?.benchmarkSuiteId || draftId}（含 ${selectedMembers.length} 条用例）`)
+      } catch (error) {
+        showToast(error instanceof Error ? error.message : String(error))
+      }
     }
 
     function handleConvertFeedback(fb) {
@@ -1303,15 +1693,30 @@ export function createBenchmarkConsole(React) {
                     h(
                       'td',
                       { className: 'pa-nowrap' },
-                      h('button', {
-                        type: 'button',
-                        className: 'pa-btn pa-btn-sm',
-                        'data-case-open': item.caseId,
-                        onClick: (e) => {
-                          e.stopPropagation()
-                          setModal({ type: 'case', caseId: item.caseId })
-                        },
-                      }, '详情 / 审核'),
+                      h(
+                        'div',
+                        { className: 'pa-actions' },
+                        isCaseEditable(item)
+                          ? h('button', {
+                              type: 'button',
+                              className: 'pa-btn pa-btn-sm',
+                              'data-case-edit': item.caseId,
+                              onClick: (e) => {
+                                e.stopPropagation()
+                                setModal({ type: 'editcase', caseId: item.caseId })
+                              },
+                            }, '编辑')
+                          : null,
+                        h('button', {
+                          type: 'button',
+                          className: 'pa-btn pa-btn-sm',
+                          'data-case-open': item.caseId,
+                          onClick: (e) => {
+                            e.stopPropagation()
+                            setModal({ type: 'case', caseId: item.caseId })
+                          },
+                        }, '详情 / 审核'),
+                      ),
                     ),
                   )
                 }),
@@ -1358,7 +1763,7 @@ export function createBenchmarkConsole(React) {
                 'div',
                 null,
                 h('h2', { className: 'pa-card-title' }, `${suite.suiteVersionId} · ${suite.name}`),
-                h('div', { className: 'pa-card-meta' }, `用途 ${suite.purpose} · 语料修订 ${suite.corpusRev} · 总用例 ${suite.totalCases}（样例展开 ${suite.members.length} 条）· 发布于 ${suite.publishedAt}`),
+                h('div', { className: 'pa-card-meta' }, `用途 ${formatSuitePurpose(suite.purpose)} · 语料修订 ${suite.corpusRev} · 总用例 ${suite.totalCases}（样例展开 ${suite.members.length} 条）· 发布于 ${suite.publishedAt}`),
               ),
               h(
                 'div',
@@ -1406,6 +1811,7 @@ export function createBenchmarkConsole(React) {
 
     function renderRuns() {
       const filtered = runs.filter((r) => runFilter === 'ALL' || r.status === runFilter)
+      const activeCount = runs.filter((r) => isActiveRunStatus(r.status)).length
       return h(
         'div',
         { className: 'pa-container', 'data-benchmark-page': 'runs' },
@@ -1416,11 +1822,12 @@ export function createBenchmarkConsole(React) {
             'div',
             null,
             h('h1', { className: 'pa-title' }, '评测运行'),
-            h('p', { className: 'pa-subtitle' }, '管理评测队列、取消、按原配置复跑及逐例人工复核'),
+            h('p', { className: 'pa-subtitle' }, '管理云端评测队列、取消、按原配置复跑、证据查看与逐例人工复核'),
           ),
           h(
             'div',
             { className: 'pa-actions' },
+            activeCount > 0 ? h('span', { className: 'pa-card-meta', 'data-testid': 'runs-polling-indicator' }, `自动刷新中 · 3s（活跃 ${activeCount}）`) : null,
             h('button', {
               type: 'button',
               className: 'pa-btn pa-btn-primary',
@@ -1441,7 +1848,9 @@ export function createBenchmarkConsole(React) {
               ['RUNNING', '执行中'],
               ['REVIEW_REQUIRED', '待复核'],
               ['COMPLETED', '已完成'],
+              ['CANCELLING', '取消中'],
               ['CANCELLED', '已取消'],
+              ['FAILED', '失败'],
             ].map(([val, label]) => h('button', {
               key: val,
               type: 'button',
@@ -1468,12 +1877,15 @@ export function createBenchmarkConsole(React) {
                   'tr',
                   null,
                   h('th', { scope: 'col' }, '运行'),
-                  h('th', { scope: 'col' }, 'Agent / 版本'),
+                  h('th', { scope: 'col' }, 'Agent / 发布'),
                   h('th', { scope: 'col' }, '评测集'),
                   h('th', { scope: 'col' }, '目标模型'),
+                  h('th', { scope: 'col' }, '进度'),
+                  h('th', { scope: 'col' }, '五态计数'),
                   h('th', { scope: 'col' }, '通过率'),
                   h('th', { scope: 'col' }, '覆盖率'),
                   h('th', { scope: 'col' }, '状态'),
+                  h('th', { scope: 'col' }, '创建时间'),
                   h('th', { scope: 'col' }, '操作'),
                 ),
               ),
@@ -1481,7 +1893,6 @@ export function createBenchmarkConsole(React) {
                 'tbody',
                 null,
                 filtered.map((run) => {
-                  const m = computeRunMetrics(run)
                   const st = formatRunStatus(run.status)
                   const isBase = baselines[scopeKey(run.agentKey, run.suiteVersionId, run.modelDeploymentId)] === run.runId
                   const ag = agents.find((a) => a.agentKey === run.agentKey)
@@ -1489,24 +1900,30 @@ export function createBenchmarkConsole(React) {
                     'tr',
                     {
                       key: run.runId,
+                      'data-run-status': run.status,
                       ...clickableRowProps(() => setModal({ type: 'run', runId: run.runId })),
                     },
                     h(
                       'td',
-                      { className: 'pa-mono pa-nowrap' },
-                      run.runId,
+                      { className: 'pa-mono pa-nowrap', title: run.runId },
+                      shortId(run.runId),
+                      run.rerunOfRunId ? h('span', { className: 'pa-badge pa-badge-business', title: `复跑自 ${run.rerunOfRunId}`, style: { marginLeft: '6px' } }, '复跑') : null,
                       isBase ? h('span', { className: 'pa-badge pa-badge-business', style: { marginLeft: '6px' } }, '基线') : null,
                     ),
-                    h('td', { className: 'pa-nowrap' }, `${ag ? ag.name : run.agentKey} · ${run.agentVersion}`),
-                    h('td', { className: 'pa-mono pa-nowrap' }, run.suiteVersionId),
+                    h('td', { className: 'pa-nowrap' }, `${ag ? ag.name : run.agentKey} · ${shortId(run.agentVersion || run.agentReleaseId)}`),
+                    h('td', { className: 'pa-mono pa-nowrap', title: run.benchmarkSuiteId }, shortId(run.benchmarkSuiteId)),
                     h(
                       'td',
                       { className: 'pa-nowrap', title: `${run.modelId || 'unknown'} · ${run.modelDeploymentId || 'unknown'}` },
                       modelLabel(run),
+                      unpinnedBadge(run),
                     ),
-                    h('td', { className: 'pa-nowrap' }, m.passRateText),
-                    h('td', { className: 'pa-nowrap' }, m.coverageText),
-                    h('td', { className: 'pa-nowrap' }, h('span', { className: `pa-badge pa-badge-${st.tone}` }, st.label)),
+                    h('td', { className: 'pa-nowrap' }, `${run.executedCount ?? 0} / ${run.totalCount ?? 0}`),
+                    h('td', { className: 'pa-nowrap' }, formatOutcomeCounts(run.outcomeCounts)),
+                    h('td', { className: 'pa-nowrap', 'data-run-pass-rate': run.passRate === null || run.passRate === undefined ? '—' : formatRunRate(run.passRate) }, formatRunRate(run.passRate)),
+                    h('td', { className: 'pa-nowrap' }, formatRunRate(run.coverageRate)),
+                    h('td', { className: 'pa-nowrap' }, h('span', { className: `pa-badge pa-badge-${st.tone}` }, `${st.label}(${run.status})`)),
+                    h('td', { className: 'pa-nowrap' }, String(run.createdAt || '—')),
                     h(
                       'td',
                       { className: 'pa-nowrap' },
@@ -1541,7 +1958,9 @@ export function createBenchmarkConsole(React) {
                                 handleCancelRun(run.runId)
                               },
                             }, '取消')
-                          : null,
+                          : run.status === 'CANCELLING'
+                            ? h('button', { type: 'button', className: 'pa-btn pa-btn-sm', disabled: true, 'data-run-cancelling': run.runId }, '取消中…')
+                            : null,
                       ),
                     ),
                   )
@@ -1549,16 +1968,18 @@ export function createBenchmarkConsole(React) {
               ),
             ),
           ),
+          filtered.length === 0 ? h('div', { className: 'pa-card-meta' }, '暂无评测运行，点击「发起评测运行」提交一次真实云端评测。') : null,
         ),
       )
     }
 
     function renderReport() {
+      // Baseline management and regression charts are delivered in R17/R18; no fabricated baselines here.
       const baseRun = runs.find((r) => r.runId === compareBaseId) || runs[0] || null
       const candRun = runs.find((r) => r.runId === compareCandId) || runs[1] || baseRun
       const sameSuite = Boolean(baseRun && candRun && baseRun.suiteVersionId === candRun.suiteVersionId)
       const sameCorpus = Boolean(baseRun && candRun && baseRun.corpusRev === candRun.corpusRev)
-      const sameModel = Boolean(baseRun && candRun && baseRun.modelDeploymentId === candRun.modelDeploymentId)
+      const sameModel = sameModelCondition(baseRun, candRun)
       const comparable = Boolean(
         baseRun && candRun && sameSuite && sameCorpus && sameModel,
       )
@@ -1576,8 +1997,8 @@ export function createBenchmarkConsole(React) {
       const diffRows = caseIds.map((cid) => {
         const b = (baseRun?.caseResults || []).find((c) => c.caseId === cid)
         const c = (candRun?.caseResults || []).find((x) => x.caseId === cid)
-        const bv = b?.verdict || '—'
-        const cv = c?.verdict || '—'
+        const bv = b?.status || b?.verdict || '—'
+        const cv = c?.status || c?.verdict || '—'
         let change = 'SAME'
         if (cv === 'PENDING' || cv === '—') change = 'UNDECIDED'
         else if (cv === 'NEEDS_REVIEW') change = 'NEEDS_REVIEW'
@@ -1638,13 +2059,15 @@ export function createBenchmarkConsole(React) {
                   type: 'button',
                   className: 'pa-btn pa-btn-primary',
                   'data-action': 'report-set-baseline',
-                  disabled: !candCanBeBaseline,
+                  disabled: true,
                   title: candCanBeBaseline ? undefined : '仅已完成或待复核且有可判定用例的运行可设为基线',
                   onClick: () => handleSetBaseline(candRun),
                 }, `将 ${candRun.runId} 设为基线`)
               : null,
           ),
         ),
+        h('div', { className: 'pa-notice', 'data-testid': 'report-r17-notice' },
+          '提示：基线设定与回归对照图表将在 R17/R18 提供；本批「评测运行」产生的真实运行不会在此自动生成基线对照结论，请到「评测运行」页签查看进度、证据与复核。'),
         h(
           'div',
           { className: 'pa-scope-row' },
@@ -2011,37 +2434,56 @@ export function createBenchmarkConsole(React) {
       if (modal.type === 'newcase') {
         return h(NewCaseModal, { onClose: closeModal, onSubmit: handleCreateCase })
       }
+      if (modal.type === 'editcase') {
+        const item = cases.find((c) => c.caseId === modal.caseId)
+        if (!item || !isCaseEditable(item)) return null
+        return h(NewCaseModal, {
+          key: `edit-case-${item.benchmarkCaseId}`,
+          initialCase: item,
+          onClose: closeModal,
+          onSubmit: (fields) => handleUpdateCase(item.caseId, fields),
+        })
+      }
       if (modal.type === 'newsuite') {
         return h(NewSuiteModal, { cases, onClose: closeModal, onSubmit: handlePublishSuite })
       }
       if (modal.type === 'run') {
-        const run = runs.find((r) => r.runId === modal.runId)
-        if (!run) return null
-        const m = computeRunMetrics(run)
+        const run = currentRunDetail?.runId === modal.runId
+          ? currentRunDetail
+          : runs.find((r) => r.runId === modal.runId)
+        if (!run) {
+          return h(ModalFrame, { title: `运行详情 · ${modal.runId}`, subtitle: '正在从平台加载真实运行数据…', onClose: closeModal },
+            h('div', { className: 'pa-card-meta' }, '正在加载运行详情…'))
+        }
         const st = formatRunStatus(run.status)
-        const allowBaseline = canSetBaseline(run)
-        const allowManualReview = run.status === 'REVIEW_REQUIRED' || run.status === 'COMPLETED'
-        const pendingLabel = run.status === 'QUEUED' ? '排队中' : run.status === 'CANCELLED' ? '已取消' : '执行中'
+        const allowManualReview = run.status === 'RUNNING' || run.status === 'REVIEW_REQUIRED'
+        const counters = run.outcomeCounts || {}
+        const caseResults = Array.isArray(run.caseResults) ? run.caseResults : []
         return h(
           ModalFrame,
           {
             title: `运行详情 · ${run.runId}`,
-            subtitle: `${run.agentKey}@${run.agentVersion} × ${run.suiteVersionId} · 语料 ${run.corpusRev} · 模型 ${modelLabel(run)}`,
+            subtitle: `${run.agentKey}@${run.agentVersion || run.agentReleaseId} × ${run.benchmarkSuiteId} · 语料 ${run.corpusRev || '—'} · 模型 ${modelLabel(run)}`,
             onClose: closeModal,
             footer: [
               run.status === 'QUEUED' || run.status === 'RUNNING'
-                ? h('button', { key: 'cancel', type: 'button', className: 'pa-btn pa-btn-danger', onClick: () => handleCancelRun(run.runId) }, '取消运行')
-                : null,
-              h('button', { key: 'rerun', type: 'button', className: 'pa-btn', onClick: () => handleRerun(run) }, '按原配置复跑'),
+                ? h('button', {
+                    key: 'cancel', type: 'button', className: 'pa-btn pa-btn-danger',
+                    'data-modal-cancel': run.runId, onClick: () => handleCancelRun(run.runId),
+                  }, '取消运行')
+                : run.status === 'CANCELLING'
+                  ? h('button', { key: 'cancel', type: 'button', className: 'pa-btn', disabled: true }, '取消中…')
+                  : null,
               h('button', {
-                key: 'base',
-                type: 'button',
-                className: 'pa-btn pa-btn-primary',
-                'data-modal-set-baseline': run.runId,
-                disabled: !allowBaseline,
-                title: allowBaseline ? undefined : '仅已完成或待复核且有可判定用例的运行可设为基线',
-                onClick: () => handleSetBaseline(run),
-              }, '设为当前基线'),
+                key: 'rerun', type: 'button', className: 'pa-btn',
+                'data-modal-rerun': run.runId, onClick: () => handleRerun(run),
+              }, '按原配置复跑'),
+              h('button', {
+                key: 'base', type: 'button', className: 'pa-btn pa-btn-primary',
+                'data-modal-set-baseline': run.runId, disabled: true,
+                title: '基线管理与对照图表将在 R17/R18 提供',
+                onClick: () => {},
+              }, '设为当前基线（R17）'),
             ],
           },
           h(
@@ -2050,9 +2492,21 @@ export function createBenchmarkConsole(React) {
             h(
               'div',
               { className: 'pa-scope-group' },
-              h('span', { className: `pa-badge pa-badge-${st.tone}` }, st.label),
-              h('span', { className: 'pa-card-meta' }, `通过率 ${m.passRateText} · 覆盖率 ${m.coverageText} · 待复核 ${m.needsReview}`),
+              h('span', { className: `pa-badge pa-badge-${st.tone}`, 'data-run-status': run.status }, `${st.label}(${run.status})`),
+              unpinnedBadge(run),
+              run.rerunOfRunId ? h('span', { className: 'pa-card-meta', 'data-rerun-of': run.rerunOfRunId }, `复跑自 ${run.rerunOfRunId}`) : null,
+              h('span', { className: 'pa-card-meta' }, `通过率 ${formatRunRate(run.passRate)} · 覆盖率 ${formatRunRate(run.coverageRate)} · 可判定数 ${run.decidableCount ?? 0}（PASSED + FAILED）`),
             ),
+          ),
+          h(
+            'div',
+            { className: 'pa-card-meta', 'data-testid': 'run-frozen-summary' },
+            `冻结配置：发布 ${run.agentReleaseId || '—'} · 评测集 ${run.benchmarkSuiteId || '—'} · 模型 ${run.modelId || '—'} (${run.revisionStatus || 'PINNED'}${run.modelFingerprint ? ` · 指纹 ${run.modelFingerprint.slice(0, 12)}` : ''}) · 语料 ${run.corpusRev || '—'} · runtimeProfileDigest ${String(run.runtimeProfileDigest || '—').slice(0, 12)} · evaluatorVersion ${run.evaluatorVersionId || 'rules-v1'} · comparisonScopeKey ${String(run.comparisonScopeKey || '—').slice(0, 12)}`,
+          ),
+          h(
+            'div',
+            { className: 'pa-card-meta', 'data-testid': 'run-outcome-counts' },
+            `五态计数：${formatOutcomeCounts(counters)} · 进度 ${run.executedCount ?? 0}/${run.totalCount ?? 0}`,
           ),
           h(
             'div',
@@ -2063,52 +2517,120 @@ export function createBenchmarkConsole(React) {
               h(
                 'thead',
                 null,
-                h(
-                  'tr',
-                  null,
+                h('tr', null,
                   h('th', { scope: 'col' }, '用例'),
-                  h('th', { scope: 'col' }, '证据摘要'),
                   h('th', { scope: 'col' }, '判定'),
-                  h('th', { scope: 'col' }, '人工复核'),
-                ),
+                  h('th', { scope: 'col' }, '得分'),
+                  h('th', { scope: 'col' }, '耗时'),
+                  h('th', { scope: 'col' }, '证据与人工复核')),
               ),
               h(
                 'tbody',
                 null,
-                run.caseResults.map((item) => h(
-                  'tr',
-                  { key: item.caseId },
-                  h('td', { className: 'pa-mono pa-nowrap' }, item.caseId),
-                  h('td', null, item.evidence),
-                  h('td', { className: 'pa-mono pa-nowrap' }, item.verdict),
-                  h(
-                    'td',
-                    { className: 'pa-nowrap' },
-                    allowManualReview && item.verdict !== 'PENDING'
-                      ? h(
-                          'div',
-                          { className: 'pa-actions' },
-                          h('button', {
-                            type: 'button',
-                            className: 'pa-btn pa-btn-sm',
-                            'data-review-pass': item.caseId,
-                            disabled: item.verdict === 'PASS',
-                            onClick: () => handleManualReview(run.runId, item.caseId, 'PASS'),
-                          }, '判定通过'),
-                          h('button', {
-                            type: 'button',
-                            className: 'pa-btn pa-btn-sm pa-btn-danger',
-                            'data-review-fail': item.caseId,
-                            disabled: item.verdict === 'FAIL',
-                            onClick: () => handleManualReview(run.runId, item.caseId, 'FAIL'),
-                          }, '判定失败'),
-                        )
-                      : h('span', { className: 'pa-card-meta' }, item.verdict === 'PENDING' ? pendingLabel : '不可复核'),
-                  ),
-                )),
+                caseResults.map((item) => {
+                  const v = formatResultVerdict(item.verdict)
+                  const expanded = expandedResults[item.resultId] === true
+                  const draft = reviewDrafts[item.resultId] || ''
+                  const canReview = allowManualReview && item.verdict === 'PENDING_REVIEW'
+                  const evidence = Array.isArray(item.evidence) ? item.evidence : []
+                  return h(
+                    'tr',
+                    { key: item.resultId || item.caseId, 'data-result-id': item.resultId, 'data-result-verdict': item.verdict },
+                    h('td', { className: 'pa-mono pa-nowrap' }, `${item.caseKey || item.title || item.caseId} (${v.label})`),
+                    h('td', { className: 'pa-mono pa-nowrap' }, `${v.label}(${item.verdict})`),
+                    h('td', { className: 'pa-nowrap' }, item.score === null || item.score === undefined ? '—' : String(item.score)),
+                    h('td', { className: 'pa-nowrap' }, formatDuration(item.durationMs)),
+                    h(
+                      'td',
+                      null,
+                      h(
+                        'div',
+                        { className: 'pa-actions' },
+                        item.verdict !== 'NOT_RUN'
+                          ? h('button', {
+                              type: 'button',
+                              className: 'pa-btn pa-btn-sm',
+                              'data-result-expand': item.resultId,
+                              onClick: () => setExpandedResults((prev) => ({ ...prev, [item.resultId]: !expanded })),
+                            }, expanded ? '收起' : '证据/理由')
+                          : null,
+                        canReview
+                          ? h('input', {
+                              type: 'text',
+                              className: 'pa-input',
+                              'data-review-reason': item.resultId,
+                              placeholder: '填写复核理由（必填）',
+                              value: draft,
+                              onChange: (e) => setReviewDrafts((prev) => ({ ...prev, [item.resultId]: e.target.value })),
+                            })
+                          : null,
+                        canReview
+                          ? h('button', {
+                              type: 'button', className: 'pa-btn pa-btn-sm',
+                              'data-review-pass': item.resultId,
+                              onClick: () => handleManualReview(run.runId, item.resultId, 'PASSED', draft),
+                            }, '复核通过')
+                          : null,
+                        canReview
+                          ? h('button', {
+                              type: 'button', className: 'pa-btn pa-btn-sm pa-btn-danger',
+                              'data-review-fail': item.resultId,
+                              onClick: () => handleManualReview(run.runId, item.resultId, 'FAILED', draft),
+                            }, '复核不通过')
+                          : null,
+                        item.reviewNote
+                          ? h('span', { className: 'pa-card-meta' }, `已由 ${item.reviewedBy || '管理员'} 复核：${item.reviewNote}`)
+                          : null,
+                      ),
+                      expanded
+                        ? h(
+                            'div',
+                            { className: 'pa-card-meta', 'data-testid': 'result-detail' },
+                            h('div', null, `判定理由：${item.reason || '—'}`),
+                            evidence.map((ev) => h(
+                              'div',
+                              { key: ev.evidenceId, className: 'pa-card-meta' },
+                              `${ev.type || 'EVIDENCE'} · ${ev.summary || ''}${ev.locator ? ` · ${ev.locator}` : ''}`,
+                              ev.evidenceId
+                                ? h('button', {
+                                    type: 'button', className: 'pa-btn pa-btn-sm',
+                                    'data-open-evidence': ev.evidenceId,
+                                    onClick: () => handleViewEvidence(run.runId, item.resultId, ev.evidenceId),
+                                  }, '查看原文')
+                                : null,
+                            )),
+                          )
+                        : null,
+                    ),
+                  )
+                }),
               ),
             ),
           ),
+          evidencePreview
+            ? h(
+                'div',
+                { className: 'pa-card-meta', 'data-testid': 'evidence-preview' },
+                evidencePreview.state === 'loading'
+                  ? '正在读取证据…'
+                  : evidencePreview.state === 'error'
+                    ? evidencePreview.message
+                    : evidencePreview.state === 'binary'
+                      ? h('div', null, evidencePreview.message,
+                          evidencePreview.downloadUrl
+                            ? h('a', {
+                                href: evidencePreview.downloadUrl,
+                                download: `${evidencePreview.evidenceId}.bin`,
+                                onClick: () => {
+                                  if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+                                    setTimeout(() => URL.revokeObjectURL(evidencePreview.downloadUrl), 1000)
+                                  }
+                                },
+                              }, '下载附件')
+                            : null)
+                      : h('pre', { className: 'pa-evidence-pre' }, evidencePreview.content),
+              )
+            : null,
         )
       }
       if (modal.type === 'case') {
@@ -2122,23 +2644,36 @@ export function createBenchmarkConsole(React) {
             subtitle: `${item.type} · ${item.corpusRev} · 作者 ${item.author}`,
             onClose: closeModal,
             footer: [
+              isCaseEditable(item)
+                ? h('button', {
+                    key: 'edit',
+                    type: 'button',
+                    className: 'pa-btn',
+                    'data-case-edit-modal': item.caseId,
+                    onClick: () => setModal({ type: 'editcase', caseId: item.caseId }),
+                  }, '编辑用例')
+                : null,
               item.status === 'DRAFT' || item.status === 'CHANGES_REQUESTED'
                 ? h('button', { key: 'sub', type: 'button', className: 'pa-btn', onClick: () => handleCaseStatus(item.caseId, 'IN_REVIEW') }, '提交审核')
                 : null,
-              h('button', {
-                key: 'rej',
-                type: 'button',
-                className: 'pa-btn pa-btn-danger',
-                'data-case-reject': item.caseId,
-                onClick: () => handleCaseStatus(item.caseId, 'CHANGES_REQUESTED'),
-              }, '退回修改'),
-              h('button', {
-                key: 'app',
-                type: 'button',
-                className: 'pa-btn pa-btn-primary',
-                'data-case-approve': item.caseId,
-                onClick: () => handleCaseStatus(item.caseId, 'APPROVED'),
-              }, '通过审核'),
+              item.status === 'IN_REVIEW'
+                ? h('button', {
+                    key: 'rej',
+                    type: 'button',
+                    className: 'pa-btn pa-btn-danger',
+                    'data-case-reject': item.caseId,
+                    onClick: () => handleCaseStatus(item.caseId, 'CHANGES_REQUESTED'),
+                  }, '退回修改')
+                : null,
+              item.status === 'IN_REVIEW'
+                ? h('button', {
+                    key: 'app',
+                    type: 'button',
+                    className: 'pa-btn pa-btn-primary',
+                    'data-case-approve': item.caseId,
+                    onClick: () => handleCaseStatus(item.caseId, 'APPROVED'),
+                  }, '通过审核')
+                : null,
             ],
           },
           h('div', { className: 'pa-scope-group' }, h('span', { className: `pa-badge pa-badge-${st.tone}` }, st.label), h('strong', null, item.title)),
@@ -2296,8 +2831,13 @@ export function createBenchmarkConsole(React) {
             h(
               'div',
               { className: 'pa-notice-left' },
-              h('span', { className: 'pa-badge pa-badge-business' }, '阶段 1 本地交互态'),
-              h('span', null, '当前使用内置本地假数据驱动全部页签、筛选、弹窗、审核、发起运行与基线操作；不发送平台后端请求，阶段 4 接入 Spring 单体服务。'),
+              h('span', { className: platformStatus === 'connected' ? 'pa-badge pa-badge-success' : 'pa-badge pa-badge-warn' },
+                platformStatus === 'connected' ? '平台已连接' : platformStatus === 'loading' ? '正在连接平台' : '平台未连接'),
+              h('span', null, platformStatus === 'connected'
+                ? '用例库与评测集读取/写入 Spring 平台数据库；刷新页面后从后端重新加载。'
+                : platformStatus === 'loading'
+                  ? '正在读取 Spring 平台用例库与评测集…'
+                  : `无法读取平台数据：${platformError || '请检查后端是否启动'}`),
             ),
           ),
         ),

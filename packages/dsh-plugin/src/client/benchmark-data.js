@@ -428,38 +428,185 @@ export function scopeKey(agentKey, suiteVersionId, modelDeploymentId = 'all-mode
   return `${agentKey}::${suiteVersionId}::${modelDeploymentId}`
 }
 
+export const RUN_ACTIVE_STATUSES = Object.freeze(['QUEUED', 'RUNNING', 'CANCELLING'])
+export const CASE_VERDICTS = Object.freeze(['PASSED', 'FAILED', 'PENDING_REVIEW', 'INFRA_ERROR', 'NOT_RUN'])
+export const EVIDENCE_TYPES = Object.freeze(['ANSWER', 'ARTIFACT', 'LOG', 'CITATION_CHECK', 'RULE_TRACE', 'ATTRIBUTION'])
+
+const VERDICT_LABELS = Object.freeze({
+  PASSED: { label: '通过', tone: 'success', legacy: 'PASS' },
+  FAILED: { label: '未通过', tone: 'error', legacy: 'FAIL' },
+  PENDING_REVIEW: { label: '待复核', tone: 'warn', legacy: 'NEEDS_REVIEW' },
+  INFRA_ERROR: { label: '运行异常', tone: 'error', legacy: 'INFRA_ERROR' },
+  NOT_RUN: { label: '未执行', tone: 'neutral', legacy: 'PENDING' },
+  PASS: VERDICT_PASS_FALLBACK(),
+  FAIL: { label: '未通过', tone: 'error', legacy: 'FAIL' },
+  NEEDS_REVIEW: { label: '待复核', tone: 'warn', legacy: 'NEEDS_REVIEW' },
+  PENDING: { label: '未执行', tone: 'neutral', legacy: 'PENDING' },
+})
+
+function VERDICT_PASS_FALLBACK() {
+  return { label: '通过', tone: 'success', legacy: 'PASS' }
+}
+
+/** Backend rates are 0..1 decimals or null; null renders as '—' (never '0%'). */
+export function formatRunRate(rate) {
+  if (rate === null || rate === undefined || Number.isNaN(Number(rate))) return '—'
+  return `${Number((Number(rate) * 100).toFixed(1))}%`
+}
+
+export function formatResultVerdict(verdict) {
+  return VERDICT_LABELS[verdict] || { label: String(verdict || '未知'), tone: 'neutral', legacy: String(verdict || 'PENDING') }
+}
+
+export function isActiveRunStatus(status) {
+  return RUN_ACTIVE_STATUSES.includes(status)
+}
+
+export function formatOutcomeCounts(outcomeCounts) {
+  const c = outcomeCounts || {}
+  const n = (key) => (c[key] === null || c[key] === undefined ? 0 : Number(c[key]) || 0)
+  return `通过${n('PASSED')} 未通过${n('FAILED')} 待复核${n('PENDING_REVIEW')} 异常${n('INFRA_ERROR')} 未跑${n('NOT_RUN')}`
+}
+
+/** Decidable = PASSED + FAILED only; INFRA_ERROR and PENDING_REVIEW never enter passRate denominator. */
 export function computeRunMetrics(run) {
-  let passExtra = 0
-  let failExtra = 0
+  let passed = 0
+  let failed = 0
   let needsReview = 0
+  let infraError = 0
+  let notRun = 0
   for (const item of run.caseResults || []) {
-    if (item.verdict === 'PASS') passExtra += 1
-    else if (item.verdict === 'FAIL') failExtra += 1
-    else if (item.verdict === 'NEEDS_REVIEW') needsReview += 1
+    const v = item.verdict || item.status
+    if (v === 'PASSED' || v === 'PASS') passed += 1
+    else if (v === 'FAILED' || v === 'FAIL') failed += 1
+    else if (v === 'PENDING_REVIEW' || v === 'NEEDS_REVIEW') needsReview += 1
+    else if (v === 'INFRA_ERROR') infraError += 1
+    else if (v === 'NOT_RUN' || v === 'PENDING') notRun += 1
   }
-  const passed = (run.basePassed || 0) + passExtra
-  const failed = (run.baseFailed || 0) + failExtra
+  passed += run.basePassed || 0
+  failed += run.baseFailed || 0
   const decidable = passed + failed
-  const total = run.totalCases || 0
-  const passRate = decidable > 0 ? Math.round((passed / decidable) * 1000) / 10 : null
-  const coverage = total > 0 ? Math.round((decidable / total) * 1000) / 10 : null
+  const counts = run.outcomeCounts || {}
+  const total = run.totalCount !== undefined ? run.totalCount : (run.totalCases !== undefined ? run.totalCases : (decidable + needsReview + infraError + notRun))
+  const passRate = decidable > 0 ? passed / decidable : null
+  const coverage = total > 0 ? decidable / total : null
   return {
     passed,
     failed,
     decidable,
     total,
     needsReview,
+    infraError,
+    notRun,
     passRate,
     coverage,
-    passRateText: passRate === null ? '—' : `${passRate.toFixed(1)}%`,
-    coverageText: coverage === null ? '—' : `${coverage.toFixed(1)}%`,
+    passRateText: formatRunRate(passRate),
+    coverageText: formatRunRate(coverage),
   }
 }
 
 export function canSetBaseline(run) {
   if (!run) return false
   if (run.status !== 'COMPLETED' && run.status !== 'REVIEW_REQUIRED') return false
+  if (run.decidableCount !== undefined) return Number(run.decidableCount) > 0
   return computeRunMetrics(run).decidable > 0
+}
+
+export function adaptPlatformResult(apiItem) {
+  const v = apiItem?.verdict || 'NOT_RUN'
+  const meta = formatResultVerdict(v)
+  const evidence = Array.isArray(apiItem?.evidence) ? apiItem.evidence : []
+  return {
+    resultId: apiItem?.resultId || apiItem?.id || '',
+    id: apiItem?.resultId || apiItem?.id || '',
+    benchmarkCaseId: apiItem?.benchmarkCaseId || apiItem?.caseId || '',
+    caseId: apiItem?.benchmarkCaseId || apiItem?.caseId || '',
+    caseKey: apiItem?.caseKey || apiItem?.benchmarkCaseId || apiItem?.caseId || '',
+    title: apiItem?.title || apiItem?.caseKey || apiItem?.benchmarkCaseId || '',
+    caseType: apiItem?.caseType || 'QA',
+    verdict: v,
+    status: meta.legacy,
+    autoVerdict: apiItem?.autoVerdict || 'NOT_RUN',
+    score: apiItem?.score === undefined ? null : apiItem.score,
+    durationMs: apiItem?.durationMs === undefined ? null : apiItem.durationMs,
+    reason: apiItem?.reason || '',
+    evidence,
+    reviewNote: apiItem?.reviewNote || null,
+    reviewedBy: apiItem?.reviewedBy || null,
+    reviewedAt: apiItem?.reviewedAt || null,
+  }
+}
+
+/** Adapt backend RunView (benchmark-runs-api.md) into the console's unified run shape. */
+export function adaptPlatformRun(apiRun) {
+  const run = apiRun || {}
+  const id = run.id || run.runId || ''
+  const counts = run.outcomeCounts || {}
+  const caseResults = (Array.isArray(run.caseResults) ? run.caseResults : []).map(adaptPlatformResult)
+  const status = run.status || 'QUEUED'
+  const revisionStatus = run.revisionStatus || 'PINNED'
+  const isUnpinned = revisionStatus === 'UNPINNED' || run.unpinnedWarning === true
+  return {
+    ...run,
+    runId: id,
+    id,
+    agentKey: run.agentKey || '',
+    agentReleaseId: run.agentReleaseId || '',
+    agentVersion: run.agentVersion || run.agentReleaseId || '',
+    benchmarkSuiteId: run.benchmarkSuiteId || run.suiteVersionId || '',
+    suiteVersionId: run.benchmarkSuiteId || run.suiteVersionId || '',
+    modelDeploymentId: run.modelDeploymentId || '',
+    modelLabel: run.modelLabel || run.modelName || run.modelId || '未知模型',
+    modelName: run.modelName || run.modelLabel || run.modelId || '未知模型',
+    modelId: run.modelId || '',
+    modelProvider: run.modelProvider || '',
+    modelMode: run.modelMode || 'LOCAL_ENDPOINT',
+    revisionLabel: run.revisionLabel || (isUnpinned ? 'UNPINNED' : 'PINNED'),
+    revisionStatus,
+    modelFingerprint: run.modelFingerprint || '',
+    unpinnedWarning: isUnpinned,
+    unpinnedWarningMessage: isUnpinned
+      ? (run.unpinnedWarningMessage || 'UNPINNED · 不可完全复现（仅代表配置快照）') : null,
+    status,
+    runPurpose: run.runPurpose || 'REGRESSION',
+    corpusRev: run.corpusRev || '',
+    comparisonScopeKey: run.comparisonScopeKey || '',
+    evaluatorVersionId: run.evaluatorVersionId || run.evaluatorVersion || 'rules-v1',
+    runtimeProfileDigest: run.runtimeProfileDigest || '',
+    epoch: run.epoch === undefined ? 1 : run.epoch,
+    createdAt: run.createdAt || '',
+    startedAt: run.startedAt || null,
+    finishedAt: run.finishedAt || null,
+    totalCount: run.totalCount === undefined ? caseResults.length : run.totalCount,
+    executedCount: run.executedCount === undefined ? caseResults.filter((c) => c.verdict !== 'NOT_RUN').length : run.executedCount,
+    decidableCount: run.decidableCount === undefined
+      ? ((Number(counts.PASSED) || 0) + (Number(counts.FAILED) || 0))
+      : run.decidableCount,
+    passRate: run.passRate === undefined ? null : run.passRate,
+    coverageRate: run.coverageRate === undefined ? null : run.coverageRate,
+    outcomeCounts: counts,
+    caseResults,
+    resultsIncluded: run.resultsIncluded === undefined ? caseResults.length > 0 : run.resultsIncluded,
+    totalCases: run.totalCount === undefined ? caseResults.length : run.totalCount,
+    executedCases: run.executedCount === undefined ? caseResults.filter((c) => c.verdict !== 'NOT_RUN').length : run.executedCount,
+    basePassed: 0,
+    baseFailed: 0,
+    frozenManifest: run.frozenManifest || null,
+    runtimeProfile: run.runtimeProfile || null,
+    comparisonScope: run.comparisonScope || null,
+    rerunOfRunId: run.rerunOfRunId || null,
+  }
+}
+
+export function formatPlatformError(error) {
+  const payload = error?.payload
+  if (!payload || typeof payload !== 'object') return error?.message || '请求失败'
+  const code = payload.code ? `[${payload.code}] ` : ''
+  let detail = payload.detail || payload.title || payload.message || error.message || '请求失败'
+  if (Array.isArray(payload.missingDependencies) && payload.missingDependencies.length > 0) {
+    detail += `（缺失依赖：${payload.missingDependencies.map((d) => (typeof d === 'string' ? d : `${d.type}:${d.id}`)).join('、')}）`
+  }
+  return `${code}${detail}`
 }
 
 export function getCompatibleSuites(suites, agentKey) {
@@ -493,4 +640,133 @@ export function formatCaseStatus(status) {
     DRAFT: { label: '草稿', tone: 'neutral' },
   }
   return map[status] || { label: status, tone: 'neutral' }
+}
+
+const SUITE_PURPOSE_LABELS = Object.freeze({
+  REGRESSION: '回归评测（REGRESSION）',
+  TRAIN: '训练集（TRAIN）',
+  VAL: '验证集（VAL）',
+  TEST: '测试集（TEST）',
+  RSI_TRAIN: 'RSI 训练集（RSI_TRAIN）',
+  RSI_VAL: 'RSI 验证集（RSI_VAL）',
+  RSI_TEST: 'RSI 测试集（RSI_TEST）',
+})
+
+export function formatSuitePurpose(purpose) {
+  return SUITE_PURPOSE_LABELS[purpose] || purpose || '未设置'
+}
+
+
+// ── Platform API adapters (R15) ────────────────────────────────────────────
+
+const CASE_KIND_LABELS = Object.freeze({
+  QA: '问答核对',
+  CITATION_CHECK: '引用核查',
+  TASK: '执行任务',
+})
+
+const CASE_KIND_BY_LABEL = Object.freeze({
+  问答核对: 'QA',
+  引用核查: 'CITATION_CHECK',
+  执行任务: 'TASK',
+})
+
+function splitCaseId(value) {
+  const raw = String(value || '')
+  const at = raw.lastIndexOf('@')
+  if (at < 0) return { caseKey: raw, version: 'v1' }
+  return { caseKey: raw.slice(0, at), version: raw.slice(at + 1) || 'v1' }
+}
+
+export function toCaseKind(kindOrLabel) {
+  return CASE_KIND_BY_LABEL[kindOrLabel] || kindOrLabel || 'QA'
+}
+
+export function toCaseTypeLabel(kind) {
+  return CASE_KIND_LABELS[kind] || kind || '问答核对'
+}
+
+function formatPlatformTime(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return String(value)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
+export function adaptPlatformCase(apiCase) {
+  const id = apiCase?.benchmarkCaseId || ''
+  const { caseKey, version } = splitCaseId(id)
+  return {
+    benchmarkCaseId: id,
+    caseId: caseKey || apiCase?.caseKey || id,
+    caseKey: apiCase?.caseKey || caseKey,
+    version: apiCase?.version || version,
+    title: apiCase?.title || '',
+    kind: apiCase?.kind || 'QA',
+    type: toCaseTypeLabel(apiCase?.kind),
+    status: apiCase?.status || 'DRAFT',
+    corpusRevisionId: apiCase?.corpusRevisionId || '',
+    corpusRev: apiCase?.corpusRevisionId || '',
+    sourceIds: apiCase?.sourceIds ?? [],
+    prompt: apiCase?.input || '',
+    input: apiCase?.input || '',
+    expectation: apiCase?.expectation ?? null,
+    rubric: apiCase?.rubric || '',
+    author: apiCase?.author || 'admin',
+    reviewedBy: apiCase?.reviewedBy || null,
+    reviewedAt: apiCase?.reviewedAt || null,
+    reviewReason: apiCase?.reviewReason || null,
+    createdAt: apiCase?.createdAt || null,
+    updatedAt: formatPlatformTime(apiCase?.updatedAt || apiCase?.createdAt),
+  }
+}
+
+export function adaptPlatformSuite(apiSuite) {
+  const caseIds = Array.isArray(apiSuite?.caseIds) ? apiSuite.caseIds : []
+  const cases = Array.isArray(apiSuite?.cases) ? apiSuite.cases.map(adaptPlatformCase) : []
+  return {
+    benchmarkSuiteId: apiSuite?.benchmarkSuiteId || '',
+    suiteVersionId: apiSuite?.benchmarkSuiteId || '',
+    suiteKey: apiSuite?.suiteKey || '',
+    versionNo: apiSuite?.versionNo ?? 0,
+    name: apiSuite?.name || '',
+    description: apiSuite?.description || '',
+    purpose: apiSuite?.purpose || 'REGRESSION',
+    corpusRevisionId: apiSuite?.corpusRevisionId || '',
+    corpusRev: apiSuite?.corpusRevisionId || '',
+    status: apiSuite?.status || 'DRAFT',
+    totalCases: caseIds.length,
+    agents: Array.isArray(apiSuite?.compatibleAgents) ? apiSuite.compatibleAgents : [],
+    members: caseIds,
+    cases,
+    publishedBy: apiSuite?.publishedBy || null,
+    publishedAt: formatPlatformTime(apiSuite?.publishedAt),
+    createdAt: apiSuite?.createdAt || null,
+    updatedAt: apiSuite?.updatedAt || null,
+  }
+}
+
+export function toCreateCasePayload({ title, type, prompt, rubric, corpusRevisionId }) {
+  return {
+    title: String(title || '').trim(),
+    kind: toCaseKind(type),
+    corpusRevisionId: String(corpusRevisionId || 'transferattack-wiki@706a2d4').trim(),
+    sourceIds: [],
+    input: String(prompt || '').trim(),
+    expectation: {},
+    rubric: String(rubric || '').trim(),
+  }
+}
+
+export function toUpdateCasePayload(item, { title, type, prompt, rubric }) {
+  return {
+    title: String(title || '').trim(),
+    kind: toCaseKind(type),
+    corpusRevisionId: String(item?.corpusRevisionId || item?.corpusRev || '').trim(),
+    sourceIds: item?.sourceIds ?? [],
+    expectation: item?.expectation ?? {},
+    input: String(prompt || '').trim(),
+    rubric: String(rubric || '').trim(),
+  }
 }

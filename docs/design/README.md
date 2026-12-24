@@ -14,7 +14,7 @@
 * **用户设备侧。** DSH 桌面或 Web 宿主加载项目 Cordis 插件，在本机执行论文任务并提供维护台入口。
 * **云端平台。** 一个 Spring Boot 应用提供账号权限、Agent 发布与签名分发、知识库修订、Benchmark 和 RSI 记录的 API，通过 Docker Compose 部署。
 * **云端评测。** Benchmark 执行器按冻结清单直接启动受限 Docker 沙箱，RSI 候选共用这条评测链。沙箱只读挂载 `wiki/read`，禁止直接访问外网，并隔离各运行的工作目录和 CPU/内存配额。
-* **数据持久化。** 首期云端 MySQL 的 12 张表、字段、索引和不建表边界见[数据库设计](database-design.md)；所有普通表均包含 `created_at`、`updated_at`、`deleted_at`。本机工作区、文件与会话由 DSH/宿主管理，暂不新增本机 SQLite 表。
+* **数据持久化。** 首期云端 MySQL 的 12 张表、字段、索引和不建表边界见[数据库设计](database-design.md)；所有普通表均包含 `created_at`、`updated_at`、`deleted_at`，跨表引用只使用应用层逻辑外键。本机工作区、文件与会话由 DSH/宿主管理，暂不新增本机 SQLite 表。
 
 ---
 
@@ -30,6 +30,11 @@
 | **阶段 6（最后）** | **模型接入作为插件插入** | 阶段 1–5 用本机端点或测试桩完成框架与业务验收后，再把模型接入做成可插拔模块接入：实现统一模型端口、平台无状态网关、三模式切换界面、配额与停用熔断。插入前不改动既有业务代码路径，插入后回归全部评测与 RSI 链路。 | [模型接入插件设计](../../openspec/changes/paper-agent-benchmark-platform/design.md#模型接入阶段-6-插件化)，阶段 5 验收后细化 |
 
 ---
+
+### 已整理的前后批详细设计
+
+- [01 Benchmark 平台前后端详细设计](01-benchmark-platform-detailed-design.md)：维护台插件、用例审核与评测集发布的已交付详细设计（对应 R01/R02/R07 基础/R15）。
+- [02 评测运行执行链与平台容器化详细设计](02-benchmark-evaluation-execution-detailed-design.md)：评测运行执行链（Docker 沙箱 + Worker 执行器）与真实 MySQL/Compose 联调的详细设计（对应 R07 增量/R03/R23/R16；当前为待实施目标设计，实施验收后同步更新验收状态）。
 
 ## 3. 设计文档约定
 

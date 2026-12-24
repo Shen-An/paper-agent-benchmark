@@ -1,0 +1,22 @@
+Command: source /home/shenan/.local/tools/env.sh && flock -w 1800 /tmp/pa-mvn-global.lock mvn -B -s deploy/compose/maven-settings.xml -f services/benchmark-platform/pom.xml clean verify
+(benchmark-worker container was stopped before running to prevent its 15s orphan sweep from removing SandboxRunnerDockerIT sandboxes; restored after build)
+
+Summary counters (modules in reactor order model-channel / platform-app / sandbox-runner / benchmark-worker):
+model-channel: Tests run: 37, Failures: 0, Errors: 0, Skipped: 0
+platform-app:  Tests run: 52, Failures: 0, Errors: 0, Skipped: 1 (H2SampleExportTest default skipped; separately verified with -DpaperAgent.export.dir: 52/52 pass, 0 skipped)
+sandbox-runner: Tests run: 14, Failures: 0, Errors: 0, Skipped: 0 (8 real Docker ITs + 6 validation tests)
+benchmark-worker: Tests run: 28, Failures: 0, Errors: 0, Skipped: 0
+
+[INFO] Reactor Summary for benchmark-platform 0.1.0-SNAPSHOT:
+[INFO]
+[INFO] benchmark-platform ................................. SUCCESS [  0.079 s]
+[INFO] model-channel ...................................... SUCCESS [  6.689 s]
+[INFO] platform-app ....................................... SUCCESS [ 28.359 s]
+[INFO] paper-agent-sandbox-runner ......................... SUCCESS [01:45 min]
+[INFO] benchmark-worker ................................... SUCCESS [  4.032 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  02:24 min
+[INFO] Finished at: 2026-12-24T13:57:07+08:00
+[INFO] ------------------------------------------------------------------------

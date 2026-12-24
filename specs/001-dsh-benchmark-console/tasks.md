@@ -28,7 +28,8 @@
 ## Phase 5 · 模型选择与结果展示增量
 
 - [X] T008 [US1] 在 `NewRunModal` 中把模型端口自由文本改为演示模型部署下拉选择，提交时传入 `modelDeploymentId`、`displayName`、`modelId` 和 `revisionLabel`；同步扩展会话假数据、模型筛选和重跑复制逻辑，覆盖 FR-002。
-- [ ] T009 [US1] 在评测运行表和结果详情显示模型名称、模型标识及修订/指纹标识，并让对照摘要明确当前所选运行的模型条件。自动化实现与 `npm run check`、`node --test` 已通过，DSH Web 页面点击与截图复验待完成；通过后更新 R01 状态并记录新插件提交。
+- [X] T009 [US1] 在评测运行表和结果详情显示模型名称、模型标识及修订/指纹标识，并让对照摘要明确当前所选运行的模型条件。已通过 `npm run check` 与 `node --test`（8/8），并在锁定版 DSH Web `0.2.2-rc.5` 实机点击复验：运行列表和详情显示 `Demo · Reasoning · local-stub-reasoning · stub-v2`，同评测集 Standard/Reasoning 对照摘要同时展示两模型条件并标记“目标模型不同 · 仅作模型对照”，控制台 0 报错；本机验收截图 `/tmp/pa-final-r01-runs.png`、`/tmp/pa-final-r01-report.png`、`/tmp/pa-final-r01-model-compare.png`（未入库）。
+- [X] T010 生产模式不再自动注入演示业务数据：运行、基线、反馈、RSI、用例与评测集默认从空状态开始，后三者继续由 Spring 平台刷新；演示夹具仅在测试显式传入 `seedDemoData: true` 时加载。`npm run check`、`node --test`（11/11）通过；锁定版 DSH Web `0.2.2-rc.5` 实机确认用例库/评测集/评测运行/反馈与 RSI 均为 0，运行页显示“共 0 条运行记录”，6 个页签无演示编号、控制台 0 报错。
 
 ## Dependencies & Execution Order
 
