@@ -1,5 +1,6 @@
 package org.paperagent.platform.repository;
 
+import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -12,9 +13,19 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ModelDeploymentRepository {
     private final JdbcTemplate jdbc;
+    private final boolean h2JsonLiteral;
 
     public ModelDeploymentRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
+        this.h2JsonLiteral = detectH2(jdbc);
+    }
+
+    private static boolean detectH2(JdbcTemplate jdbc) {
+        try (Connection connection = jdbc.getDataSource().getConnection()) {
+            return "H2".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName());
+        } catch (SQLException ex) {
+            return false;
+        }
     }
 
     public List<ModelDeployment> list(String modelMode, String provider, Boolean enabled, String revisionStatus) {
@@ -43,12 +54,15 @@ public class ModelDeploymentRepository {
     }
 
     public void insert(ModelDeployment value) {
-        jdbc.update("""
-                INSERT INTO model_deployments
-                (id, display_name, provider, model_id, model_mode, revision_label, revision_status,
-                 fingerprint, parameters, endpoint_policy, enabled, created_at, updated_at, deleted_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6), NULL)
-                """, value.id(), value.displayName(), value.provider(), value.modelId(),
+        // H2 JSON columns treat a bound String as a JSON string scalar unless FORMAT JSON is used;
+        // MySQL JSON columns parse bound JSON text directly.
+        String jsonBind = h2JsonLiteral ? "? FORMAT JSON" : "?";
+        String sql = "INSERT INTO model_deployments "
+                + "(id, display_name, provider, model_id, model_mode, revision_label, revision_status, "
+                + "fingerprint, parameters, endpoint_policy, enabled, created_at, updated_at, deleted_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, " + jsonBind + ", " + jsonBind
+                + ", ?, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6), NULL)";
+        jdbc.update(sql, value.id(), value.displayName(), value.provider(), value.modelId(),
                 value.modelMode(), value.revisionLabel(), value.revisionStatus(), value.modelFingerprint(),
                 value.parametersJson(), value.endpointPolicyJson(), value.enabled() ? 1 : 0);
     }

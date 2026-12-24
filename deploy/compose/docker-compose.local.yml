@@ -1,0 +1,8 @@
+# Local integration override: enables the development identity header adapter and passes
+# signature/worker secrets from the explicit --env-file. Never use in production.
+services:
+  platform-app:
+    environment:
+      PAPER_AGENT_DEV_HEADER_AUTH: "true"
+      PAPER_AGENT_RELEASE_KEY_2026: "${PAPER_AGENT_RELEASE_KEY_2026:-}"
+      PAPER_AGENT_WORKER_TOKEN: "${PAPER_AGENT_WORKER_TOKEN:-}"

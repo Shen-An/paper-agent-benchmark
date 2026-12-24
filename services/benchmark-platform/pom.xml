@@ -17,5 +17,8 @@
     </properties>
     <modules>
         <module>platform-app</module>
+        <module>model-channel</module>
+        <module>sandbox-runner</module>
+        <module>benchmark-worker</module>
     </modules>
 </project>

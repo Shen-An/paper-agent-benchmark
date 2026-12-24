@@ -1,0 +1,54 @@
+package org.paperagent.worker;
+
+import java.time.Duration;
+import java.util.concurrent.CountDownLatch;
+import org.paperagent.model.ChannelTokenRegistry;
+import org.paperagent.model.LocalEndpointModelPort;
+import org.paperagent.model.ModelRelayServer;
+import org.paperagent.sandbox.SandboxRunner;
+import org.paperagent.sandbox.SandboxRunnerConfig;
+
+/** Standalone entry point for the cloud benchmark execution worker (no Spring, no MySQL). */
+public final class BenchmarkWorkerMain {
+    private BenchmarkWorkerMain() {}
+
+    public static void main(String[] args) throws Exception {
+        WorkerConfig config = WorkerConfig.fromEnvironment();
+        if (config.workerToken() == null || config.workerToken().isBlank()) {
+            System.err.println("benchmark-worker: PAPER_AGENT_WORKER_TOKEN is required and must not be empty");
+            System.exit(1);
+        }
+        ChannelTokenRegistry registry = new ChannelTokenRegistry();
+        LocalEndpointModelPort modelPort = new LocalEndpointModelPort(config.modelAllowedHosts(), Duration.ofSeconds(120));
+        ModelRelayServer relay = new ModelRelayServer(config.modelRelayBindHost(), config.modelRelayPort(), registry, modelPort);
+        relay.start();
+        System.out.println("benchmark-worker: ModelRelayServer listening on port " + relay.port());
+
+        WorkerS3EvidenceUploader uploader = new WorkerS3EvidenceUploader(config);
+        SandboxRunnerConfig sandboxConfig = SandboxRunnerConfig.builder()
+                .sandboxImageRef(config.sandboxImageRef())
+                .sandboxNetwork(config.sandboxNetwork())
+                .corpusStoreDir(config.corpusStoreDir())
+                .corpusStoreHostDir(config.corpusStoreHostDir())
+                .maxConcurrentSandboxes(config.maxConcurrentSandboxes())
+                .artifactCollectDir(config.artifactCollectDir())
+                .build();
+        SandboxRunner runner = new SandboxRunner(sandboxConfig);
+        WorkerApiClient apiClient = new WorkerApiClient(config.platformBaseUrl(), config.workerToken());
+        WorkerScheduler scheduler = new WorkerScheduler(config, new PlatformGateway.Http(apiClient),
+                runner::execute, runner::cancel, uploader, registry,
+                ids -> runner.cleanupOrphans(ids));
+        scheduler.start();
+        System.out.println("benchmark-worker started workerId=" + config.workerId()
+                + " platform=" + config.platformBaseUrl() + " modelRelay=" + config.modelRelayEndpoint());
+
+        CountDownLatch stop = new CountDownLatch(1);
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            scheduler.close();
+            relay.stop(1);
+            uploader.close();
+            stop.countDown();
+        }, "pa-worker-shutdown"));
+        stop.await();
+    }
+}
