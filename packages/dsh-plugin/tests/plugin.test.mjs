@@ -286,6 +286,10 @@ function collectText(node) {
   return (node.props?.children || []).map(collectText).join(' ')
 }
 
+async function flushPromises(times = 8) {
+  for (let i = 0; i < times; i += 1) await new Promise((resolve) => setTimeout(resolve, 0))
+}
+
 function createEventTargetMock() {
   const listeners = new Map()
   return {
@@ -502,6 +506,83 @@ function createPlatformFetchMock() {
   let nextCase = 1039
   let nextSuite = 1
   let nextSuiteKey = 'SV-2026-12-23'
+  let nextRunSeq = 1
+  const models = new Map([
+    ['md-model-local', {
+      id: 'md-model-local', modelDeploymentId: 'md-model-local', displayName: '本地冻结模型甲', modelId: 'frozen-a',
+      modelMode: 'LOCAL_ENDPOINT', provider: 'local-openai', revisionLabel: 'rev-1', revisionStatus: 'PINNED',
+      modelFingerprint: 'a'.repeat(64), enabled: true, parameters: { temperature: 0 }, endpointPolicy: { baseUrl: 'http://127.0.0.1:18099/v1' },
+    }],
+    ['md-model-unpinned', {
+      id: 'md-model-unpinned', modelDeploymentId: 'md-model-unpinned', displayName: '别名未固定模型乙', modelId: 'alias-b',
+      modelMode: 'LOCAL_ENDPOINT', provider: 'local-openai', revisionLabel: 'UNPINNED', revisionStatus: 'UNPINNED',
+      modelFingerprint: 'b'.repeat(64), unpinnedWarning: true, enabled: true, parameters: { temperature: 0 }, endpointPolicy: { baseUrl: 'http://127.0.0.1:18099/v1' },
+    }],
+    ['md-model-byok', {
+      id: 'md-model-byok', modelDeploymentId: 'md-model-byok', displayName: 'BYOK 模型丙', modelId: 'byok-c',
+      modelMode: 'BYOK', provider: 'byok', revisionLabel: 'rev-3', revisionStatus: 'PINNED',
+      modelFingerprint: 'c'.repeat(64), enabled: true, parameters: {}, endpointPolicy: { baseUrl: 'http://127.0.0.1:18099/v1' },
+    }],
+  ])
+  const agents = [
+    { agentKey: 'paper-agent', name: '论文 Agent', enabled: true, activeReleaseId: 'rel-paper-v1', activeRelease: '1.0.0',
+      releases: [{ releaseId: 'rel-paper-v1', version: '1.0.0', contractVersion: '1.0', runnable: true, bundleDigest: 'd'.repeat(64), evalImageDigest: 'e'.repeat(64) }] },
+  ]
+  const runs = new Map()
+  const hooks = { createRun: null, rerun: null, review: null }
+
+  function mockRunView(run, includeResults = true) {
+    const cr = run._caseResults || []
+    const c = { PASSED: 0, FAILED: 0, PENDING_REVIEW: 0, INFRA_ERROR: 0, NOT_RUN: 0 }
+    for (const item of cr) if (c[item.verdict] !== undefined) c[item.verdict] += 1
+    const decidable = c.PASSED + c.FAILED
+    const total = cr.length
+    return {
+      id: run.runId, runId: run.runId, agentKey: run.agentKey, agentReleaseId: run.agentReleaseId, agentVersion: run.agentVersion || '1.0.0',
+      benchmarkSuiteId: run.benchmarkSuiteId, suiteVersionId: run.benchmarkSuiteId,
+      modelDeploymentId: run.modelDeploymentId, modelLabel: run.modelLabel, modelName: run.modelLabel,
+      modelId: run.modelId, modelProvider: 'local-openai', modelMode: 'LOCAL_ENDPOINT', revisionLabel: run.revisionLabel,
+      revisionStatus: run.revisionStatus, modelFingerprint: run.modelFingerprint || 'f'.repeat(64),
+      unpinnedWarning: run.revisionStatus === 'UNPINNED',
+      status: run.status, runPurpose: 'REGRESSION', corpusRev: run.corpusRev || '706a2d4',
+      comparisonScopeKey: run.comparisonScopeKey || 'cscope1234567890', runtimeProfileDigest: 'r'.repeat(64),
+      evaluatorVersionId: 'rules-v1', epoch: run.epoch ?? 1, createdAt: run.createdAt, startedAt: run.startedAt || null, finishedAt: run.finishedAt || null,
+      rerunOfRunId: run.rerunOfRunId || null,
+      totalCount: total, executedCount: total - c.NOT_RUN, decidableCount: decidable,
+      passRate: decidable === 0 ? null : Number((c.PASSED / decidable).toFixed(4)),
+      coverageRate: total === 0 ? null : Number((decidable / total).toFixed(4)),
+      outcomeCounts: c,
+      caseResults: includeResults ? cr.map((x) => ({ ...x })) : [],
+      resultsIncluded: includeResults,
+      frozenManifest: includeResults ? (run.frozenManifest || { runId: run.runId, model: { modelDeploymentId: run.modelDeploymentId }, suite: { benchmarkCaseIds: cr.map((x) => x.benchmarkCaseId) }, runtimeProfile: { cpus: 2 } }) : undefined,
+    }
+  }
+
+  function mockCreateRunInternal(body, rerunOfRunId = null) {
+    const seq = nextRunSeq++
+    const model = models.get(body.modelDeploymentId) || [...models.values()].find((m) => m.modelMode === 'LOCAL_ENDPOINT') || {}
+    const suite = suites.get(body.benchmarkSuiteId)
+    const sourceCaseIds = suite?.caseIds?.length ? suite.caseIds : ['C-MOCK-1', 'C-MOCK-2', 'C-MOCK-3']
+    const caseResults = sourceCaseIds.map((cid, idx) => ({
+      resultId: `res-${seq}-${idx + 1}`, id: `res-${seq}-${idx + 1}`, benchmarkCaseId: cid, caseId: cid,
+      caseKey: `C-M${seq}-${idx + 1}`, title: `题目 ${idx + 1}`, caseType: 'QA',
+      verdict: 'NOT_RUN', autoVerdict: 'NOT_RUN', score: null, durationMs: null, reason: null, evidence: [], reviewNote: null,
+    }))
+    const runId = `RUN-API-${String(seq).padStart(4, '0')}`
+    const rec = {
+      runId, agentKey: 'paper-agent', agentReleaseId: body.agentReleaseId, agentVersion: '1.0.0',
+      benchmarkSuiteId: body.benchmarkSuiteId, modelDeploymentId: body.modelDeploymentId,
+      modelLabel: model.displayName || model.modelId || '模型', modelId: model.modelId || 'frozen-model',
+      revisionLabel: model.revisionLabel || 'rev-1', revisionStatus: model.revisionStatus || 'PINNED',
+      modelFingerprint: model.modelFingerprint || 'f'.repeat(64),
+      status: 'QUEUED', corpusRev: suite?.corpusRevisionId || '706a2d4',
+      createdAt: new Date(Date.UTC(2026, 11, 24, 8, 0, seq)).toISOString(),
+      _idempotencyKey: body.idempotencyKey || null, _requestKey: `${body.agentReleaseId}|${body.modelDeploymentId}|${body.benchmarkSuiteId}`,
+      rerunOfRunId, _caseResults: caseResults,
+    }
+    runs.set(runId, rec)
+    return rec
+  }
 
   const json = (status, payload) => ({
     ok: status >= 200 && status < 300,
@@ -625,10 +706,102 @@ function createPlatformFetchMock() {
       suites.set(id, published)
       return json(201, published)
     }
+    if (path.endsWith('/agents') && method === 'GET') {
+      return json(200, { items: agents })
+    }
+    if (path.endsWith('/model-deployments') && method === 'GET') {
+      return json(200, { items: [...models.values()] })
+    }
+    if (path.endsWith('/benchmark-runs') && method === 'GET') {
+      const statusFilter = target.searchParams.get('status')
+      const items = [...runs.values()]
+        .filter((r) => !statusFilter || r.status === statusFilter)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map((r) => mockRunView(r, false))
+      return json(200, { items, nextCursor: null })
+    }
+    if (path.endsWith('/benchmark-runs') && method === 'POST') {
+      const body = JSON.parse(typeof options.body === 'string' ? options.body : Buffer.from(options.body || '').toString('utf8'))
+      if (hooks.createRun) {
+        const custom = hooks.createRun(body, runs, mockCreateRunInternal, mockRunView, json)
+        if (custom) return custom
+      }
+      if (!body.agentReleaseId || !body.modelDeploymentId || !body.benchmarkSuiteId) {
+        return json(422, { status: 422, code: 'INVALID_BENCHMARK_RUN', detail: '缺少必填字段 agentReleaseId / modelDeploymentId / benchmarkSuiteId' })
+      }
+      if (body.idempotencyKey) {
+        const existing = [...runs.values()].find((r) => r._idempotencyKey === body.idempotencyKey)
+        if (existing) {
+          const reqKey = `${body.agentReleaseId}|${body.modelDeploymentId}|${body.benchmarkSuiteId}`
+          if (existing._requestKey !== reqKey) {
+            return json(409, { status: 409, code: 'IDEMPOTENCY_CONFLICT', detail: '同一幂等键对应了不同的评测参数' })
+          }
+          return json(200, mockRunView(existing, true))
+        }
+      }
+      const rec = mockCreateRunInternal(body)
+      return json(202, mockRunView(rec, true))
+    }
+    const runReviewMatch = path.match(/\/benchmark-runs\/([^/]+)\/results\/([^/]+)\/review$/)
+    if (runReviewMatch && method === 'PUT') {
+      const rid = decodeURIComponent(runReviewMatch[1])
+      const resultId = decodeURIComponent(runReviewMatch[2])
+      const run = runs.get(rid)
+      if (!run) return json(404, { status: 404, code: 'BENCHMARK_RUN_NOT_FOUND', detail: '运行不存在' })
+      if (hooks.review) return hooks.review(run, resultId, options, json, mockRunView)
+      const body = JSON.parse(typeof options.body === 'string' ? options.body : Buffer.from(options.body || '').toString('utf8'))
+      const item = run._caseResults.find((x) => x.resultId === resultId)
+      if (!item) return json(404, { status: 404, code: 'BENCHMARK_RESULT_NOT_FOUND', detail: '用例结果不存在' })
+      if (!body.reason || !String(body.reason).trim()) {
+        return json(422, { status: 422, code: 'INVALID_REVIEW_REASON', detail: '复核理由必填' })
+      }
+      if (!['RUNNING', 'REVIEW_REQUIRED'].includes(run.status) || item.verdict !== 'PENDING_REVIEW') {
+        return json(409, { status: 409, code: 'INVALID_REVIEW_STATE', detail: '该结果已被复核或运行状态已变化' })
+      }
+      item.verdict = body.verdict
+      item.reviewNote = String(body.reason).trim()
+      item.reviewedBy = 'admin'
+      item.reviewedAt = new Date().toISOString()
+      const remaining = run._caseResults.filter((x) => x.verdict === 'PENDING_REVIEW').length
+      if (run.status === 'REVIEW_REQUIRED' && remaining === 0) {
+        run.status = 'COMPLETED'
+        run.finishedAt = new Date().toISOString()
+      }
+      return json(200, { result: { ...item }, run: mockRunView(run, true) })
+    }
+    const runEvidenceMatch = path.match(/\/benchmark-runs\/([^/]+)\/results\/([^/]+)\/evidence\/([^/]+)$/)
+    if (runEvidenceMatch && method === 'GET') {
+      return json(200, { evidenceId: decodeURIComponent(runEvidenceMatch[3]), content: '证据原文详情' })
+    }
+    const runCancelMatch = path.match(/\/benchmark-runs\/([^/]+)\/cancel$/)
+    if (runCancelMatch && method === 'POST') {
+      const run = runs.get(decodeURIComponent(runCancelMatch[1]))
+      if (!run) return json(404, { status: 404, code: 'BENCHMARK_RUN_NOT_FOUND', detail: '运行不存在' })
+      if (run.status === 'QUEUED') { run.status = 'CANCELLED'; run.finishedAt = new Date().toISOString() }
+      else if (run.status === 'RUNNING') run.status = 'CANCELLING'
+      return json(200, mockRunView(run, true))
+    }
+    const runRerunMatch = path.match(/\/benchmark-runs\/([^/]+)\/rerun$/)
+    if (runRerunMatch && method === 'POST') {
+      const run = runs.get(decodeURIComponent(runRerunMatch[1]))
+      if (!run) return json(404, { status: 404, code: 'BENCHMARK_RUN_NOT_FOUND', detail: '运行不存在' })
+      if (hooks.rerun) return hooks.rerun(run, json, mockCreateRunInternal, mockRunView)
+      const rec = mockCreateRunInternal({
+        agentReleaseId: run.agentReleaseId, modelDeploymentId: run.modelDeploymentId, benchmarkSuiteId: run.benchmarkSuiteId,
+      }, run.runId)
+      rec.modelLabel = run.modelLabel; rec.modelId = run.modelId; rec.revisionLabel = run.revisionLabel; rec.revisionStatus = run.revisionStatus
+      return json(202, mockRunView(rec, true))
+    }
+    const runDetailMatch = path.match(/\/benchmark-runs\/([^/]+)$/)
+    if (runDetailMatch && method === 'GET') {
+      const run = runs.get(decodeURIComponent(runDetailMatch[1]))
+      if (!run) return json(404, { status: 404, code: 'BENCHMARK_RUN_NOT_FOUND', detail: '运行不存在' })
+      return json(200, mockRunView(run, target.searchParams.get('includeResults') !== 'false'))
+    }
     return json(404, { status: 404, code: 'NOT_FOUND', detail: `unexpected ${method} ${path}` })
   }
 
-  return { fetchMock, requests, cases, suites }
+  return { fetchMock, requests, cases, suites, models, agents, runs, hooks }
 }
 
 test('dist/client.js matches src/client/*.js build output and npm pack includes only runtime files', () => {
@@ -863,13 +1036,13 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   tree = reactRuntime.renderTree(bmMain.component)
   const relSelect = collectNodes(tree, (n) => n.type === 'select' && n.props?.id === 'pa-nr-rel')[0]
   assert.ok(relSelect, 'New Run modal release select must exist')
-  relSelect.props.onChange({ target: { value: '0.4.1' } })
+  relSelect.props.onChange({ target: { value: 'rel-paper-v1' } })
   tree = reactRuntime.renderTree(bmMain.component)
   // Re-render parent without unmounting modal
   tree = reactRuntime.renderTree(bmMain.component)
   assert.equal(
     collectNodes(tree, (n) => n.type === 'select' && n.props?.id === 'pa-nr-rel')[0].props.value,
-    '0.4.1',
+    'rel-paper-v1',
     'Hoisted NewRunModal must preserve local form state across parent re-renders',
   )
 
@@ -878,72 +1051,95 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   tree = reactRuntime.renderTree(bmMain.component)
   assert.equal(collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-new-run').length, 0)
 
-  // Go to Runs tab, set filter to COMPLETED, then open New Run modal and submit -> resets filter & shows RUN-2413
+  // Go to Runs tab, filter COMPLETED, open New Run modal -> real dropdowns + real POST /benchmark-runs
   collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'runs')[0].props.onClick()
   tree = reactRuntime.renderTree(bmMain.component)
   const completedFilter = collectNodes(tree, (n) => n.type === 'button' && collectText(n).trim() === '已完成')[0]
   completedFilter.props.onClick()
   tree = reactRuntime.renderTree(bmMain.component)
 
-  const openNewRunInRunsBtn = collectNodes(tree, (n) => n.type === 'button' && collectText(n).includes('发起评测运行'))[0]
+  const openNewRunInRunsBtn = collectNodes(tree, (n) => n.props?.['data-action'] === 'runs-new-run')[0]
   openNewRunInRunsBtn.props.onClick()
   tree = reactRuntime.renderTree(bmMain.component)
   const modelSelect = collectNodes(tree, (n) => n.type === 'select' && n.props?.id === 'pa-nr-model')[0]
   assert.ok(modelSelect, 'New Run modal model deployment select must exist')
-  assert.ok(modelSelect.props.children.length >= 3, 'model deployment select must expose demo options')
-  assert.match(collectText(modelSelect), /Demo · Long Context · test-double-long-context · UNPINNED/)
-  modelSelect.props.onChange({ target: { value: 'md-demo-reasoning' } })
+  assert.deepEqual(modelSelect.props.children.map((o) => o.props.value), ['md-model-local', 'md-model-unpinned'],
+    'model deployment select must only expose enabled LOCAL_ENDPOINT models')
+  const suiteSelect = collectNodes(tree, (n) => n.type === 'select' && n.props?.id === 'pa-nr-suite')[0]
+  assert.deepEqual(suiteSelect.props.children.map((o) => o.props.value), ['SV-2026.12-03'],
+    'suite select must only expose published REGRESSION suites')
+  collectNodes(tree, (n) => n.props?.id === 'pa-nr-suite')[0].props.onChange({ target: { value: 'SV-2026.12-03' } })
+  modelSelect.props.onChange({ target: { value: 'md-model-unpinned' } })
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.ok(collectNodes(tree, (n) => n.props?.['data-unpinned'] === 'true').length >= 1, 'UNPINNED risk badge must appear')
+
+  await flushPromises()
   tree = reactRuntime.renderTree(bmMain.component)
   collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-new-run')[0].props.onClick()
+  await flushPromises()
   tree = reactRuntime.renderTree(bmMain.component)
+  const createdRuns = [...platform.runs.values()]
+  assert.equal(createdRuns.length, 1, 'platform mock must persist exactly one run via API')
+  const firstRealRunId = createdRuns[0].runId
   assert.equal(tree.props['data-active-tab'], 'runs')
-  assert.match(collectText(tree), /RUN-2413/)
-  assert.match(collectText(tree), /SV-2026\.12-03/)
-  assert.match(collectText(tree), /Demo · Reasoning · local-stub-reasoning · stub-v2/)
+  assert.ok(collectText(tree).includes(firstRealRunId), 'newly created run detail must show real run id')
+  assert.doesNotMatch(collectText(tree), /RUN-2413/, 'must never fabricate RUN-2413')
+  assert.ok(collectText(tree).includes('别名未固定模型乙'), 'detail must show selected model label')
+  const baselineBtnQueued = collectNodes(tree, (n) => n.props?.['data-modal-set-baseline'] === firstRealRunId)[0]
+  assert.equal(baselineBtnQueued.props.disabled, true, 'baseline button stays disabled (R17)')
 
-  // Open RUN-2413 detail modal: baseline button must be disabled for QUEUED run, cancel & rerun work
-  collectNodes(tree, (n) => n.props?.['data-run-open'] === 'RUN-2413')[0].props.onClick({ stopPropagation() {} })
+  // Cancel QUEUED run via real cancel API
+  collectNodes(tree, (n) => n.props?.['data-modal-cancel'] === firstRealRunId)[0].props.onClick()
+  await flushPromises()
   tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /Demo · Reasoning · local-stub-reasoning · stub-v2/)
-  const baselineBtnQueued = collectNodes(tree, (n) => n.props?.['data-modal-set-baseline'] === 'RUN-2413')[0]
-  assert.equal(baselineBtnQueued.props.disabled, true, 'QUEUED run cannot be set as baseline')
+  assert.ok(platform.requests.some((r) => r.method === 'POST' && r.url.includes(`/benchmark-runs/${firstRealRunId}/cancel`)))
+  assert.match(collectText(tree), /CANCELLED/)
 
-  const cancelBtn = collectNodes(tree, (n) => n.type === 'button' && collectText(n).trim() === '取消运行')[0]
-  cancelBtn.props.onClick()
+  // Rerun via real rerun API -> opens new run
+  collectNodes(tree, (n) => n.props?.['data-modal-rerun'] === firstRealRunId)[0].props.onClick()
+  await flushPromises()
   tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /已取消评测运行 RUN-2413/)
-
-  const rerunBtn = collectNodes(tree, (n) => n.type === 'button' && collectText(n).trim() === '按原配置复跑')[0]
-  rerunBtn.props.onClick()
-  tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /RUN-2414/)
-  assert.match(collectText(tree), /Demo · Reasoning · local-stub-reasoning · stub-v2/)
-
-  // Close modal via Escape, then open RUN-2411 (REVIEW_REQUIRED) and submit manual reviews for C-1033 & C-1034
+  assert.ok(platform.requests.some((r) => r.method === 'POST' && r.url.includes(`/benchmark-runs/${firstRealRunId}/rerun`)))
+  const rerunRunId = [...platform.runs.values()].map((r) => r.runId).find((id) => id !== firstRealRunId)
+  assert.ok(rerunRunId, 'rerun must create a new run on platform')
+  assert.ok(collectText(tree).includes(`复跑自 ${firstRealRunId}`), 'rerun detail must show rerunOfRunId relation')
   winEvents.dispatch('keydown', { key: 'Escape' })
   tree = reactRuntime.renderTree(bmMain.component)
-  collectNodes(tree, (n) => n.props?.['data-run-open'] === 'RUN-2411')[0].props.onClick({ stopPropagation() {} })
-  tree = reactRuntime.renderTree(bmMain.component)
-  const reviewC1033 = collectNodes(tree, (n) => n.props?.['data-review-pass'] === 'C-1033')[0]
-  assert.equal(reviewC1033.props.disabled, false)
-  reviewC1033.props.onClick()
-  tree = reactRuntime.renderTree(bmMain.component)
-  // After reviewing C-1033 as PASS, button is disabled (idempotent)
-  assert.equal(collectNodes(tree, (n) => n.props?.['data-review-pass'] === 'C-1033')[0].props.disabled, true)
-  collectNodes(tree, (n) => n.props?.['data-review-pass'] === 'C-1034')[0].props.onClick()
-  tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /人工复核/)
 
-  // Close RUN-2411 modal, open RUN-2409 (COMPLETED) -> set as baseline
-  winEvents.dispatch('keydown', { key: 'Escape' })
+  // Manual review on seeded REVIEW_REQUIRED run via real PUT review API
+  const seededReviewRun = {
+    runId: 'RUN-REV-001', agentKey: 'paper-agent', agentReleaseId: 'rel-paper-v1', agentVersion: '1.0.0',
+    benchmarkSuiteId: 'SV-2026.12-03', modelDeploymentId: 'md-model-local', modelLabel: '本地冻结模型甲', modelId: 'frozen-a',
+    revisionLabel: 'rev-1', revisionStatus: 'PINNED', modelFingerprint: 'a'.repeat(64), status: 'REVIEW_REQUIRED',
+    createdAt: '2026-12-24T08:10:00Z', epoch: 1,
+    _caseResults: [
+      { resultId: 'res-pend-1', id: 'res-pend-1', benchmarkCaseId: 'C-REV-1', caseId: 'C-REV-1', caseKey: 'C-1033', title: '待复核题', verdict: 'PENDING_REVIEW', autoVerdict: 'PENDING_REVIEW', score: null, durationMs: 300, reason: '规则通过后需人工复核', evidence: [], reviewNote: null },
+      { resultId: 'res-pend-2', id: 'res-pend-2', benchmarkCaseId: 'C-REV-2', caseId: 'C-REV-2', caseKey: 'C-1034', title: '待复核题2', verdict: 'PENDING_REVIEW', autoVerdict: 'PENDING_REVIEW', score: null, durationMs: 250, reason: '规则通过后需人工复核', evidence: [], reviewNote: null },
+    ],
+  }
+  platform.runs.set(seededReviewRun.runId, seededReviewRun)
+  // Trigger a real list refresh through UI cancel on the existing QUEUED rerun run so runs reload from API
+  collectNodes(tree, (n) => n.props?.['data-run-cancel'] === rerunRunId)[0].props.onClick({ stopPropagation() {} })
+  await flushPromises()
   tree = reactRuntime.renderTree(bmMain.component)
-  collectNodes(tree, (n) => n.props?.['data-run-open'] === 'RUN-2409')[0].props.onClick({ stopPropagation() {} })
+  collectNodes(tree, (n) => n.props?.['data-run-open'] === 'RUN-REV-001')[0].props.onClick({ stopPropagation() {} })
   tree = reactRuntime.renderTree(bmMain.component)
-  const baselineBtnCompleted = collectNodes(tree, (n) => n.props?.['data-modal-set-baseline'] === 'RUN-2409')[0]
-  assert.equal(baselineBtnCompleted.props.disabled, false)
-  baselineBtnCompleted.props.onClick()
+  await flushPromises()
   tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /已将 RUN-2409 设为 SV-2026\.12-03 \/ Demo · Standard · local-stub-standard · stub-v1 当前基线/)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-review-pass'] === 'res-pend-1')[0].props.disabled, undefined)
+  collectNodes(tree, (n) => n.props?.['data-review-reason'] === 'res-pend-1')[0].props.onChange({ target: { value: '核对原文一致' } })
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-review-pass'] === 'res-pend-1')[0].props.onClick()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.ok(platform.requests.some((r) => r.method === 'PUT' && r.url.includes('/results/res-pend-1/review')), 'review must PUT to platform')
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-review-pass'] === 'res-pend-1').length, 0, 'reviewed row must not offer review button again')
+  collectNodes(tree, (n) => n.props?.['data-review-reason'] === 'res-pend-2')[0].props.onChange({ target: { value: '核对原文不一致' } })
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-review-fail'] === 'res-pend-2')[0].props.onClick()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.ok(collectText(tree).includes('复核已保存') || collectText(tree).includes('已保存人工复核'))
   winEvents.dispatch('keydown', { key: 'Escape' })
   tree = reactRuntime.renderTree(bmMain.component)
 
@@ -1074,32 +1270,12 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   assert.equal(suitePublishBody.corpusRevisionId, 'transferattack-wiki@706a2d4')
   assert.ok([...platform.suites.values()].some((suite) => suite.status === 'PUBLISHED' && suite.name === '公式与定理复核集'))
 
-  // Report tab: same-model runs are directly comparable; different models are marked as model-only comparison.
+  // Report tab: R17/R18 scope notice shown, fake in-memory baseline button disabled, no crash with real runs
   collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'report')[0].props.onClick()
   tree = reactRuntime.renderTree(bmMain.component)
-  const baseSelect = collectNodes(tree, (n) => n.type === 'select' && n.props?.id === 'pa-cmp-base')[0]
-  baseSelect.props.onChange({ target: { value: 'RUN-2412' } })
-  tree = reactRuntime.renderTree(bmMain.component)
-  const candidateSelect = collectNodes(tree, (n) => n.type === 'select' && n.props?.id === 'pa-cmp-cand')[0]
-  candidateSelect.props.onChange({ target: { value: 'RUN-2411' } })
-  tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /条件一致 · 可直接对照/)
-  assert.match(collectText(tree), /Demo · Standard · local-stub-standard · stub-v1/)
-
-  // Same-suite run on a different model snapshot must be marked as a model-only comparison.
-  const candidateSelectAfterSameModel = collectNodes(tree, (n) => n.type === 'select' && n.props?.id === 'pa-cmp-cand')[0]
-  candidateSelectAfterSameModel.props.onChange({ target: { value: 'RUN-2413' } })
-  tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /目标模型不同 · 仅作模型对照/)
-  assert.match(collectText(tree), /Demo · Reasoning · local-stub-reasoning · stub-v2/)
-  assert.match(collectText(tree), /Demo · Standard · local-stub-standard · stub-v1/)
-  collectNodes(tree, (n) => n.props?.['data-action'] === 'swap-compare')[0].props.onClick()
-  tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /目标模型不同 · 仅作模型对照/)
-  const regressedFilterBtn = collectNodes(tree, (n) => n.type === 'button' && collectText(n).includes('较基线回归失败'))[0]
-  regressedFilterBtn.props.onClick()
-  tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /清除筛选/)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-testid'] === 'report-r17-notice').length, 1)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-action'] === 'report-set-baseline')[0].props.disabled, true)
+  assert.doesNotMatch(collectText(tree), /RUN-24\d\d/)
 
   // RSI tab: convert FB-301, ignore FB-302, adopt RSI-109 (supersedes RSI-108), rollback RSI-109, start new RSI
   collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'rsi')[0].props.onClick()
@@ -1333,5 +1509,249 @@ test('Workspace Workbench panel covers 3-pane layout, stable external store subs
 
   reactRuntime.unmountTree()
   assert.equal(docEvents.listenerCount('pointerdown'), 0)
+  instance.disposeAll()
+})
+
+
+test('host platform proxy allows /benchmark-runs and rejects internal and traversal paths', async () => {
+  const calls = []
+  const handler = createPlatformProxyHandler(
+    { platformBaseUrl: 'http://127.0.0.1:18080', devAdminUser: 'admin', devAdminRole: 'ADMIN' },
+    {
+      fetchImpl: async (url, options) => {
+        calls.push({ url, options })
+        return { status: 200, headers: { get: () => 'application/json' }, async arrayBuffer() { return new TextEncoder().encode('{"ok":true}').buffer } }
+      },
+    },
+  )
+  const makeReq = (url, method = 'GET', body = '') => ({
+    url, method, headers: { 'content-type': 'application/json' },
+    async *[Symbol.asyncIterator]() { if (body) yield Buffer.from(body) },
+  })
+  const makeRes = () => ({ status: 0, headers: {}, body: '', writeHead(s, h) { this.status = s; this.headers = h || {} }, end(b) { this.body = b ? Buffer.from(b).toString('utf8') : '' } })
+
+  const ok = makeRes()
+  await handler(makeReq(`${PLATFORM_PROXY_PREFIX}/benchmark-runs?limit=5`), ok, { get: () => ({ requestRejection: () => undefined }) })
+  assert.equal(ok.status, 200)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, 'http://127.0.0.1:18080/api/v1/admin/benchmark-runs?limit=5')
+
+  for (const bad of [
+    `${PLATFORM_PROXY_PREFIX}/internal/v1/executor/runs/claim`,
+    `${PLATFORM_PROXY_PREFIX}/../internal/v1/executor/runs/claim`,
+    `${PLATFORM_PROXY_PREFIX}/%2e%2e/internal/v1/executor/runs/claim`,
+    `${PLATFORM_PROXY_PREFIX}/benchmark-runs/..%2f..%2finternal%2fv1`,
+  ]) {
+    const r = makeRes()
+    await handler(makeReq(bad, 'POST', '{}'), r, { get: () => ({ requestRejection: () => undefined }) })
+    assert.equal(r.status, 404, `${bad} must be rejected with 404`)
+  }
+  assert.equal(calls.length, 1, 'no non-whitelisted path may reach platform')
+})
+
+test('run dropdowns filter published REGRESSION suites and LOCAL_ENDPOINT models and show honest empty hints', async () => {
+  const reactRuntime = createMockReact()
+  const platform = createPlatformFetchMock()
+  platform.suites.set('SV-DRAFT-0', {
+    benchmarkSuiteId: 'SV-DRAFT-0', versionNo: 0, name: '草稿容器', purpose: 'REGRESSION', status: 'DRAFT',
+    corpusRevisionId: '706a2d4', caseIds: [], cases: [], compatibleAgents: ['paper-agent'],
+  })
+  platform.suites.set('SV-TRAIN-1', {
+    benchmarkSuiteId: 'SV-TRAIN-1', versionNo: 1, name: '训练集版本', purpose: 'TRAIN', status: 'PUBLISHED',
+    corpusRevisionId: '706a2d4', caseIds: [], cases: [], compatibleAgents: ['paper-agent'],
+  })
+  const { pluginExports } = loadClientBundle(reactRuntime, { withDocument: false, fetchImpl: platform.fetchMock })
+  const instance = createFakeCtx()
+  pluginExports.apply(instance.ctx)
+  const bmMain = instance.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'runs')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'runs-new-run')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const suiteValues = collectNodes(tree, (n) => n.props?.id === 'pa-nr-suite')[0].props.children.map((o) => o.props.value)
+  assert.deepEqual(suiteValues, ['SV-2026.12-03'], 'draft and TRAIN suites must be excluded from run modal')
+  const modelValues = collectNodes(tree, (n) => n.props?.id === 'pa-nr-model')[0].props.children.map((o) => o.props.value)
+  assert.deepEqual(modelValues, ['md-model-local', 'md-model-unpinned'])
+  assert.doesNotMatch(collectText(tree), /md-demo/)
+
+  // Empty state hints with fresh component
+  reactRuntime.unmountTree()
+  instance.disposeAll()
+  platform.suites.clear()
+  platform.models.clear()
+  const reactRuntime2 = createMockReact()
+  const loaded2 = loadClientBundle(reactRuntime2, { withDocument: false, fetchImpl: platform.fetchMock })
+  const instance2 = createFakeCtx()
+  loaded2.pluginExports.apply(instance2.ctx)
+  const bmMain2 = instance2.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree2 = reactRuntime2.renderTree(bmMain2.component)
+  await flushPromises()
+  tree2 = reactRuntime2.renderTree(bmMain2.component)
+  collectNodes(tree2, (n) => n.props?.['data-benchmark-tab'] === 'runs')[0].props.onClick()
+  tree2 = reactRuntime2.renderTree(bmMain2.component)
+  collectNodes(tree2, (n) => n.props?.['data-action'] === 'runs-new-run')[0].props.onClick()
+  tree2 = reactRuntime2.renderTree(bmMain2.component)
+  assert.equal(collectNodes(tree2, (n) => n.props?.['data-testid'] === 'new-run-empty-hint').length, 1, 'empty hints must be shown')
+  assert.match(collectText(tree2), /暂无已发布的 REGRESSION 评测集/)
+  assert.equal(collectNodes(tree2, (n) => n.props?.['data-action'] === 'confirm-new-run')[0].props.disabled, true)
+  reactRuntime2.unmountTree()
+  instance2.disposeAll()
+})
+
+test('run creation handles 202/200 and 422/409 errors, and renders passRate with dash for null vs percentage for decimal', async () => {
+  const reactRuntime = createMockReact()
+  const platform = createPlatformFetchMock()
+  // Seed two runs for rate formatting: one passRate null (all INFRA_ERROR), one passRate 0.75
+  const rateRuns = [
+    { runId: 'RUN-NULL-RATE', pass: 0, fail: 0, infra: 2 },
+    { runId: 'RUN-QUARTER-RATE', pass: 3, fail: 1, infra: 1 },
+  ]
+  for (const spec of rateRuns) {
+    const cr = []
+    for (let i = 0; i < spec.pass; i++) cr.push({ resultId: `${spec.runId}-p${i}`, verdict: 'PASSED', autoVerdict: 'PASSED' })
+    for (let i = 0; i < spec.fail; i++) cr.push({ resultId: `${spec.runId}-f${i}`, verdict: 'FAILED', autoVerdict: 'FAILED' })
+    for (let i = 0; i < spec.infra; i++) cr.push({ resultId: `${spec.runId}-i${i}`, verdict: 'INFRA_ERROR', autoVerdict: 'INFRA_ERROR' })
+    platform.runs.set(spec.runId, {
+      runId: spec.runId, agentKey: 'paper-agent', agentReleaseId: 'rel-paper-v1', agentVersion: '1.0.0',
+      benchmarkSuiteId: 'SV-2026.12-03', modelDeploymentId: 'md-model-local', modelLabel: '本地冻结模型甲', modelId: 'frozen-a',
+      revisionLabel: 'rev-1', revisionStatus: 'PINNED', status: 'COMPLETED', createdAt: '2026-12-24T07:00:00Z', _caseResults: cr,
+    })
+  }
+  const { pluginExports } = loadClientBundle(reactRuntime, { withDocument: false, fetchImpl: platform.fetchMock })
+  const instance = createFakeCtx()
+  pluginExports.apply(instance.ctx)
+  const bmMain = instance.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'runs')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const rateCells = collectNodes(tree, (n) => typeof n.props?.['data-run-pass-rate'] === 'string').map((n) => n.props['data-run-pass-rate'])
+  assert.ok(rateCells.includes('—'), `null passRate must display —, got ${JSON.stringify(rateCells)}`)
+  assert.ok(rateCells.includes('75%'), `0.75 passRate must display 75%, got ${JSON.stringify(rateCells)}`)
+
+  // computeRunMetrics unit check: decidable only PASSED+FAILED
+  const cm = computeRunMetrics({ caseResults: [{ verdict: 'PASSED' }, { verdict: 'FAILED' }, { verdict: 'INFRA_ERROR' }, { verdict: 'PENDING_REVIEW' }, { verdict: 'NOT_RUN' }] })
+  assert.equal(cm.decidable, 2)
+  assert.equal(cm.passRate, 0.5)
+
+  // Error 422 display with [code] and detail in modal
+  platform.hooks.createRun = () => null
+  const origFetch = platform.fetchMock
+  platform.hooks.createRun = (body) => ({ ok: false, status: 422, headers: { get: () => 'application/problem+json' }, async text() { return JSON.stringify({ status: 422, code: 'AGENT_SUITE_INCOMPATIBLE', detail: '评测集用途必须为 REGRESSION' }) }, async arrayBuffer() { return new TextEncoder().encode('{}').buffer } })
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'runs-new-run')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-new-run')[0].props.onClick()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const errNode = collectNodes(tree, (n) => n.props?.['data-testid'] === 'new-run-error')[0]
+  assert.ok(errNode, '422 error alert must be shown in modal')
+  assert.match(collectText(errNode), /AGENT_SUITE_INCOMPATIBLE/)
+  assert.match(collectText(errNode), /REGRESSION/)
+  assert.equal(platform.runs.size, 2, '422 must not create any in-memory fake run')
+  reactRuntime.unmountTree()
+  instance.disposeAll()
+})
+
+test('review guards empty reason, preserves drafts on refresh and handles 409 INVALID_REVIEW_STATE', async () => {
+  const reactRuntime = createMockReact()
+  const platform = createPlatformFetchMock()
+  const run = {
+    runId: 'RUN-DRAFT-01', agentKey: 'paper-agent', agentReleaseId: 'rel-paper-v1', agentVersion: '1.0.0',
+    benchmarkSuiteId: 'SV-2026.12-03', modelDeploymentId: 'md-model-local', modelLabel: '本地冻结模型甲', modelId: 'frozen-a',
+    revisionLabel: 'rev-1', revisionStatus: 'PINNED', status: 'REVIEW_REQUIRED', createdAt: '2026-12-24T07:00:00Z', _caseResults: [
+      { resultId: 'res-ok', id: 'res-ok', benchmarkCaseId: 'C1', caseKey: 'C1', verdict: 'PASSED', autoVerdict: 'PASSED', reason: 'ok', evidence: [] },
+      { resultId: 'res-pr', id: 'res-pr', benchmarkCaseId: 'C2', caseKey: 'C2', verdict: 'PENDING_REVIEW', autoVerdict: 'PENDING_REVIEW', reason: '需复核', evidence: [] },
+    ],
+  }
+  platform.runs.set(run.runId, run)
+  const { pluginExports } = loadClientBundle(reactRuntime, { withDocument: false, fetchImpl: platform.fetchMock })
+  const instance = createFakeCtx()
+  pluginExports.apply(instance.ctx)
+  const bmMain = instance.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'runs')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-run-open'] === run.runId)[0].props.onClick({ stopPropagation() {} })
+  tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-review-pass']).length, 1, 'only PENDING_REVIEW row shows review buttons')
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-review-pass'] === 'res-ok').length, 0)
+
+  // Empty reason blocks submit and shows toast
+  const beforePut = platform.requests.filter((r) => r.method === 'PUT').length
+  collectNodes(tree, (n) => n.props?.['data-review-pass'] === 'res-pr')[0].props.onClick()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.equal(platform.requests.filter((r) => r.method === 'PUT').length, beforePut, 'empty reason must not call PUT')
+  assert.match(collectText(tree), /请填写复核理由/)
+
+  // Fill draft then trigger refresh via list request; draft must survive
+  collectNodes(tree, (n) => n.props?.['data-review-reason'] === 'res-pr')[0].props.onChange({ target: { value: '核对了一半的理由' } })
+  tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-review-reason'] === 'res-pr')[0].props.value, '核对了一半的理由', 'review draft must survive re-renders')
+
+  // 409 INVALID_REVIEW_STATE path
+  platform.hooks.review = () => ({
+    ok: false, status: 409, headers: { get: () => 'application/problem+json' },
+    async text() { return JSON.stringify({ status: 409, code: 'INVALID_REVIEW_STATE', detail: '该结果已被复核' }) },
+    async arrayBuffer() { return new ArrayBuffer(0) },
+  })
+  collectNodes(tree, (n) => n.props?.['data-review-pass'] === 'res-pr')[0].props.onClick()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.match(collectText(tree), /该结果已被复核或运行状态已变化/)
+  reactRuntime.unmountTree()
+  instance.disposeAll()
+})
+
+test('cancel and rerun buttons follow run status and surface rerun dependency failures', async () => {
+  const reactRuntime = createMockReact()
+  const platform = createPlatformFetchMock()
+  for (const [id, st] of [['RUN-Q', 'QUEUED'], ['RUN-R', 'RUNNING'], ['RUN-C', 'CANCELLING'], ['RUN-F', 'COMPLETED']]) {
+    platform.runs.set(id, {
+      runId: id, agentKey: 'paper-agent', agentReleaseId: 'rel-paper-v1', agentVersion: '1.0.0',
+      benchmarkSuiteId: 'SV-2026.12-03', modelDeploymentId: 'md-model-local', modelLabel: '本地冻结模型甲', modelId: 'frozen-a',
+      revisionLabel: 'rev-1', revisionStatus: 'PINNED', status: st, createdAt: '2026-12-24T07:00:00Z', _caseResults: [],
+    })
+  }
+  const { pluginExports } = loadClientBundle(reactRuntime, { withDocument: false, fetchImpl: platform.fetchMock })
+  const instance = createFakeCtx()
+  pluginExports.apply(instance.ctx)
+  const bmMain = instance.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'runs')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-run-cancel'] === 'RUN-Q').length, 1)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-run-cancel'] === 'RUN-R').length, 1)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-run-cancelling'] === 'RUN-C')[0].props.disabled, true)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-run-cancel'] === 'RUN-F').length, 0)
+
+  // Rerun dependency failure surfaces message via toast
+  platform.hooks.rerun = () => ({
+    ok: false, status: 409, headers: { get: () => 'application/problem+json' },
+    async text() { return JSON.stringify({ status: 409, code: 'REPLAY_DEPENDENCY_UNAVAILABLE', detail: '复跑依赖缺失', missingDependencies: ['模型部署:md-model-local'] }) },
+    async arrayBuffer() { return new ArrayBuffer(0) },
+  })
+  collectNodes(tree, (n) => n.props?.['data-run-rerun'] === 'RUN-F')[0].props.onClick({ stopPropagation() {} })
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const toast = collectNodes(tree, (n) => n.props?.['data-testid'] === 'benchmark-toast')[0]
+  assert.ok(toast, 'rerun failure toast must be visible')
+  assert.match(collectText(toast), /REPLAY_DEPENDENCY_UNAVAILABLE/)
+  assert.match(collectText(toast), /md-model-local/)
+  reactRuntime.unmountTree()
   instance.disposeAll()
 })
