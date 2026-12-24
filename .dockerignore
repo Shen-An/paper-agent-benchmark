@@ -1,0 +1,35 @@
+# Build context is the repository root; keep only what platform-app needs.
+.git
+.gitignore
+.gitattributes
+.idea
+.vscode
+.DS_Store
+Thumbs.db
+*.log
+*.tmp
+*.swp
+.env
+.env.*
+.archify
+.dsh-meow
+.aws
+.specify
+docs
+specs
+openspec
+vendor
+packages
+workers
+profiles
+deploy/**
+!deploy/compose/
+deploy/compose/*
+!deploy/compose/maven-settings.xml
+**/node_modules
+**/target
+**/build
+**/__pycache__
+**/*.pyc
+# 007 model-channel is required by platform-app Dockerfile build
+services/benchmark-platform/platform-app/Dockerfile

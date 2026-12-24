@@ -1,0 +1,199 @@
+{
+  "startedAtUtc": "2026-12-24T05:34:30Z",
+  "scenarioA": {
+    "scenario": "A",
+    "migrationFiles": [
+      "V001__initial_schema.sql",
+      "V002__seed_bootstrap.sql",
+      "V003__benchmark_run_coordination.sql"
+    ],
+    "expectedLaterVersions": [
+      3
+    ],
+    "mysqlVersion": "8.4.13",
+    "step1Health": [
+      200,
+      {
+        "groups": [
+          "liveness",
+          "readiness"
+        ],
+        "status": "UP"
+      }
+    ],
+    "rowCountsBefore": {
+      "users": 2,
+      "agents": 1,
+      "agent_releases": 1,
+      "model_deployments": 1,
+      "benchmark_cases": 2,
+      "benchmark_suites": 1,
+      "benchmark_runs": 1,
+      "benchmark_results": 0,
+      "benchmark_baselines": 0,
+      "feedback": 0,
+      "rsi_experiments": 0,
+      "rsi_rounds": 0
+    },
+    "flywayBefore": [
+      {
+        "type": "SQL",
+        "script": "V001__initial_schema.sql",
+        "success": 1,
+        "version": "001",
+        "checksum": -663419108,
+        "description": "initial schema",
+        "installed_rank": 1
+      },
+      {
+        "type": "SQL",
+        "script": "V002__seed_bootstrap.sql",
+        "success": 1,
+        "version": "002",
+        "checksum": 1943611399,
+        "description": "seed bootstrap",
+        "installed_rank": 2
+      }
+    ],
+    "flywayAfter": [
+      {
+        "type": "SQL",
+        "script": "V001__initial_schema.sql",
+        "success": 1,
+        "version": "001",
+        "checksum": -663419108,
+        "description": "initial schema",
+        "installed_rank": 1
+      },
+      {
+        "type": "SQL",
+        "script": "V002__seed_bootstrap.sql",
+        "success": 1,
+        "version": "002",
+        "checksum": 1943611399,
+        "description": "seed bootstrap",
+        "installed_rank": 2
+      },
+      {
+        "type": "SQL",
+        "script": "V003__benchmark_run_coordination.sql",
+        "success": 1,
+        "version": "003",
+        "checksum": 1420595929,
+        "description": "benchmark run coordination",
+        "installed_rank": 3
+      }
+    ],
+    "addedMigrations": [
+      {
+        "version": "003",
+        "script": "V003__benchmark_run_coordination.sql",
+        "success": 1
+      }
+    ],
+    "businessTableCount": 12,
+    "foreignKeyCount": 0,
+    "comparedFields": 123,
+    "fieldDiffs": 0,
+    "rowCountsAfter": {
+      "users": 2,
+      "agents": 1,
+      "agent_releases": 1,
+      "model_deployments": 1,
+      "benchmark_cases": 2,
+      "benchmark_suites": 1,
+      "benchmark_runs": 1,
+      "benchmark_results": 0,
+      "benchmark_baselines": 0,
+      "feedback": 0,
+      "rsi_experiments": 0,
+      "rsi_rounds": 0
+    },
+    "newColumnsReport": {
+      "benchmark_runs": [
+        {
+          "column": "epoch",
+          "definition": "1\tNO\tbigint",
+          "valuesPerRow": [
+            [
+              1
+            ]
+          ]
+        },
+        {
+          "column": "attempt",
+          "definition": "0\tNO\tint",
+          "valuesPerRow": [
+            [
+              0
+            ]
+          ]
+        },
+        {
+          "column": "lease_owner",
+          "definition": "NULL\tYES\tvarchar",
+          "valuesPerRow": [
+            [
+              null
+            ]
+          ]
+        },
+        {
+          "column": "lease_expires_at",
+          "definition": "NULL\tYES\tdatetime",
+          "valuesPerRow": [
+            [
+              null
+            ]
+          ]
+        },
+        {
+          "column": "idempotency_key",
+          "definition": "NULL\tYES\tvarchar",
+          "valuesPerRow": [
+            [
+              null
+            ]
+          ]
+        },
+        {
+          "column": "request_digest",
+          "definition": "NULL\tYES\tchar",
+          "valuesPerRow": [
+            [
+              null
+            ]
+          ]
+        }
+      ]
+    },
+    "httpChecks": {
+      "model": {
+        "status": 200
+      },
+      "case1": {
+        "status": 200
+      },
+      "case2": {
+        "status": 200
+      },
+      "suite": {
+        "status": 200
+      },
+      "agent": {
+        "status": 200
+      },
+      "publicAgents": {
+        "status": 200
+      },
+      "casesList": {
+        "status": 200
+      },
+      "suitesList": {
+        "status": 200
+      }
+    },
+    "ok": true
+  },
+  "ok": true
+}

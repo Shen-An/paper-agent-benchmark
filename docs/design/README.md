@@ -31,6 +31,11 @@
 
 ---
 
+### 已整理的前后批详细设计
+
+- [01 Benchmark 平台前后端详细设计](01-benchmark-platform-detailed-design.md)：维护台插件、用例审核与评测集发布的已交付详细设计（对应 R01/R02/R07 基础/R15）。
+- [02 评测运行执行链与平台容器化详细设计](02-benchmark-evaluation-execution-detailed-design.md)：评测运行执行链（Docker 沙箱 + Worker 执行器）与真实 MySQL/Compose 联调的详细设计（对应 R07 增量/R03/R23/R16；当前为待实施目标设计，实施验收后同步更新验收状态）。
+
 ## 3. 设计文档约定
 
 * **聚焦当前阶段**：只对即将进入编码的阶段编写代码级详细设计，避免为尚未启动的后续阶段提前编写易过时的概要文档；

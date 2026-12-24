@@ -68,7 +68,7 @@ class PlatformApiTest {
         String body = """
                 {"id":"md-test-unpinned","modelMode":"LOCAL_ENDPOINT","provider":"local","modelId":"local-test",
                  "displayName":"Test Model","revisionLabel":"UNPINNED","enabled":true,
-                 "parameters":{"temperature":0},"endpointPolicy":{"loopback":true}}
+                 "parameters":{"temperature":0},"endpointPolicy":{"loopback":true,"baseUrl":"http://127.0.0.1:11434/v1"}}
                 """;
         mvc.perform(post("/api/v1/admin/model-deployments")
                         .header("X-Paper-Agent-User", "admin")
@@ -77,7 +77,7 @@ class PlatformApiTest {
                 .andExpect(status().isCreated())
                                 .andExpect(jsonPath("$.id").value("md-test-unpinned"))
                 .andExpect(jsonPath("$.revisionStatus").value("UNPINNED"))
-                .andExpect(jsonPath("$.modelFingerprint").doesNotExist());
+                .andExpect(jsonPath("$.modelFingerprint", org.hamcrest.Matchers.matchesPattern("[0-9a-f]{64}")));
 
         mvc.perform(get("/api/v1/admin/model-deployments/md-test-unpinned")
                         .header("X-Paper-Agent-User", "admin")

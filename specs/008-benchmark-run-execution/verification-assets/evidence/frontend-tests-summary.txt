@@ -1,0 +1,26 @@
+cd packages/dsh-plugin && npm run build (exit 0) && npm run check (exit 0) && node --test tests/plugin.test.mjs (exit 0)
+
+✔ dist/client.js matches src/client/*.js build output and npm pack includes only runtime files (192.098867ms)
+✔ bundle cordis.patch.yml and profiles/web/cordis.patch.yml align on id and complete config keys (0.495184ms)
+✔ host index.js resolves defaults and profiles/web overrides safely and returns void (0.605788ms)
+✔ benchmark data integrity, zero-denominator metrics, baseline guards, and collision-free workspace sample resolution (0.404317ms)
+✔ plugin registers TWO separate sidebar.panellist + main entries with optional workspaces bridge, zero hardcoded colors, and HMR-safe styles (7.268553ms)
+✔ toUpdateCasePayload updates editable fields while preserving existing metadata (0.178286ms)
+✔ suite purpose renders in both Chinese and English while keeping stable API enum values (0.120422ms)
+✔ production console starts with empty business data and does not show demo runs or feedback (11.260292ms)
+✔ Benchmark Console panel supports all 6 tabs, modals surviving re-render & Escape, run/review/case/suite/report/RSI workflows, and session persistence (106.409696ms)
+✔ host platform proxy rejects untrusted callers, forwards allow-listed API paths with injected dev admin headers, and blocks body overflow (2.127727ms)
+✔ Workspace Workbench panel covers 3-pane layout, stable external store subscribe, bidirectional locate, collapsed->split restore, drag cleanup, and fallbacks (8.140443ms)
+✔ host platform proxy allows /benchmark-runs and rejects internal and traversal paths (0.394913ms)
+✔ run dropdowns filter published REGRESSION suites and LOCAL_ENDPOINT models and show honest empty hints (23.423745ms)
+✔ run creation handles 202/200 and 422/409 errors, and renders passRate with dash for null vs percentage for decimal (30.63236ms)
+✔ review guards empty reason, preserves drafts on refresh and handles 409 INVALID_REVIEW_STATE (49.113879ms)
+✔ cancel and rerun buttons follow run status and surface rerun dependency failures (19.297332ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 497.448157

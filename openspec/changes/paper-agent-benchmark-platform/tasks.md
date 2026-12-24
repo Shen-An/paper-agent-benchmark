@@ -7,11 +7,11 @@
 - [ ] 1.0 **载体冒烟（DEC-01 前置）** 在项目锁版本的官方 DSH Desktop Windows x64 安装版用 `desktop` profile 加载项目插件。验证 `sidebar.panellist` 与 `main` 插槽、宿主 React 与 `--dsw-*` 主题及字体联动。记录安装包、签名和实测版本，遇到阻塞时用同版官方源码定位。[M1 载体要求](design.md#dsh-插件与桌面载体调研)
 - [ ] 1.1 在本机 DSH Web 加载项目 Cordis 插件，从宿主侧栏进入主面板，分别打开论文 Agent 前台和 Benchmark 后台预览。论文前台按三段式工作台呈现：左 LaTeX 源码、右渲染占位、下方带工作区选择的聊天框；工作区选项读取宿主已注册工作区。使用静态样例或占位验证两页显示与工作区切换（前半＝后台预览，对应 `R01`；后半＝前台预览与工作区切换，对应 `R02`，两段分别验收）。Windows 载体另按 1.0 冒烟和 1.6 实机准入验收。[阶段 1 设计](../../../docs/design/phase1-dsh-benchmark-plugin.md)
 - [ ] 1.2 实现 React 业务外壳，验证普通用户工作空间入口、管理员维护台、离线/连接状态及兼容性提示。
-- [ ] 1.3 沿用 `services/benchmark-platform/platform-app/` 构建 Spring Boot 单体平台镜像，清理平台骨架中的 Spring Cloud 和 Nacos 服务发现依赖与配置，并移除已废弃的 `services/agents/paper-agent/pom.xml` 与 `paper-agent-app/`（`8081` 独立 Agent 微服务骨架）。通过 Compose 验证业务 API 和 Agent 能力、发布登记均由同一个平台应用提供。用空库和已有数据验证 MySQL 编号 SQL，联调 Redis 和对象存储。验证平台在执行器与沙箱未就绪时仍可登录和查看历史，并完成版本登记、升级、停用和回退。接入 ES384 发布签名和许可签发，验证主、备 P-384 公钥轮换及无效发布签名拒绝。
-- [ ] 1.4 用样例冻结运行清单启动受限 Docker 沙箱，验证固定 `wiki/read` 只读、禁止直接访问外网、CPU 与内存限额、并发工作目录隔离和容器故障清理。
+- [ ] 1.3 沿用 `services/benchmark-platform/platform-app/` 构建 Spring Boot 单体平台镜像，清理平台骨架中的 Spring Cloud 和 Nacos 服务发现依赖与配置，并移除已废弃的 `services/agents/paper-agent/pom.xml` 与 `paper-agent-app/`（`8081` 独立 Agent 微服务骨架）。通过 Compose 验证业务 API 和 Agent 能力、发布登记均由同一个平台应用提供。用空库和已有数据验证 MySQL 编号 SQL，联调 Redis 和对象存储。验证平台在执行器与沙箱未就绪时仍可登录和查看历史，并完成版本登记、升级、停用和回退。接入 ES384 发布签名和许可签发，验证主、备 P-384 公钥轮换及无效发布签名拒绝。（子需求映射：`R07`——基础 H2 部分已在 `specs/003` 完成，Compose 镜像、真实 MySQL 8.4/Redis/SeaweedFS S3、V003 在线与脚本迁移及无 Worker 自治部分已在 `specs/005-mysql-compose-deploy` 于 2026-12-24 验收通过（见 [005 验证报告](../../../specs/005-mysql-compose-deploy/verification-report.md)，`breakdown.md` R07 平台与存储增量标为「已验证」）；本条完整范围内的登录/CSRF 与 ES384 许可签发主备 P-384 轮换未在本批完整验收，故本条保持未勾选。）
+- [x] 1.4 用样例冻结运行清单启动受限 Docker 沙箱，验证固定 `wiki/read` 只读、禁止直接访问外网、CPU 与内存限额、并发工作目录隔离和容器故障清理。（子需求映射：`R03` → 规格 `specs/006-docker-sandbox-isolation/spec.md`，2026-12-24 已实施并完成真实 Docker 验收：`sandbox-runner` 14/14 测试含 8 个真实 Docker IT 通过，与 007 正式 relay 联合 9/9 通过，详见 [006 验证报告](../../../specs/006-docker-sandbox-isolation/verification-report.md)。）
 - [ ] 1.5 交付[本机与云端 API](development/agent-access/api.md)约定的契约，验证从 DSH 面板经 Host 调用平台管理接口、设备绑定、账号切换、云端 CSRF 和管理权限、本机进度订阅及回环授权。
 - [ ] 1.6 在同版本的官方 Windows DSH Desktop 和 Linux 本机 DSH Web 加载同一插件，完成 **DEC-01 完整 5 项硬准入**。用测试文件和受控 DSH profile 核对插槽挂载、宿主主题、ECharts 生命周期、认证、本机文件选择、任务执行、卸载和重启恢复。记录制品 SHA-512、Windows 发布者签名与兼容版本。按[载体决定条件](design.md#dsh-插件与桌面载体调研)选定实际发布的宿主，启用备选时同样验收其安装版。
-- [ ] 1.7 **冻结统一模型端口与模型部署身份（阶段 6 插入前置）** 在阶段 1 即固定端口形状：请求为 `messages`、生成参数与幂等键，响应为补全、`usage`、`modelDeploymentId`、`modelMode`／`modelProvider`／`modelId` 以及部署修订或权重指纹归因，流式另固定增量帧与流尾 `usage` 块。实现只允许本机 `127.0.0.1` 端点；自动化测试桩通过 `LOCAL_ENDPOINT` 指向桩端口，**不新增第四个枚举值**。登记可复现与 `UNPINNED` 两类演示部署，用一次问答与一次云端评测验证：切换实现后业务代码零改动、归因与模型部署身份不变。[端口契约](design.md#模型接入阶段-6-插件化) · [模型部署与可比组](design.md#评测身份模型部署与可比组)
+- [ ] 1.7 **冻结统一模型端口与模型部署身份（阶段 6 插入前置）** 在阶段 1 即固定端口形状：请求为 `messages`、生成参数与幂等键，响应为补全、`usage`、`modelDeploymentId`、`modelMode`／`modelProvider`／`modelId` 以及部署修订或权重指纹归因，流式另固定增量帧与流尾 `usage` 块。实现只允许本机 `127.0.0.1` 端点；自动化测试桩通过 `LOCAL_ENDPOINT` 指向桩端口，**不新增第四个枚举值**。登记可复现与 `UNPINNED` 两类演示部署，用一次问答与一次云端评测验证：切换实现后业务代码零改动、归因与模型部署身份不变。[端口契约](design.md#模型接入阶段-6-插件化) · [模型部署与可比组](design.md#评测身份模型部署与可比组)（子需求映射：模型端口契约与评测侧 `LOCAL_ENDPOINT` 实现、受控 relay 及快照指纹修正已在 `R23`（`specs/007-model-deployment-scope`）于 2026-12-24 实施并验收通过，见 [007 验证报告](../../../specs/007-model-deployment-scope/verification-report.md)；本条要求的「一次本机问答」业务 UI 接入仍随后续 R12，网关本身属阶段 6，故本条保持未勾选。）
 
 ## 2. 论文知识库和问答
 
@@ -30,9 +30,9 @@
 
 ## 4. Benchmark 用例和运行
 
-- [ ] 4.0 实现不可变模型部署登记、稳定指纹、可选标准模型通道和 `UNPINNED` 风险标记，并生成运行可比作用域。用两个生成参数不同的快照验证旧运行仍引用原部署、修改参数创建新 ID，模型别名无法固定时运行与展示均出现不可完全复现提示。
+- [ ] 4.0 实现不可变模型部署登记、稳定指纹、可选标准模型通道和 `UNPINNED` 风险标记，并生成运行可比作用域。用两个生成参数不同的快照验证旧运行仍引用原部署、修改参数创建新 ID，模型别名无法固定时运行与展示均出现不可完全复现提示。（子需求映射：`R23` → 规格 `specs/007-model-deployment-scope/spec.md`：模型快照登记、稳定/`UNPINNED` 指纹与 `comparisonScopeKey` 接口部分已于 2026-12-24 随 `007` 验收通过，模型参数冻结与弹窗/详情 `UNPINNED` 展示已在 `008` 实测验证；但本条还涉及运行级「修改参数创建新快照并验证旧基线对照」与基线作用域消费，基线对照归属 R17/R18/R24，故本条保持未勾选。）
 - [ ] 4.1 实现维护台用例草稿、审核、版本查询和评测集发布。用问答及执行用例验证来源、退回理由及版本冻结。
-- [ ] 4.2 从客户端维护台提交云端评测，发起时选择 Agent 发布与目标模型部署，运行列表和结果详情显示模型名称、修订/指纹和风险状态。验证用户设备离线时仍可运行；由 Benchmark 执行器按冻结清单直接调度 Docker 沙箱，核对语料和执行代次、取消与部分结果、过期结果不覆盖当前记录及原配置复跑。
+- [x] 4.2 从客户端维护台提交云端评测，发起时选择 Agent 发布与目标模型部署，运行列表和结果详情显示模型名称、修订/指纹和风险状态。验证用户设备离线时仍可运行；由 Benchmark 执行器按冻结清单直接调度 Docker 沙箱，核对语料和执行代次、取消与部分结果、过期结果不覆盖当前记录及原配置复跑。（子需求映射：`R16` → 规格 `specs/008-benchmark-run-execution/spec.md`，2026-12-24 已实施并通过自动化、真实 MySQL/沙箱 Compose E2E 与 DSH Web 维护台真实浏览器闭环验收（`RUN-522c7581492a` 等，含取消部分结果、旧 epoch 409 不覆盖、`kill -9` 后恢复与原配置复跑），详见 [008 验证报告](../../../specs/008-benchmark-run-execution/verification-report.md)。）
 - [ ] 4.3 配置固定的训练集、验证集与独立测试集，用重复用例和越权证据读取验证用途与数据隔离。
 - [ ] 4.4 实现报告、逐例证据、人工复核、模型部署与评审资源展示、基线作用域和版本/模型对照，核对分母、状态、审计、固定维度、变化维度及条件不匹配提示。
 - [ ] 4.5 实现按 Agent 和按评测集两种入口。验证同一 Agent 两个评测集各自保留基线，同一评测集支持两版论文 Agent 对照及同一 Agent 的不同模型部署对照，更换模型不覆盖 Agent 回归基线。

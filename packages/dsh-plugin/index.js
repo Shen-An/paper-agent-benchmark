@@ -9,7 +9,7 @@ export const DEFAULT_CONFIG = Object.freeze({
 })
 
 export const PLATFORM_PROXY_PREFIX = '/paper-agent-platform'
-const PLATFORM_PROXY_PATHS = ['/benchmark-cases', '/benchmark-suites', '/agents', '/model-deployments']
+const PLATFORM_PROXY_PATHS = ['/benchmark-cases', '/benchmark-suites', '/agents', '/model-deployments', '/benchmark-runs']
 const MAX_PROXY_BODY_BYTES = 1024 * 1024
 const VALID_VIEWS = new Set(['benchmark', 'workspace'])
 
@@ -49,6 +49,8 @@ function writeProxyJson(response, status, payload) {
 }
 
 function allowedProxyPath(pathname) {
+  // Reject raw or percent-encoded traversal/backslashes before joining the admin prefix.
+  if (/(\.\.|\\|%2e|%2f|%5c)/i.test(pathname)) return false
   return PLATFORM_PROXY_PATHS.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
 }
 

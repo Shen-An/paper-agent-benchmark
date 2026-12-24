@@ -1,0 +1,24 @@
+python3 deploy/scripts/verify-benchmark-runs-e2e.py (exit code 0, duration 172.6s)
+
+PASS sandbox-net topology isolated & internal — attached non-sandbox=['paper-agent-bench-benchmark-worker-1']
+PASS seed signed agent release — releaseId=paper-agent@0.4.3-e2e-9cc495
+PASS UC-07 auth isolation (401/403, worker/admin cross-access rejected)
+PASS UC-01 admission + idempotency (202/200/409/422, zero side-effect rows)
+[13:48:00] UC-02 created run RUN-cec887dd26d9, waiting for REVIEW_REQUIRED...
+PASS UC-02 sandbox execution + frozen model/temperature enforced via relay — model-stub calls=4
+PASS UC-02 S3 evidence uploaded and downloaded byte-identical — key=evidence/runs/RUN-cec887dd26d9/CE2E-f1b8aca0_v1/ev-5fc9376e3a01-answer.md, bytes=42
+PASS UC-02 zero residual sandbox containers
+PASS UC-02 manual review transitions run to COMPLETED, repeat review 409
+PASS UC-02 data persists after platform-app restart
+[13:48:15] UC-04 all-error run RUN-f8e59603bbec created...
+[13:48:25] UC-04 mixed run RUN-1451d73abb39 created...
+PASS UC-04 upstream 500 -> INFRA_ERROR excluded from denominator, passRate null for zero decidable
+[13:48:33] UC-03 run RUN-a2f7bb44f438 started, waiting for at least 1 executed case before cancel...
+PASS UC-03 mid-run cancel preserves completed results, leaves remaining NOT_RUN, metrics consistent — counts={'PASSED': 1, 'FAILED': 0, 'PENDING_REVIEW': 0, 'INFRA_ERROR': 0, 'NOT_RUN': 5}
+PASS UC-03 rerun creates new QUEUED run linked via rerunOfRunId; cross-run evidence 404
+PASS UC-03 missing replay dependency -> 409 REPLAY_DEPENDENCY_UNAVAILABLE with missingDependencies
+PASS UC-05 lease expiry re-claim increments epoch, stale epoch writes 409 with zero side effects
+[13:49:36] SC-004 run RUN-4c4d4902a5a4 created, waiting for at least 1 case PASSED before SIGKILL...
+PASS SC-004 SIGKILL(137) Worker recovery: platform 0 restarts, orphans reaped, epoch/attempt +1, completed case kept, 0 residual sandboxes — exitCode=137, orphansAfterKill=1, finalCounts={'PASSED': 5, 'FAILED': 0, 'PENDING_REVIEW': 0, 'INFRA_ERROR': 0, 'NOT_RUN': 0}
+PASS SC-005 load query latency (10 runs active/queued, 20 concurrent admin readers, list + lightweight detail) — requests=300, P50=29.6ms, P95=51.9ms, max=74.1ms, 5xx=0, non2xx=0, peakSandboxes=2 (WORKER_MAX_CONCURRENT_SANDBOXES=2 default)
+PASS ALL 008 E2E CHECKS PASSED in 172.6s — seed saved to /home/shenan/.cache/pa-008-e2e/seed.json
