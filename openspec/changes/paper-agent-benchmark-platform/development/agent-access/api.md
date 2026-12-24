@@ -14,6 +14,8 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 
 生产客户端通过平台 HTTPS 访问云端，DSH Host 绑定本机回环。云端不再部署 Nacos 或独立 Agent 微服务。
 
+> **WSL 本机 Compose 联调端口补充（本批 005–008）**：在 WSL `Ubuntu-24.04` 原生 Docker 中通过 Compose 项目 `paper-agent-bench` 联调时，平台对外映射 `127.0.0.1:18080:8080`（容器内监听 `0.0.0.0`）；MySQL 如需宿主机直连可映射回环 `127.0.0.1:13306:3306`；Redis（`6379`）与 S3（内部统一 `8333`）默认只在 Compose 内部网络可达。受控模型通道 `model-relay` 只在沙箱专用网络 `sandbox-net`（`internal: true`）内提供 OpenAI 兼容端点，不向宿主机发布端口；Worker 内部接口由平台进程同端口承载（`/internal/v1/executor/**`），不经 `/api/v1/admin/**`。
+
 ## 通用约定
 
 - 云端基路径为 `/api/v1`。客户端 Host 管理云端会话 Cookie 和 CSRF 令牌，向 React 界面提供必要的角色和业务数据。登录前与登录后分别获取 CSRF 令牌，云端写入携带当前会话的对应令牌。DSH Host 的本机身份及平台会话分别校验。设备写操作同时校验账户、设备和请求中的业务归属。
@@ -108,6 +110,30 @@ DSH React 插件调用本机 Host 完成工作空间操作，并通过 Host 访�
 - 评测执行器按清单直接启动 Docker 沙箱。沙箱只读挂载固定 `wiki/read`，使用独立工作目录和 CPU/内存限额，禁止直接访问外网。使用外部模型时，由执行器提供受控调用通道，按清单固定模型和调用权限。Benchmark 与 RSI 复用同一条执行链。本机任务经本机接口受理。
 - 执行器以执行标识、执行代次、请求摘要和截止时间核对重试、进度及结果。执行标识、代次和摘要均相同的重复提交复用原执行，过期代次的结果不覆盖现有记录。取消保留已提交的逐例结果，复跑使用原始冻结清单并检查依赖。
 
+### 执行器内部接口与身份边界（本批计划契约）
+
+以下契约由 R07 增量（005）、R03（006）、R23（007）与 R16（008）实施并验收后归并：
+
+- **身份隔离**：`/internal/v1/executor/**` 仅接受 `Authorization: Bearer <PAPER_AGENT_WORKER_TOKEN>`（环境变量配置），不走 `X-Paper-Agent-*` 开发身份头；未配置 Worker Token 时默认关闭。Worker Token 调用 `/api/v1/admin/**` 返回 `401`/`403`；管理员或浏览器请求 `/internal/v1/executor/**` 同样拒绝。插件 Host 同源代理白名单只放行 `/benchmark-cases`、`/benchmark-suites`、`/agents`、`/model-deployments` 与新增的 `/benchmark-runs`，永远不放行 `/internal/**`。Worker 不直连 MySQL 写业务表，业务状态推进由平台在 MySQL 事务内完成。
+- **租约与协调存储**：`epoch`、`attempt`、`lease_owner`、`lease_expires_at`、`idempotency_key`、`request_digest` 通过 `V003__benchmark_run_coordination.sql` 存在 `benchmark_runs` 既有行中（不新建第 13 张业务表，不改不可变的 `frozen_manifest_json`）。Redis 仅做通知唤醒、取消信号加速或缓存，Redis 停机时 Worker 退化为轮询领取、心跳响应捎带取消状态，业务事实零丢失。
+
+| 方法与路径（前缀 `/internal/v1/executor`） | 请求 | 响应与规则 |
+| --- | --- | --- |
+| `POST /runs/claim` | `workerId`、`maxRuns?`、`leaseSeconds?`（默认 60） | `200` `{ items: [{ runId, epoch, attempt, leaseExpiresAt, frozenManifest, pendingCaseIds }] }`；原子领取 `QUEUED` 或租约过期的 `RUNNING` 运行，递增代次/尝试次数，首次置 `RUNNING` 并写 `started_at`；只将 `NOT_RUN` 用例交给新租约执行 |
+| `POST /runs/{runId}/heartbeat` | `workerId`、`epoch`、`leaseSeconds?` | `200` `{ runId, epoch, status, leaseExpiresAt }`（`status` 捎带 `RUNNING` 或 `CANCELLING`）；非当前持有者或过期代次返回 `409 STALE_EXECUTION_EPOCH` |
+| `POST /runs/{runId}/results` | `workerId`、`epoch`、`results: [{ benchmarkCaseId, verdict, score?, durationMs?, reason, evidence? }]` | `RUNNING` 或 `CANCELLING` 下接收已执行用例结果（`CANCELLING` 保留已跑完部分结果）；已有人工复核（`reviewed_at IS NOT NULL`）的行不覆盖；非当前 `lease_owner` 返回 `403 FORBIDDEN`；`epoch` 过期或运行已是终态（`COMPLETED`/`CANCELLED`/`FAILED`）返回 `409 STALE_EXECUTION_EPOCH` 且一行不改 |
+| `POST /runs/{runId}/complete` | `workerId`、`epoch`、`outcome`（`FINISHED`/`CANCELLED`/`FAILED`）、`reason?` | `FINISHED` 按剩余 `PENDING_REVIEW` 进入 `REVIEW_REQUIRED` 或 `COMPLETED`（若有非取消导致的未执行 `NOT_RUN` 先置 `INFRA_ERROR`）；`CANCELLED` 保留部分结果且未跑保持 `NOT_RUN`；写 `finished_at`；过期 `epoch` 返回 `409` 不改库 |
+
+- **失联与重试上限**：默认 `maxAttempts=3`（首次 1 次 + 最多 2 次重试，对应 SRS「重试上限默认 2 次」语义，可配置）。租约过期重领递增 `epoch`/`attempt`；超过最大尝试次数后不再重领，剩余 `NOT_RUN` 用例批量置 `INFRA_ERROR`（理由 `WORKER_LEASE_TIMEOUT_MAX_ATTEMPTS`），再按正常收尾规则推进运行状态，异常不计入通过率分母。运行整体 `FAILED` 仅用于冻结清单损坏等控制面致命错误。
+- **证据对象分工**：Worker 将回答全文、产物文件与沙箱日志上传 S3（`evidence/runs/{runId}/...`，校验 SHA-256），通过 `results` 回写 `evidence` 结构化项（`evidenceId`、`type`、`summary`、`locator`、`objectKey`、`sha256`、`sizeBytes`、`contentType`），平台写入 `benchmark_results.evidence_json`。MySQL 不存大件原文，也不存 S3 密钥。
+
+### 沙箱受控模型通道与统一模型端口（本批计划契约）
+
+- 沙箱只接入 `internal: true` 的 `sandbox-net`，无外网默认路由，也不接入 `platform-net`（MySQL/Redis/S3/平台 API 所在网络）；沙箱内 `OPENAI_BASE_URL` 只指向 `model-relay` 在 `sandbox-net` 内的地址。
+- `model-relay` 同时接入 `sandbox-net` 与模型上游可达网络（不向宿主机公网发布端口），按单次沙箱执行发放短期 `channelToken`（绑定 `runId`/`executionId`、`epoch`、`modelDeploymentId` 与过期时间，执行结束/取消/租约失效即作废）。无令牌、伪造或过期令牌返回 `401`/`403`。
+- relay 收到 `POST {relayBaseUrl}/chat/completions` 时：**强制以冻结模型快照的 `model_id` 与 `parameters` 调用上游**（沙箱传入不同 `model` 返回 `422` 拒绝；`temperature` 等生成参数强制以快照覆盖，沙箱不可篡改）。上游地址只取快照 `endpointPolicy.baseUrl` 且须通过 `http/https` 与部署主机白名单校验（防 SSRF）。
+- 响应为标准 OpenAI 兼容补全，并携带 `X-Paper-Agent-Model-Deployment-Id`、`X-Paper-Agent-Model-Mode`（阶段 1–5 为 `LOCAL_ENDPOINT`）、`X-Paper-Agent-Model-Provider`、`X-Paper-Agent-Model-Id`、`X-Paper-Agent-Revision-Status` 归因头；`usage` 由 relay 按执行累计供运行证据记录。统一模型端口请求/响应与 `FR-M4-07a` 一致，测试桩使用 `LOCAL_ENDPOINT` 指向桩地址，不新增 `modelMode` 第四枚举，也不注册 `/api/v1/model-gateway/**`（保持 `404`）。
+
 ## Agent 版本与知识库绑定
 
 | 方法与路径 | 请求 | 响应 |
@@ -182,6 +208,14 @@ Benchmark 面板经 DSH 本机 Host 访问下列平台管理接口。UI 发送�
 | `POST /api/v1/admin/benchmark-runs/{id}/rerun` | 原运行 ID | `202`，新运行 ID，关联原运行清单 |
 
 运行状态为 `QUEUED`、`RUNNING`、`REVIEW_REQUIRED`、`COMPLETED`、`FAILED`、`CANCELLING` 或 `CANCELLED`。前端可轮询运行详情更新进度。阶段 1 本地预览使用同一运行表单形状，发起评测时从演示模型列表选择模型，运行列表和结果详情展示模型名称与版本标识。提交校验 Agent 发布版本、目标模型部署、语料授权和评测集能力；组合不兼容时返回 `422 AGENT_SUITE_INCOMPATIBLE` 或 `422 MODEL_DEPLOYMENT_UNAVAILABLE`。复跑所需的固定依赖缺失时返回 `409 REPLAY_DEPENDENCY_UNAVAILABLE`，响应指出缺失的依赖。
+
+**本批（R16 / `specs/008-benchmark-run-execution`）实施契约补充**（验收前为计划契约）：
+
+- **字段与状态码兼容**：运行对象同时返回 `id` 与 `runId`（同值）、`benchmarkSuiteId`（列表项可附 `suiteVersionId` 同值别名）、`modelDeploymentId` 与模型展示字段（`modelLabel`/`modelName`、`modelId`、`revisionLabel`、`revisionStatus`、`modelFingerprint`）。`POST /benchmark-runs` 新建返回 `202`；同 `created_by + idempotencyKey`（请求体 `idempotencyKey` 或 `Idempotency-Key` 头）且 `request_digest` 相同幂等命中返回 `200` 与原 `runId`，同键异内容返回 `409 IDEMPOTENCY_CONFLICT`。
+- **本批受理范围**：普通运行只接受 `status=PUBLISHED`（`version_no > 0`）且 `purpose='REGRESSION'` 的评测集，写入 `run_purpose='REGRESSION'`；`TRAIN`/`VAL`/`TEST`/`RSI_*` 用途评测集或携带非空 `candidateVersion`/`rsiExperimentId` 的请求返回 `422 AGENT_SUITE_INCOMPATIBLE`。`agentReleaseId` 对应发布须属于存在且启用中的 Agent（新提交要求 `agents.enabled=1`，停用返回 `422`）；`modelDeploymentId` 对应快照须 `enabled=true` 且 `modelMode='LOCAL_ENDPOINT'`，否则 `422 MODEL_DEPLOYMENT_UNAVAILABLE`。`corpusRevisionId` 省略时取评测集冻结 `corpus_rev`，传入不一致返回 `422 CORPUS_SOURCE_MISMATCH`；创建时预检对应只读语料快照目录存在。`runtimeProfileDigest` 为归一化 `runtimeProfile` 的 64 位 SHA-256（非任意字符串），`evaluatorVersionId` 本批支持 `rules-v1`。
+- **详情与派生口径**：`GET /benchmark-runs/{id}` 默认返回完整 `caseResults`（含 `resultId`、`benchmarkCaseId`、`verdict`/`autoVerdict` 五态、`score`、`durationMs`、`reason`、`evidence` 与复核审计字段），支持 `?includeResults=false` 只返回汇总供轮询。派生指标统一按本页「评测报告」节的唯一口径：`decidableCount = PASSED + FAILED`，`passRate = PASSED / decidableCount`（分母 0 为 `null`），`coverageRate = decidableCount / totalCount`，`outcomeCounts` 五键之和等于 `totalCount`。
+- **取消与复跑细节**：`QUEUED` 取消直接 `CANCELLED`；`RUNNING` 取消进入 `CANCELLING`，保留已提交结果、未跑保持 `NOT_RUN`，Worker 确认或兜底超时（默认 30 秒）后转 `CANCELLED`；终态或 `CANCELLING` 重复 `cancel` 幂等返回 `200` 当前状态。复跑复制原 `frozen_manifest_json` 到新行并写 `rerun_of_run_id`，`agent_release_id`、模型、语料、用例快照与运行/评分配置不变；冻结制品、语料快照或镜像缺失返回 `409 REPLAY_DEPENDENCY_UNAVAILABLE` 并附 `missingDependencies`；Agent 入口后来停用本身不阻止历史冻结运行的复跑（与 SRS 7.4 场景 4 一致）。
+- **最小复核与证据接口（打通本批状态机）**：`PUT /api/v1/admin/benchmark-runs/{id}/results/{resultId}/review` 请求 `{ verdict: "PASSED"|"FAILED", reason }`，仅接受 `PENDING_REVIEW` 行（否则 `409 INVALID_REVIEW_STATE`，并发只成功一次），写 `reviewed_*` 而保留 `auto_verdict` 与 `reason`；`REVIEW_REQUIRED` 下剩余 `PENDING_REVIEW` 归零时同事务转 `COMPLETED`。`GET /api/v1/admin/benchmark-runs/{id}/results/{resultId}/evidence/{evidenceId}` 校验归属后返回内联摘要或从 S3 读取原文。完整 `/report` 汇总报告页、基线设置、对照与图表接口仍由 R17/R18/R24 交付与验收。
 
 ## 评测报告、基线与回归对照
 

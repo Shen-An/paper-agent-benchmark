@@ -58,6 +58,15 @@ DSH 以官方 `dsh-v0.2.2-rc.5` 为源码和宿主联调基线。该版本的源
 - **版本与停用。** 客户端校验发布签名、摘要及兼容范围。新会话选择当前发布，旧会话沿用原发布及语料，继续执行需有有效许可。停用时平台停止发放许可。客户端获知停用或许可过期时拒绝新任务，并取消对应尚未开始的任务，运行中任务按本机时限收尾。回退切换新会话的默认版本，客户端记录实际加载结果。云端评测按冻结清单单独检查依赖和授权。[架构与版本管理](architecture.md#agent-版本登记知识库与停用)
 - 发布清单和执行许可分别采用 ES384（ECDSA P-384 `secp384r1` 与 SHA-384）签名。发布私钥由受控发布流水线或 KMS 托管。平台使用独立的 P-384 许可密钥签发和续期。平台和 Host 按签名用途及 `signingKeyId` 选钥。轮换发布密钥时，新旧 P-384 公钥并存至少一个许可周期。[签名与验签契约](development/agent-access/api.md#发布清单与执行许可签名)
 
+#### 本批执行链设计落点（R07 增量 005 / R03 006 / R23 007 / R16 008，规格已就绪待实施）
+
+以下方案在 2026-12-24 的规格中细化，实施验收后再把已验证结论归并到现行设计总文档：
+
+- **构建与运行环境在 WSL**：所有 Maven 构建、`docker`/`docker compose` 操作与评测沙箱都在 WSL `Ubuntu-24.04` 的原生 Docker Engine（实测 snap `29.10.0`、cgroup v2、Compose `v5.7.2`）中执行，不使用 Windows Docker Desktop。Compose 项目名固定 `paper-agent-bench`，只管理本项目容器与卷，禁止无过滤全局清理命令影响同机其他容器（如 `grokcli-2api*`）。挂载源只用 WSL Linux 路径或 Docker 命名卷；针对 snap dockerd 的私有 `/tmp` 命名空间，沙箱可写目录与 `DSH_HOME` 默认用独立命名卷，语料只读快照放非隐藏受控目录挂载。
+- **双网络沙箱拓扑**：平台内部服务在 `platform-net`；沙箱只接入 `internal: true` 的 `sandbox-net`。`model-relay` 同时接两个网络（在 `sandbox-net` 暴露 OpenAI 兼容入口，上游侧只连清单快照允许的白名单端点），沙箱无外网默认路由也够不到 `platform-net`，唯一能出站的请求是携带一次性 `channelToken` 打给 relay。relay 强制套用冻结 `model_id` 和 `parameters` 并回传归因头与 `usage`。
+- **平台与 Worker 解耦**：Worker 通过 `/internal/v1/executor/**`（独立 Bearer Token）调用平台，不直连 MySQL 写业务表、不持有管理员凭证；平台通过事务条件更新裁决领取与租约，`epoch`/`attempt` 等协调状态存 `benchmark_runs` 的 `V003` 新增列。Redis 只做唤醒通知与取消加速（非事实源，停机自动降级为轮询与心跳捎带取消）；S3 存证据大对象并在回读校验 SHA-256，MySQL `evidence_json` 只存摘要、定位、`objectKey` 和哈希。
+- **判分与状态闭环（DEC-04）**：`rules-v1` 只执行可核查规则，禁 LLM-as-Judge 进正式通过率；判据来自冻结用例 `expectation`/`rubric`/`sourceRefs` 和只读语料，不读 Skill 规范当判据。映射 `docs/bench` 的 Gate 语义：硬规则违背（`GATE_FAILED`）→ `FAILED`，判分器故障与容器/模型基建异常（`ERROR`、超时、OOM）→ `INFRA_ERROR`。为打通本批端到端验收，`008` 提前实现 `PUT .../results/{resultId}/review` 的最小复核能力与详情弹窗内复核操作，保证 `REVIEW_REQUIRED → COMPLETED` 可闭环；完整报告、基线、回归对照与 ECharts 图表仍归 R17/R18/R24。
+
 ### 本机持久化与云端数据库
 
 - DSH 默认使用 `dsh-session-persistence-jsonl` 将会话事件保存在 `DSH_HOME/sessions`，应用通过锁定的 SDK 和原工作路径恢复。首期保留原生 JSONL；工作区、文件、任务和会话由 DSH/宿主管理，不新增本机 SQLite 表。Agent 侧目前没有需要独立部署 PostgreSQL 的事务数据。[默认 profile](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/packages/bundle/base/cordis.patch.yml) · [DSH SDK](https://github.com/deepseek-ai/deepseek-harness/blob/da0d9842537f4ce472691d53ad9467eaa5a0b0a8/python/sdk/README.md)
