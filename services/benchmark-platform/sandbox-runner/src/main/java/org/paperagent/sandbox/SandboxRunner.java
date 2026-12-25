@@ -10,6 +10,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
@@ -20,7 +21,9 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -55,6 +58,10 @@ public final class SandboxRunner {
     public static final String LABEL_DSH_VERSION = "paper-agent.dsh-version";
     public static final String CONTAINER_CORPUS_MOUNT = "/workspace/wiki/read";
     public static final String CONTAINER_RUN_DIR = "/workspace/run";
+    public static final String CONTAINER_BUNDLE_MOUNT = "/opt/paper-agent-bundle";
+    static final String PAPER_BEHAVIOR_RELATIVE_PATH = "plugins/paper-instructions/prompts/paper-behavior.md";
+    static final String INDEX_JS_RELATIVE_PATH = "plugins/paper-instructions/index.js";
+    static final String BUNDLE_ATTRIBUTION_FILE = "bundle-attribution.json";
 
     private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9._-]{1,128}");
     private static final Pattern CORPUS_REV = Pattern.compile("[A-Za-z0-9._-]{1,128}");
@@ -63,7 +70,7 @@ public final class SandboxRunner {
     private static final Pattern SHA256_HEX = Pattern.compile("[0-9a-f]{64}");
     private static final Set<String> CASE_TYPES = Set.of("QA", "CITATION_CHECK", "TASK");
     private static final Set<String> PROBE_MODES = Set.of("NONE", "SELF_CHECK", "OOM", "HANG", "CRASH_NONZERO");
-    private static final Set<String> SYSTEM_FILES = Set.of("prompt.txt", "sandbox.patch.yml", "run-meta.json");
+    private static final Set<String> SYSTEM_FILES = Set.of("prompt.txt", "sandbox.patch.yml", "run-meta.json", BUNDLE_ATTRIBUTION_FILE);
     private static final Set<String> SYSTEM_DIRS = Set.of(".tmp");
     private static final List<String> DISABLED_PLUGINS = List.of(
             "tool-bash", "tool-pwsh", "tool-web", "web", "web-deepseek-api", "web-search-deepseek",
@@ -212,8 +219,122 @@ public final class SandboxRunner {
             String corpusBindSource,
             String overlayYaml,
             String prompt,
-            String mode
+            String mode,
+            String bundleHostBindSource,
+            String hostPaperBehaviorSha256,
+            String hostIndexJsSha256
     ) {}
+
+    /** Result of bundle identity validation: effective digest, optional candidate host mount, host-side file hashes. */
+    record ResolvedBundle(String bundleDigest, String hostBindSource, String paperBehaviorSha256, String indexJsSha256) {}
+
+    /**
+     * Resolves and validates the effective bundle identity without touching Docker.
+     *
+     * <p>When {@code bundle.hostBindSource()} is null/blank this reproduces the original
+     * image-baked validation verbatim (including the image-label equality check). When it is
+     * non-blank, the candidate branch requires a Worker-local {@code bundleDir} whose canonical
+     * digest equals the declared {@code bundleDigest}, skips only the image-label equality check,
+     * and validates the host bind path purely by string normalization/containment: it is a path
+     * for the host Docker daemon and may not exist inside this Worker container, so
+     * {@code Files.exists(hostBindSource)} is deliberately NOT called. File existence is proven
+     * via {@code bundleDir}.</p>
+     */
+    static ResolvedBundle resolveBundle(String imageBundleDigestLabel,
+                                        SandboxExecutionRequest.AgentBundle bundle,
+                                        String bundleStoreHostDir) {
+        if (bundle == null) {
+            throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE, "agentBundle is required");
+        }
+        String hostRaw = bundle.hostBindSource();
+        boolean candidate = hostRaw != null && !hostRaw.isBlank();
+        if (candidate) {
+            String declared = bundle.bundleDigest();
+            if (declared == null || declared.isBlank()) {
+                throw new SandboxValidationException(SandboxErrorCode.BUNDLE_DIGEST_MISMATCH,
+                        "agentBundle.bundleDigest is required when hostBindSource is set");
+            }
+            if (bundle.bundleDir() == null || bundle.bundleDir().isBlank()) {
+                throw new SandboxValidationException(SandboxErrorCode.BUNDLE_DIGEST_MISMATCH,
+                        "agentBundle.bundleDir is required when hostBindSource is set");
+            }
+            Path bundleDir = Paths.get(bundle.bundleDir()).toAbsolutePath().normalize();
+            if (!Files.isDirectory(bundleDir)) {
+                throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE, "agentBundle.bundleDir not found: " + bundleDir);
+            }
+            String computed = computeBundleDigest(bundleDir);
+            if (!declared.equals(computed)) {
+                throw new SandboxValidationException(SandboxErrorCode.BUNDLE_DIGEST_MISMATCH,
+                        "agentBundle.bundleDigest does not match the files in bundleDir");
+            }
+            if (bundleStoreHostDir == null || bundleStoreHostDir.isBlank()) {
+                throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE,
+                        "agentBundle.hostBindSource must be a digest directory directly inside bundleStoreHostDir");
+            }
+            Path hostNorm;
+            Path storeNorm;
+            try {
+                hostNorm = Paths.get(hostRaw).toAbsolutePath().normalize();
+                storeNorm = Paths.get(bundleStoreHostDir).toAbsolutePath().normalize();
+            } catch (InvalidPathException e) {
+                throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE,
+                        "agentBundle.hostBindSource must be a digest directory directly inside bundleStoreHostDir", e);
+            }
+            if (!hostNorm.startsWith(storeNorm) || hostNorm.equals(storeNorm)
+                    || hostNorm.getFileName() == null
+                    || !hostNorm.getFileName().toString().equals(declared)) {
+                throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE,
+                        "agentBundle.hostBindSource must be a digest directory directly inside bundleStoreHostDir");
+            }
+            return new ResolvedBundle(declared, hostNorm.toString(),
+                    sha256IfRegularFile(bundleDir.resolve(PAPER_BEHAVIOR_RELATIVE_PATH)),
+                    sha256IfRegularFile(bundleDir.resolve(INDEX_JS_RELATIVE_PATH)));
+        }
+
+        // Original image-baked branch: keep behavior byte-for-byte compatible.
+        String effectiveBundleDigest = imageBundleDigestLabel;
+        Path bundleDir = null;
+        if (bundle.bundleDir() != null && !bundle.bundleDir().isBlank()) {
+            bundleDir = Paths.get(bundle.bundleDir()).toAbsolutePath().normalize();
+            if (!Files.isDirectory(bundleDir)) {
+                throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE, "agentBundle.bundleDir not found: " + bundleDir);
+            }
+            String computed = computeBundleDigest(bundleDir);
+            if (bundle.bundleDigest() != null && !bundle.bundleDigest().isBlank() && !bundle.bundleDigest().equals(computed)) {
+                throw new SandboxValidationException(SandboxErrorCode.BUNDLE_DIGEST_MISMATCH,
+                        "agentBundle.bundleDigest does not match the files in bundleDir");
+            }
+            if (effectiveBundleDigest != null && !effectiveBundleDigest.equals(computed)) {
+                throw new SandboxValidationException(SandboxErrorCode.BUNDLE_DIGEST_MISMATCH,
+                        "agentBundle.bundleDir digest " + computed + " does not match the image-baked bundle " + effectiveBundleDigest);
+            }
+            effectiveBundleDigest = computed;
+        } else if (bundle.bundleDigest() != null && !bundle.bundleDigest().isBlank()) {
+            if (effectiveBundleDigest != null && !effectiveBundleDigest.equals(bundle.bundleDigest())) {
+                throw new SandboxValidationException(SandboxErrorCode.BUNDLE_DIGEST_MISMATCH,
+                        "agentBundle.bundleDigest does not match the image-baked bundle " + effectiveBundleDigest);
+            }
+            effectiveBundleDigest = bundle.bundleDigest();
+        }
+        if (effectiveBundleDigest == null || effectiveBundleDigest.isBlank()) {
+            throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE,
+                    "bundleDigest is required when the sandbox image does not declare " + LABEL_BUNDLE_DIGEST);
+        }
+        String paperBehavior = bundleDir == null ? null : sha256IfRegularFile(bundleDir.resolve(PAPER_BEHAVIOR_RELATIVE_PATH));
+        String indexJs = bundleDir == null ? null : sha256IfRegularFile(bundleDir.resolve(INDEX_JS_RELATIVE_PATH));
+        return new ResolvedBundle(effectiveBundleDigest, null, paperBehavior, indexJs);
+    }
+
+    private static String sha256IfRegularFile(Path file) {
+        try {
+            if (!Files.isRegularFile(file) || Files.isSymbolicLink(file)) {
+                return null;
+            }
+            return sha256File(file);
+        } catch (Exception e) {
+            return null;
+        }
+    }
 
     private Validated validate(SandboxExecutionRequest request) {
         String executionId = request.executionId();
@@ -356,37 +477,8 @@ public final class SandboxRunner {
             throw new SandboxValidationException(SandboxErrorCode.UNSUPPORTED_DSH_VERSION,
                     "sandbox image labels DSH version " + image.dshVersionLabel + " but " + LOCKED_DSH_VERSION + " is required");
         }
-        SandboxExecutionRequest.AgentBundle bundle = request.agentBundle();
-        if (bundle == null) {
-            throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE, "agentBundle is required");
-        }
-        String effectiveBundleDigest = image.bundleDigestLabel;
-        if (bundle.bundleDir() != null && !bundle.bundleDir().isBlank()) {
-            Path bundleDir = Paths.get(bundle.bundleDir()).toAbsolutePath().normalize();
-            if (!Files.isDirectory(bundleDir)) {
-                throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE, "agentBundle.bundleDir not found: " + bundleDir);
-            }
-            String computed = computeBundleDigest(bundleDir);
-            if (bundle.bundleDigest() != null && !bundle.bundleDigest().isBlank() && !bundle.bundleDigest().equals(computed)) {
-                throw new SandboxValidationException(SandboxErrorCode.BUNDLE_DIGEST_MISMATCH,
-                        "agentBundle.bundleDigest does not match the files in bundleDir");
-            }
-            if (effectiveBundleDigest != null && !effectiveBundleDigest.equals(computed)) {
-                throw new SandboxValidationException(SandboxErrorCode.BUNDLE_DIGEST_MISMATCH,
-                        "agentBundle.bundleDir digest " + computed + " does not match the image-baked bundle " + effectiveBundleDigest);
-            }
-            effectiveBundleDigest = computed;
-        } else if (bundle.bundleDigest() != null && !bundle.bundleDigest().isBlank()) {
-            if (effectiveBundleDigest != null && !effectiveBundleDigest.equals(bundle.bundleDigest())) {
-                throw new SandboxValidationException(SandboxErrorCode.BUNDLE_DIGEST_MISMATCH,
-                        "agentBundle.bundleDigest does not match the image-baked bundle " + effectiveBundleDigest);
-            }
-            effectiveBundleDigest = bundle.bundleDigest();
-        }
-        if (effectiveBundleDigest == null || effectiveBundleDigest.isBlank()) {
-            throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE,
-                    "bundleDigest is required when the sandbox image does not declare " + LABEL_BUNDLE_DIGEST);
-        }
+        ResolvedBundle resolvedBundle = resolveBundle(image.bundleDigestLabel, request.agentBundle(), config.bundleStoreHostDir());
+        String effectiveBundleDigest = resolvedBundle.bundleDigest();
 
         String mode = switch (probeMode) {
             case "NONE" -> "dsh";
@@ -398,7 +490,8 @@ public final class SandboxRunner {
         };
         String overlay = buildOverlay(model);
         String prompt = "dsh".equals(mode) ? buildPrompt(request, input) : "";
-        return new Validated(image.id, image.idHex, effectiveBundleDigest, wikiReal, hostBind.toString(), overlay, prompt, mode);
+        return new Validated(image.id, image.idHex, effectiveBundleDigest, wikiReal, hostBind.toString(), overlay, prompt, mode,
+                resolvedBundle.hostBindSource(), resolvedBundle.paperBehaviorSha256(), resolvedBundle.indexJsSha256());
     }
 
     private static void requireText(String value, int maxLen, SandboxErrorCode code, String field) {
@@ -593,6 +686,7 @@ public final class SandboxRunner {
         List<String> skillsLoaded = List.of();
         List<SandboxExecutionResult.SandboxToolCall> toolCalls = List.of();
         String observedDshVersion = null;
+        String containerPaperBehaviorSha256 = null;
         SandboxStatus status = SandboxStatus.START_FAILED;
 
         try {
@@ -600,7 +694,8 @@ public final class SandboxRunner {
             if (ctx.cancelled.get()) {
                 status = SandboxStatus.CANCELLED;
                 return finish(request, status, null, started, "", "", List.of(), null, imageDigest,
-                        null, false, List.of(), List.of(), false, false, true, true, true, null, null, token, v.bundleDigest(), "");
+                        null, false, List.of(), List.of(), false, false, true, true, true, null, null, token, v.bundleDigest(), "",
+                        attributionFor(request, v, null));
             }
 
             // 1. Per-execution named volume (labels allow orphan cleanup to recognise our own volumes).
@@ -615,7 +710,8 @@ public final class SandboxRunner {
                 errorCode = "VOLUME_CREATE_FAILED";
                 errorMessage = redact(vc.stderr.trim(), token);
                 return finish(request, SandboxStatus.START_FAILED, null, started, "", errorMessage, List.of(), null, imageDigest,
-                        null, false, List.of(), List.of(), false, false, false, true, true, errorCode, errorMessage, token, v.bundleDigest(), "");
+                        null, false, List.of(), List.of(), false, false, false, true, true, errorCode, errorMessage, token, v.bundleDigest(), "",
+                        attributionFor(request, v, null));
             }
             volumeCreated = true;
 
@@ -631,7 +727,8 @@ public final class SandboxRunner {
                 containerRemoved = removed[0];
                 volumeRemoved = removed[1];
                 return finish(request, SandboxStatus.START_FAILED, null, started, "", errorMessage, List.of(), null, imageDigest,
-                        null, false, List.of(), List.of(), false, false, false, containerRemoved, volumeRemoved, errorCode, errorMessage, token, v.bundleDigest(), "");
+                        null, false, List.of(), List.of(), false, false, false, containerRemoved, volumeRemoved, errorCode, errorMessage, token, v.bundleDigest(), "",
+                        attributionFor(request, v, null));
             }
             containerId = created.stdout.trim().split("\\R")[0].trim();
             if (containerId.isEmpty()) {
@@ -641,7 +738,8 @@ public final class SandboxRunner {
                 containerRemoved = removed[0];
                 volumeRemoved = removed[1];
                 return finish(request, SandboxStatus.START_FAILED, null, started, "", errorMessage, List.of(), null, imageDigest,
-                        null, false, List.of(), List.of(), false, false, false, containerRemoved, volumeRemoved, errorCode, errorMessage, token, v.bundleDigest(), "");
+                        null, false, List.of(), List.of(), false, false, false, containerRemoved, volumeRemoved, errorCode, errorMessage, token, v.bundleDigest(), "",
+                        attributionFor(request, v, null));
             }
             containerCreated = true;
             ctx.containerId = containerId;
@@ -656,7 +754,8 @@ public final class SandboxRunner {
                 containerRemoved = removed[0];
                 volumeRemoved = removed[1];
                 return finish(request, SandboxStatus.START_FAILED, null, started, "", errorMessage, List.of(), null, imageDigest,
-                        null, false, List.of(), List.of(), false, false, false, containerRemoved, volumeRemoved, errorCode, errorMessage, token, v.bundleDigest(), "");
+                        null, false, List.of(), List.of(), false, false, false, containerRemoved, volumeRemoved, errorCode, errorMessage, token, v.bundleDigest(), "",
+                        attributionFor(request, v, null));
             }
 
             // 4. Poll state until exit, handling wall-clock timeout and cancellation.
@@ -714,9 +813,10 @@ public final class SandboxRunner {
             }
             artifacts = collectArtifacts(stage, request.runtime().dshHomeSubdir());
             Path meta = stage.resolve("run-meta.json");
+            JsonNode metaNode = null;
             if (Files.isRegularFile(meta)) {
                 try {
-                    JsonNode metaNode = mapper.readTree(Files.readString(meta, StandardCharsets.UTF_8));
+                    metaNode = mapper.readTree(Files.readString(meta, StandardCharsets.UTF_8));
                     JsonNode pkg = metaNode.path("dshPackageVersion");
                     if (pkg.isString() && !pkg.asText().isBlank()) {
                         observedDshVersion = pkg.asText();
@@ -725,6 +825,7 @@ public final class SandboxRunner {
                     // keep null; archived run-meta.json still available
                 }
             }
+            containerPaperBehaviorSha256 = readContainerPaperBehaviorSha256(stage, metaNode);
 
             // 7. Parse DSH NDJSON from the full archived stdout (redacted).
             String fullStdout = redact(Files.readString(archiveDir.resolve("stdout.log"), StandardCharsets.UTF_8), token);
@@ -750,6 +851,17 @@ public final class SandboxRunner {
             } else {
                 status = SandboxStatus.NON_ZERO_EXIT;
             }
+            // R05 attribution gate: candidate bind mount must expose exactly the host-verified
+            // paper-behavior.md. Fail closed as an infrastructure/mount failure while preserving logs.
+            if (v.bundleHostBindSource() != null && status != SandboxStatus.CANCELLED
+                    && attributionMismatch(true, v.hostPaperBehaviorSha256(), containerPaperBehaviorSha256)) {
+                status = SandboxStatus.START_FAILED;
+                errorCode = "BUNDLE_DIGEST_MISMATCH";
+                errorMessage = "BUNDLE_ATTRIBUTION_MISMATCH: container paper-behavior.md sha256="
+                        + (containerPaperBehaviorSha256 == null ? "missing" : containerPaperBehaviorSha256)
+                        + " expected=" + (v.hostPaperBehaviorSha256() == null ? "missing" : v.hostPaperBehaviorSha256())
+                        + " bundleDigest=" + v.bundleDigest();
+            }
         } catch (Exception e) {
             errorCode = "RUNNER_INTERNAL_ERROR";
             errorMessage = redact(String.valueOf(e.getMessage()), token);
@@ -768,7 +880,8 @@ public final class SandboxRunner {
         }
         return finish(request, status, exitCode, started, stdout, stderr, artifacts, observedDshVersion, imageDigest,
                 sessionId, skillToolCalled, skillsLoaded, toolCalls, oomKilled, timedOut, ctx.cancelled.get(),
-                containerRemoved, volumeRemoved, errorCode, errorMessage, token, v.bundleDigest(), answerText);
+                containerRemoved, volumeRemoved, errorCode, errorMessage, token, v.bundleDigest(), answerText,
+                attributionFor(request, v, containerPaperBehaviorSha256));
     }
 
     private void addExtraLabels(List<String> args) {
@@ -798,6 +911,7 @@ public final class SandboxRunner {
         a.add("--workdir"); a.add("/workspace");
         a.add("--mount"); a.add("type=volume,source=" + volumeName + ",target=" + CONTAINER_RUN_DIR);
         a.add("--mount"); a.add("type=bind,source=" + v.corpusBindSource() + ",target=" + CONTAINER_CORPUS_MOUNT + ",readonly");
+        a.addAll(bundleMountArgs(v.bundleHostBindSource()));
         a.add("--label"); a.add(LABEL_SANDBOX + "=true");
         a.add("--label"); a.add(LABEL_EXECUTION_ID + "=" + request.executionId());
         a.add("--label"); a.add(LABEL_EPOCH + "=" + request.epoch());
@@ -818,6 +932,18 @@ public final class SandboxRunner {
         a.add("--env"); a.add("PAPER_AGENT_CHANNEL_TOKEN");
         a.add(config.sandboxImageRef());
         return a;
+    }
+
+    /**
+     * Builds the extra {@code --mount} arguments that overlay the image-baked bundle with a
+     * read-only candidate bind mount. Returns an empty list for baked runs (no behavior change).
+     */
+    static List<String> bundleMountArgs(String hostBindSourceNormalized) {
+        if (hostBindSourceNormalized == null || hostBindSourceNormalized.isBlank()) {
+            return List.of();
+        }
+        return List.of("--mount", "type=bind,source=" + hostBindSourceNormalized
+                + ",target=" + CONTAINER_BUNDLE_MOUNT + ",readonly");
     }
 
     private static String formatCpus(double cpus) {
@@ -849,7 +975,7 @@ public final class SandboxRunner {
                                           List<String> skillsLoaded, List<SandboxExecutionResult.SandboxToolCall> toolCalls,
                                           boolean oomKilled, boolean timedOut, boolean cancelled, boolean containerRemoved,
                                           boolean volumeRemoved, String errorCode, String errorMessage, String token,
-                                          String bundleDigest, String answerText) {
+                                          String bundleDigest, String answerText, Map<String, Object> bundleAttribution) {
         long durationMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedNanos);
         SandboxExecutionResult result = new SandboxExecutionResult(
                 request.executionId(), request.epoch(), status, exitCode, durationMs, answerText == null ? "" : answerText,
@@ -857,7 +983,7 @@ public final class SandboxRunner {
                 request.model().modelDeploymentId(), sessionId, skillToolCalled, List.copyOf(skillsLoaded),
                 List.copyOf(toolCalls), oomKilled, timedOut, cancelled, containerRemoved, volumeRemoved,
                 Paths.get(config.artifactCollectDir()).resolve(request.executionId()).toAbsolutePath().normalize().toString(),
-                errorCode, errorMessage);
+                errorCode, errorMessage, bundleAttribution);
         Path archiveDir = Paths.get(config.artifactCollectDir()).resolve(request.executionId()).toAbsolutePath().normalize();
         try {
             Files.createDirectories(archiveDir);
@@ -1170,33 +1296,11 @@ public final class SandboxRunner {
     /**
      * Computes the deterministic bundle digest: regular files under {@code bundleDir} sorted by
      * relative POSIX path (UTF-8 bytewise); SHA-256 over each
-     * {@code relativePath + "\0" + sha256hex(file) + "\n"}.
+     * {@code relativePath + "\0" + sha256hex(file) + "\n"}. Delegates to the shared
+     * {@link BundleDigests#computeBundleDigest(Path)} implementation.
      */
     public static String computeBundleDigest(Path bundleDir) {
-        try {
-            List<String> rels = new ArrayList<>();
-            Files.walkFileTree(bundleDir, new SimpleFileVisitor<>() {
-                @Override
-                public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
-                    if (Files.isSymbolicLink(file) || !attrs.isRegularFile()) {
-                        throw new IOException("bundle contains non-regular file: " + file);
-                    }
-                    rels.add(bundleDir.relativize(file).toString().replace('\\', '/'));
-                    return FileVisitResult.CONTINUE;
-                }
-            });
-            rels.sort((a, b) -> Arrays.compareUnsigned(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8)));
-            MessageDigest outer = MessageDigest.getInstance("SHA-256");
-            for (String rel : rels) {
-                outer.update(rel.getBytes(StandardCharsets.UTF_8));
-                outer.update((byte) 0);
-                outer.update(sha256File(bundleDir.resolve(rel)).getBytes(StandardCharsets.US_ASCII));
-                outer.update((byte) '\n');
-            }
-            return HexFormat.of().formatHex(outer.digest());
-        } catch (IOException | NoSuchAlgorithmException e) {
-            throw new IllegalStateException("cannot compute bundle digest for " + bundleDir, e);
-        }
+        return BundleDigests.computeBundleDigest(bundleDir);
     }
 
     private static String sha256File(Path file) {
@@ -1213,6 +1317,74 @@ public final class SandboxRunner {
         } catch (IOException | NoSuchAlgorithmException e) {
             throw new IllegalStateException("cannot hash " + file, e);
         }
+    }
+
+    /**
+     * Builds the immutable attribution map stored in {@link SandboxExecutionResult#bundleAttribution()}.
+     * In baked mode without a Worker-local {@code bundleDir} the host-side paper-behavior hash falls
+     * back to the hash measured inside the container.
+     */
+    static Map<String, Object> buildBundleAttribution(String bundleDigest, String evalImageDigest, boolean bindReadonly,
+                                                      String hostPaperBehaviorSha256, String hostIndexJsSha256,
+                                                      String containerPaperBehaviorSha256) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("bundleDigest", bundleDigest);
+        m.put("evalImageDigest", evalImageDigest);
+        m.put("bundleMountMode", bindReadonly ? "bind-readonly" : "baked");
+        String paper = hostPaperBehaviorSha256;
+        if (!bindReadonly && (paper == null || paper.isBlank())) {
+            paper = containerPaperBehaviorSha256;
+        }
+        m.put("paperBehaviorSha256", paper);
+        m.put("indexJsSha256", hostIndexJsSha256);
+        m.put("containerPaperBehaviorSha256", containerPaperBehaviorSha256);
+        return Collections.unmodifiableMap(m);
+    }
+
+    /** True when candidate bind-readonly mode lacks a matching container-measured paper-behavior.md hash. */
+    static boolean attributionMismatch(boolean bindReadonly, String expectedPaperBehaviorSha256,
+                                       String containerPaperBehaviorSha256) {
+        if (!bindReadonly) {
+            return false;
+        }
+        return containerPaperBehaviorSha256 == null || containerPaperBehaviorSha256.isBlank()
+                || expectedPaperBehaviorSha256 == null
+                || !expectedPaperBehaviorSha256.equals(containerPaperBehaviorSha256);
+    }
+
+    private static Map<String, Object> attributionFor(SandboxExecutionRequest request, Validated v,
+                                                       String containerPaperBehaviorSha256) {
+        return buildBundleAttribution(v.bundleDigest(), request.evalImageDigest(), v.bundleHostBindSource() != null,
+                v.hostPaperBehaviorSha256(), v.hostIndexJsSha256(), containerPaperBehaviorSha256);
+    }
+
+    /**
+     * Reads the container-measured paper-behavior.md sha256 from run-meta.json (preferred) or from
+     * the standalone {@code bundle-attribution.json} copied from {@code /workspace/run}.
+     */
+    private String readContainerPaperBehaviorSha256(Path stage, JsonNode metaNode) {
+        if (metaNode != null) {
+            JsonNode attr = metaNode.path("bundleAttribution");
+            if (attr.isObject()) {
+                JsonNode value = attr.path("paperBehaviorPath");
+                if (value.isString() && !value.asText().isBlank()) {
+                    return value.asText();
+                }
+            }
+        }
+        Path file = stage.resolve(BUNDLE_ATTRIBUTION_FILE);
+        if (Files.isRegularFile(file)) {
+            try {
+                JsonNode attr = mapper.readTree(Files.readString(file, StandardCharsets.UTF_8));
+                JsonNode value = attr.path("paperBehaviorPath");
+                if (value.isString() && !value.asText().isBlank()) {
+                    return value.asText();
+                }
+            } catch (Exception ignored) {
+                // attribution missing/unparseable; candidate mode fails closed below
+            }
+        }
+        return null;
     }
 
     private static void writeRedacted(Path file, String content, String token) {

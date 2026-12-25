@@ -1,0 +1,397 @@
+schemaVersion: rsi.policy/v1
+id: policy.paper-wikiskill
+description: Multi-round WikiSkill optimization policy for the paper Agent with target guard, round persistence, budget reserve and independent testing.
+input_schema:
+  type: object
+  additionalProperties: false
+  required:
+    - candidateRef
+  properties:
+    candidateRef:
+      type: string
+      minLength: 1
+input:
+  candidateRef: ${{ application.initialCandidate }}
+config_schema:
+  type: object
+  additionalProperties: false
+  required:
+    - maxRounds
+    - dataset
+    - allowedPaths
+    - maxChangedFiles
+    - maxChangedBytes
+  properties:
+    maxRounds:
+      type: integer
+      minimum: 1
+    dataset:
+      type: object
+      additionalProperties: false
+      required:
+        - trainTaskIds
+        - validationTaskIds
+        - testTaskIds
+      properties:
+        trainTaskIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+          minItems: 1
+        validationTaskIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+          minItems: 1
+        testTaskIds:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          uniqueItems: true
+          minItems: 1
+    allowedPaths:
+      type: array
+      items:
+        type: string
+      minItems: 1
+    maxChangedFiles:
+      type: integer
+      minimum: 1
+    maxChangedBytes:
+      type: integer
+      minimum: 1
+    stopAtScore:
+      type:
+        - number
+        - 'null'
+      default: null
+    regressionTolerance:
+      type: integer
+      minimum: 0
+      default: 0
+    guardCaseIds:
+      type: array
+      items:
+        type: string
+      default: []
+    goal:
+      type: string
+      minLength: 1
+      default: 'Improve paper-agent behavior using authorized training evidence without memorizing answers.'
+state_schema:
+  type: object
+  additionalProperties: false
+  required:
+    - incumbent
+    - measurement
+    - baselineCandidateRef
+    - baselineMeasurement
+    - round
+    - score
+    - budgetOk
+    - stopReason
+    - testH0Measurement
+    - testHtMeasurement
+  properties:
+    incumbent:
+      type: string
+    measurement:
+      type:
+        - string
+        - 'null'
+    baselineCandidateRef:
+      type: string
+    baselineMeasurement:
+      type:
+        - string
+        - 'null'
+    round:
+      type: integer
+      minimum: 0
+    score:
+      type:
+        - number
+        - 'null'
+    budgetOk:
+      type: boolean
+    stopReason:
+      type: string
+    testH0Measurement:
+      type: string
+    testHtMeasurement:
+      type: string
+state:
+  incumbent: ${{ input.candidateRef }}
+  measurement: null
+  baselineCandidateRef: ${{ input.candidateRef }}
+  baselineMeasurement: null
+  round: 0
+  score: null
+  budgetOk: true
+  stopReason: ""
+  testH0Measurement: ""
+  testHtMeasurement: ""
+output_schema:
+  type: object
+  additionalProperties: false
+  required:
+    - candidateRef
+    - measurementRef
+    - testH0MeasurementRef
+    - testHtMeasurementRef
+  properties:
+    candidateRef:
+      type: string
+    measurementRef:
+      type:
+        - string
+        - 'null'
+    testH0MeasurementRef:
+      type: string
+    testHtMeasurementRef:
+      type: string
+require:
+  agent:
+    contract: contract.agent
+  proposer:
+    contract: contract.proposer
+  evaluator:
+    contract: contract.agentbench
+  selector:
+    contract: contract.selector-metrics
+  budgetGuard:
+    contract: contract.rsi-budget-guard
+  targetGuard:
+    contract: contract.rsi-target-guard
+  persistRound:
+    contract: contract.rsi-persist-round
+  experimentStatus:
+    contract: contract.rsi-experiment-status
+  finalize:
+    contract: contract.rsi-finalize
+steps:
+  - id: preflightBudget
+    type: invoke
+    use: budgetGuard
+    with: {}
+
+  - id: savePreflightBudget
+    type: state
+    state:
+      budgetOk: ${{ steps.preflightBudget.output.budgetOk }}
+
+  - id: baselineVal
+    type: invoke
+    use: evaluator
+    with:
+      candidateRef: ${{ state.incumbent }}
+      taskIds: ${{ config.dataset.validationTaskIds }}
+
+  - id: saveBaseline
+    type: state
+    state:
+      measurement: ${{ steps.baselineVal.output.measurementRef }}
+      baselineMeasurement: ${{ steps.baselineVal.output.measurementRef }}
+      round: 0
+
+  - id: search
+    type: loop
+    maxIterations: ${{ config.maxRounds }}
+    while: ${{ state.budgetOk && (config.stopAtScore == null || state.score == null || state.score < config.stopAtScore) }}
+    steps:
+      - id: loopBudgetCheck
+        type: invoke
+        use: budgetGuard
+        with: {}
+
+      - id: applyLoopBudget
+        type: state
+        state:
+          budgetOk: ${{ steps.loopBudgetCheck.output.budgetOk }}
+
+      - id: stopOnBudget
+        type: if
+        if: ${{ !state.budgetOk }}
+        then:
+          steps:
+            - id: setBudgetStopReason
+              type: state
+              state:
+                stopReason: "ITERATION_BUDGET_RESERVE"
+            - id: breakForBudget
+              type: control
+              control: break
+
+      - id: train
+        type: invoke
+        use: evaluator
+        with:
+          candidateRef: ${{ state.incumbent }}
+          taskIds: ${{ config.dataset.trainTaskIds }}
+
+      - id: propose
+        type: invoke
+        use: proposer
+        with:
+          parent: ${{ state.incumbent }}
+          goal: ${{ config.goal }}
+          evidenceRefs:
+            - ${{ steps.train.output.measurementRef }}
+          editConstraints:
+            allowedPaths: ${{ config.allowedPaths }}
+            maxChangedFiles: ${{ config.maxChangedFiles }}
+            maxChangedBytes: ${{ config.maxChangedBytes }}
+
+      - id: guardCandidate
+        type: invoke
+        use: targetGuard
+        with:
+          parentCandidateRef: ${{ state.incumbent }}
+          candidateRef: ${{ steps.propose.output.candidateRef }}
+          proposerStatus: ${{ steps.propose.output.status }}
+          roundNo: ${{ state.round + 1 }}
+
+      - id: validateAndSelect
+        type: if
+        if: ${{ steps.guardCandidate.output.hasEffectiveChange }}
+        then:
+          steps:
+            - id: validate
+              type: invoke
+              use: evaluator
+              with:
+                candidateRef: ${{ steps.guardCandidate.output.candidateRef }}
+                taskIds: ${{ config.dataset.validationTaskIds }}
+
+            - id: select
+              type: invoke
+              use: selector
+              with:
+                incumbentMeasurementRef: ${{ state.measurement }}
+                candidateMeasurementRef: ${{ steps.validate.output.measurementRef }}
+
+            - id: persistCandidate
+              type: invoke
+              use: persistRound
+              with:
+                roundNo: ${{ state.round + 1 }}
+                parentCandidateRef: ${{ state.incumbent }}
+                parentVersion: ${{ steps.guardCandidate.output.parentVersion }}
+                parentMeasurementRef: ${{ state.measurement }}
+                candidateRef: ${{ steps.guardCandidate.output.candidateRef }}
+                roundCandidateVersion: ${{ steps.guardCandidate.output.candidateVersion }}
+                outcomeKind: "SELECTED"
+                selectorDecisionRef: ${{ steps.select.output.decisionRef }}
+                selectorAccepted: ${{ steps.select.output.accepted }}
+                targetOk: ${{ steps.guardCandidate.output.targetOk }}
+                diffJson: ${{ steps.guardCandidate.output.diffJson }}
+                candidateValidationRef: ${{ steps.validate.output.measurementRef }}
+                guardDetailCode: ${{ steps.guardCandidate.output.guardDetailCode }}
+
+            - id: applySelectionState
+              type: state
+              state:
+                incumbent: ${{ steps.persistCandidate.output.nextIncumbentRef }}
+                measurement: ${{ steps.persistCandidate.output.nextMeasurementRef }}
+                round: ${{ state.round + 1 }}
+                score: ${{ steps.select.output.selectedValue }}
+        else:
+          steps:
+            - id: persistSkipped
+              type: invoke
+              use: persistRound
+              with:
+                roundNo: ${{ state.round + 1 }}
+                parentCandidateRef: ${{ state.incumbent }}
+                parentVersion: ${{ steps.guardCandidate.output.parentVersion }}
+                parentMeasurementRef: ${{ state.measurement }}
+                candidateRef: ${{ steps.guardCandidate.output.candidateRef }}
+                roundCandidateVersion: ${{ steps.guardCandidate.output.candidateVersion }}
+                outcomeKind: ${{ steps.guardCandidate.output.skipOutcomeKind }}
+                selectorDecisionRef: ""
+                selectorAccepted: false
+                targetOk: ${{ steps.guardCandidate.output.targetOk }}
+                diffJson: ${{ steps.guardCandidate.output.diffJson }}
+                candidateValidationRef: ""
+                guardDetailCode: ${{ steps.guardCandidate.output.guardDetailCode }}
+
+            - id: applySkipState
+              type: state
+              state:
+                round: ${{ state.round + 1 }}
+
+  # 循环外：确定停止原因 -> 进入独立测试 -> 盲测 H0 与 HT -> finalize
+  - id: finishStopReason
+    type: if
+    if: ${{ state.stopReason == "" }}
+    then:
+      steps:
+        - id: checkStopAtScore
+          type: if
+          if: ${{ config.stopAtScore != null && state.score != null && state.score >= config.stopAtScore }}
+          then:
+            steps:
+              - id: setStopAtScoreReason
+                type: state
+                state:
+                  stopReason: "STOP_AT_SCORE"
+        - id: fillMaxRoundsReason
+          type: if
+          if: ${{ state.stopReason == "" }}
+          then:
+            steps:
+              - id: setMaxRoundsReason
+                type: state
+                state:
+                  stopReason: "MAX_ROUNDS"
+
+  - id: enterIndependentTesting
+    type: invoke
+    use: experimentStatus
+    with:
+      targetStatus: "INDEPENDENT_TESTING"
+      reason: ${{ state.stopReason }}
+
+  - id: independentTest
+    type: if
+    if: ${{ size(config.dataset.testTaskIds) > 0 }}
+    then:
+      steps:
+        - id: testH0
+          type: invoke
+          use: evaluator
+          with:
+            candidateRef: ${{ state.baselineCandidateRef }}
+            taskIds: ${{ config.dataset.testTaskIds }}
+
+        - id: testHt
+          type: invoke
+          use: evaluator
+          with:
+            candidateRef: ${{ state.incumbent }}
+            taskIds: ${{ config.dataset.testTaskIds }}
+
+        - id: saveTestMeasurements
+          type: state
+          state:
+            testH0Measurement: ${{ steps.testH0.output.measurementRef }}
+            testHtMeasurement: ${{ steps.testHt.output.measurementRef }}
+
+  - id: finalizeRun
+    type: invoke
+    use: finalize
+    with:
+      incumbentCandidateRef: ${{ state.incumbent }}
+      testH0MeasurementRef: ${{ state.testH0Measurement }}
+      testHtMeasurementRef: ${{ state.testHtMeasurement }}
+      stopReason: ${{ state.stopReason }}
+output:
+  candidateRef: ${{ state.incumbent }}
+  measurementRef: ${{ state.measurement }}
+  testH0MeasurementRef: ${{ state.testH0Measurement }}
+  testHtMeasurementRef: ${{ state.testHtMeasurement }}

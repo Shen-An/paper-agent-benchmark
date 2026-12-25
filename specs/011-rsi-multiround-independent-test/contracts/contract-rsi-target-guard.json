@@ -1,0 +1,34 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.contract.rsi-target-guard",
+  "title": "defineContract for rsi.target-guard",
+  "id": "contract.rsi-target-guard",
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["parentCandidateRef", "candidateRef", "proposerStatus", "roundNo"],
+    "properties": {
+      "parentCandidateRef": { "type": "string" },
+      "candidateRef": { "type": "string" },
+      "proposerStatus": { "type": "string", "enum": ["created", "no-change"] },
+      "roundNo": { "type": "integer", "minimum": 1 }
+    }
+  },
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["targetOk", "hasEffectiveChange", "reasonCode", "guardDetailCode", "candidateRef", "candidateVersion", "parentVersion", "rejectedCandidateVersion", "skipOutcomeKind", "diffJson"],
+    "properties": {
+      "targetOk": { "type": "boolean" },
+      "hasEffectiveChange": { "type": "boolean" },
+      "reasonCode": { "type": "string" },
+      "guardDetailCode": { "type": "string" },
+      "candidateRef": { "type": "string" },
+      "candidateVersion": { "type": "string" },
+      "parentVersion": { "type": "string" },
+      "rejectedCandidateVersion": { "type": "string" },
+      "skipOutcomeKind": { "type": "string", "enum": ["NO_CHANGE", "GUARD_REJECTED"] },
+      "diffJson": { "type": "string", "description": "JSON 字符串形式的 candidate_diff 数组" }
+    }
+  }
+}

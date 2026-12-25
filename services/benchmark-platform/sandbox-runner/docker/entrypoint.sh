@@ -38,6 +38,32 @@ w("/workspace/run/prompt.txt", process.env.PAPER_AGENT_PROMPT);
 w("/workspace/run/sandbox.patch.yml", process.env.PAPER_AGENT_OVERLAY_YML);
 '
 
+# R05 bundle attribution: hash the bundle files actually visible inside this container
+# (image-baked bundle or read-only candidate bind mount) before DSH/probes start.
+node -e '
+const fs = require("node:fs");
+const crypto = require("node:crypto");
+const path = require("node:path");
+const root = "/opt/paper-agent-bundle";
+const rels = {
+  paperBehaviorPath: "plugins/paper-instructions/prompts/paper-behavior.md",
+  indexJsPath: "plugins/paper-instructions/index.js",
+};
+const out = {};
+for (const key of Object.keys(rels)) {
+  try {
+    out[key] = crypto.createHash("sha256").update(fs.readFileSync(path.join(root, rels[key]))).digest("hex");
+  } catch {
+    out[key] = null;
+  }
+}
+try {
+  fs.writeFileSync("/workspace/run/bundle-attribution.json", JSON.stringify(out, null, 2), { encoding: "utf8", mode: 0o600 });
+} catch {
+  // attribution is best-effort here; candidate mode fails closed in SandboxRunner
+}
+' || true
+
 if [ "$MODE" = "dsh" ]; then
   node /opt/paper-agent/run-meta.mjs dsh start || true
   if [ ! -s "$RUN_DIR/prompt.txt" ]; then

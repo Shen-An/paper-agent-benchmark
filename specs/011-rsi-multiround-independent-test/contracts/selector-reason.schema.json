@@ -1,0 +1,61 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.selector-reason",
+  "title": "rsi_rounds.selector_reason canonical JSON",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "comparable", "coverageNotDecreased", "zeroRegression", "passRateImproved", "candidateFeasible", "accepted", "reasonCode", "executed"],
+  "properties": {
+    "version": { "const": 1 },
+    "comparable": { "type": "boolean" },
+    "coverageNotDecreased": { "type": "boolean" },
+    "zeroRegression": { "type": "boolean" },
+    "passRateImproved": { "type": "boolean" },
+    "candidateFeasible": { "type": "boolean" },
+    "accepted": { "type": "boolean" },
+    "reasonCode": {
+      "type": "string",
+      "enum": ["ACCEPTED", "CANDIDATE_EVALUATION_FAILED", "NOT_COMPARABLE", "COVERAGE_DECREASED", "REGRESSION_ON_PASSED_CASES", "PASS_RATE_NOT_IMPROVED", "NO_EFFECTIVE_CHANGE", "TARGET_VIOLATION"]
+    },
+    "executed": { "type": "boolean" },
+    "regressionTolerance": { "type": "integer", "minimum": 0 },
+    "guardCaseIds": { "type": "array", "items": { "type": "string" } },
+    "guardReasonCode": { "type": "string" },
+    "parentRunId": { "type": "string" },
+    "candidateRunId": { "type": "string" },
+    "parent": { "$ref": "#/definitions/counts" },
+    "candidate": { "$ref": "#/definitions/counts" },
+    "regressedCaseIds": { "type": "array", "items": { "type": "string" } },
+    "guardViolations": { "type": "array", "items": { "type": "string" } },
+    "comparisonChecks": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["runCompleted", "suiteId", "corpusRev", "evaluatorVersion", "executionConditions", "decidableCaseSet"],
+      "properties": {
+        "runCompleted": { "type": "boolean" },
+        "suiteId": { "type": "boolean" },
+        "corpusRev": { "type": "boolean" },
+        "evaluatorVersion": { "type": "boolean" },
+        "executionConditions": { "type": "boolean" },
+        "decidableCaseSet": { "type": "boolean" }
+      }
+    },
+    "selection": { "type": "object" },
+    "note": { "type": "string" }
+  },
+  "definitions": {
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed", "failed", "decidable", "total", "passRate", "coverageRate"],
+      "properties": {
+        "passed": { "type": "integer", "minimum": 0 },
+        "failed": { "type": "integer", "minimum": 0 },
+        "decidable": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 },
+        "passRate": { "type": "number" },
+        "coverageRate": { "type": "number" }
+      }
+    }
+  }
+}

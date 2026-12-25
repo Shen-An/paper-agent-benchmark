@@ -1,0 +1,10 @@
+{
+  "experimentId": "RSI-6a6fdc47a9a0",
+  "executionStatus": "COMPLETED_INCOMPLETE_TEST",
+  "adoptionStatus": "NONE",
+  "testDelta": null,
+  "testIncomplete": true,
+  "warning": "独立测试验证未完成：H_0 与 H_T 的独立测试未全部完整完成，不计算 testDelta",
+  "injectRc": 0,
+  "passed": true
+}

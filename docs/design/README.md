@@ -24,7 +24,7 @@
 | --- | --- | --- | --- |
 | **阶段 1（当前）** | **DSH 插件挂载与前后台页面展示** | 在本机 DSH Web 加载同一个 Cordis 插件，从宿主侧栏进入，分别打开论文 Agent 前台和 Benchmark 后台。论文前台是三段式工作台：左 LaTeX 源码、右渲染占位、下方带工作区选择的聊天框；后台为静态评测区域。工作区选项读取宿主已注册工作区，阶段 1 不接入 LaTeX 编译。在同版官方 DSH Desktop Windows 安装版冒烟验证插件挂载和宿主主题。 | [阶段 1 详细设计](phase1-dsh-benchmark-plugin.md) |
 | **阶段 2** | **Docker 沙箱隔离验证** | 用样例冻结清单运行 DSH，验证固定 `wiki/read` 只读、禁止直接访问外网、资源限额、并发工作目录隔离和失败清理。 | 阶段 1 验收后细化 |
-| **阶段 3** | **RSI 与 Docker 沙箱联调** | 用 `workers/rsi`（ARSI WikiSkill）复用阶段 2 的执行链，验证受控模型调用、训练证据收集、Target 的 Prompt/Skill 范围、验证集筛选及独立测试，产出可供审批的候选。 | 阶段 2 验收后细化 |
+| **阶段 3** | **RSI 与 Docker 沙箱联调** | 以 ARSI WikiSkill 为第一个落地方法，按「底座方法无关 + 策略可插拔」复用阶段 2 的执行链：三集准入与证据隔离、候选 Bundle 进沙箱、受控模型调用、训练证据收集、Target 的 Prompt/Skill 范围、验证集筛选及独立测试，产出可供审批的候选；后续可扩展 Harness²、GEPA 及第三方方法。 | [03 RSI 策略可插拔详细设计](03-rsi-strategy-pluggable-detailed-design.md) · Spec Kit：[009（R04）](../../specs/009-rsi-splits-evidence-isolation/spec.md) / [010（R05）](../../specs/010-rsi-candidate-evaluation/spec.md) / [011（R06）](../../specs/011-rsi-multiround-independent-test/spec.md)（规格已编写，待实现） |
 | **阶段 4** | **接入 Spring Boot 单体平台与版本发布** | 用现有 `platform-app` 构建 Spring Boot 平台镜像，通过 Compose 联调 MySQL、Redis 和 S3。DSH 插件经 Host 接入平台 HTTPS API，按子需求交付权限、本机工作空间、知识库、版本发布、评测和反馈。[子需求拆分](../../openspec/changes/paper-agent-benchmark-platform/breakdown.md) | 阶段 3 验收后细化 |
 | **阶段 5** | **改造 DSH 工具链并挂载进化版本** | 评估并收口 DSH 论文工具链形态（裁剪冗余工具、极简工具集或 PTC 程序化工具调用模式），将工具链与阶段 3/4 产出的最新进化版 Skill/Prompt 打包挂载并做全链路验收。 | 阶段 4 验收后细化 |
 | **阶段 6（最后）** | **模型接入作为插件插入** | 阶段 1–5 用本机端点或测试桩完成框架与业务验收后，再把模型接入做成可插拔模块接入：实现统一模型端口、平台无状态网关、三模式切换界面、配额与停用熔断。插入前不改动既有业务代码路径，插入后回归全部评测与 RSI 链路。 | [模型接入插件设计](../../openspec/changes/paper-agent-benchmark-platform/design.md#模型接入阶段-6-插件化)，阶段 5 验收后细化 |
@@ -35,6 +35,7 @@
 
 - [01 Benchmark 平台前后端详细设计](01-benchmark-platform-detailed-design.md)：维护台插件、用例审核与评测集发布的已交付详细设计（对应 R01/R02/R07 基础/R15）。
 - [02 评测运行执行链与平台容器化详细设计](02-benchmark-evaluation-execution-detailed-design.md)：评测运行执行链（Docker 沙箱 + Worker 执行器）与真实 MySQL/Compose 联调的详细设计（对应 R07 增量/R03/R23/R16；当前为待实施目标设计，实施验收后同步更新验收状态）。
+- [03 RSI 策略可插拔详细设计](03-rsi-strategy-pluggable-detailed-design.md)：ARSI 基础概念与三种内置策略对照、底座与策略层的分工、五个工程构造、WikiSkill 首期配置形态（Recipe/Target/Policy/Proposer/Memory/Reflection/Evaluator/Selector 与一轮数据流）、预算账本与扩展步骤（对应阶段 3 的 R04/R05/R06；实施前目标设计，对应 Spec Kit 规格 [009](../../specs/009-rsi-splits-evidence-isolation/spec.md)、[010](../../specs/010-rsi-candidate-evaluation/spec.md)、[011](../../specs/011-rsi-multiround-independent-test/spec.md) 均已编写、待实现）。
 
 ## 3. 设计文档约定
 

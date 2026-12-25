@@ -1,21 +1,98 @@
 schemaVersion: rsi.recipe/v1
 id: paper-agent-wikiskill
+description: Default RSI Recipe skeleton for the paper Agent (application.harness, multi-round WikiSkill policy).
 application:
-  plugin: application.agentbundle
+  plugin: application.harness
   config:
-    target: { schema: ./target.yaml }
-    baseline: { directory: ./paper-agent-bundle }
+    target:
+      schema: ./target.yaml
+    baseline:
+      directory: ./baseline
 policy:
-  id: policy.wikiskill
+  id: policy.paper-wikiskill
   config:
     maxRounds: 2
+    stopAtScore: null
+    regressionTolerance: 0
+    guardCaseIds: []
+    goal: "Improve paper-agent behavior using authorized training evidence without memorizing answers."
     dataset:
-      trainTaskIds: [paper-fixture/citation-train]
-      validationTaskIds: [paper-fixture/citation-validation]
-      testTaskIds: [paper-fixture/citation-test]
+      trainTaskIds: [T1]
+      validationTaskIds: [V1]
+      testTaskIds: [S1]
+    allowedPaths:
+      - plugins/paper-instructions/prompts/paper-behavior.md
+      - plugins/paper-instructions/skills/citation-audit/SKILL.md
+      - plugins/paper-instructions/skills/citation-check/SKILL.md
+    maxChangedFiles: 4
+    maxChangedBytes: 65536
 bindings:
+  agent:
+    plugin: agent.pi
+    config:
+      model: ${OPTIMIZER_MODEL}
+      base_url: ${OPTIMIZER_ENDPOINT}
+      api_key: ${OPTIMIZER_API_KEY}
+      timeoutMs: 1800000
+      executionTimeoutMs: 3600000
+  proposer:
+    plugin: proposer.agent
+    config:
+      agentRef: agent
+      prompt: ./proposer.md
+      evidenceView: training-summary
+      delivery: files
   evaluator:
     plugin: evaluator.paper-benchmark
-    config: {}
+    config:
+      platformBaseUrl: ${PAPER_AGENT_PLATFORM_URL}
+      experimentId: ${PAPER_AGENT_EXPERIMENT_ID}
+      runnerTokenEnv: PAPER_AGENT_RSI_RUNNER_TOKEN
+      pollIntervalMs: 3000
+      runTimeoutMs: 3600000
+  selector:
+    plugin: selector.paper-dec05
+    config:
+      platformBaseUrl: ${PAPER_AGENT_PLATFORM_URL}
+      experimentId: ${PAPER_AGENT_EXPERIMENT_ID}
+      runnerTokenEnv: PAPER_AGENT_RSI_RUNNER_TOKEN
+      regressionTolerance: 0
+      guardCaseIds: []
+  budgetGuard:
+    plugin: rsi.budget-guard
+    config:
+      platformBaseUrl: ${PAPER_AGENT_PLATFORM_URL}
+      experimentId: ${PAPER_AGENT_EXPERIMENT_ID}
+      runnerTokenEnv: PAPER_AGENT_RSI_RUNNER_TOKEN
+  targetGuard:
+    plugin: rsi.target-guard
+    config:
+      platformBaseUrl: ${PAPER_AGENT_PLATFORM_URL}
+      experimentId: ${PAPER_AGENT_EXPERIMENT_ID}
+      runnerTokenEnv: PAPER_AGENT_RSI_RUNNER_TOKEN
+      maxChangedFiles: 4
+      maxChangedBytes: 65536
+  persistRound:
+    plugin: rsi.persist-round
+    config:
+      platformBaseUrl: ${PAPER_AGENT_PLATFORM_URL}
+      experimentId: ${PAPER_AGENT_EXPERIMENT_ID}
+      runnerTokenEnv: PAPER_AGENT_RSI_RUNNER_TOKEN
+      regressionTolerance: 0
+      guardCaseIds: []
+  experimentStatus:
+    plugin: rsi.experiment-status
+    config:
+      platformBaseUrl: ${PAPER_AGENT_PLATFORM_URL}
+      experimentId: ${PAPER_AGENT_EXPERIMENT_ID}
+      runnerTokenEnv: PAPER_AGENT_RSI_RUNNER_TOKEN
+  finalize:
+    plugin: rsi.finalize
+    config:
+      platformBaseUrl: ${PAPER_AGENT_PLATFORM_URL}
+      experimentId: ${PAPER_AGENT_EXPERIMENT_ID}
+      runnerTokenEnv: PAPER_AGENT_RSI_RUNNER_TOKEN
 budget:
-  elapsedWallMs: 1800000
+  elapsedWallMs: 7200000
+  evaluationRuns: 12
+  operations: 400

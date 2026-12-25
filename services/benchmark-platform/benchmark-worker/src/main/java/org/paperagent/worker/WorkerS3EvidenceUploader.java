@@ -90,5 +90,22 @@ public final class WorkerS3EvidenceUploader implements EvidenceUploader, AutoClo
         }
     }
 
+    /** R05: download candidate bundle zip from S3 (rsi/bundles/ only, <=32MB). */
+    public byte[] download(String key) {
+        if (key == null || !key.startsWith("rsi/bundles/") || !key.endsWith(".zip")
+                || key.contains("..") || key.contains("\\") || key.startsWith("/")) {
+            throw new IllegalArgumentException("Bundle S3 key must be a safe rsi/bundles/*.zip key");
+        }
+        try (var in = s3.getObject(GetObjectRequest.builder().bucket(bucket).key(key).build())) {
+            byte[] bytes = in.readNBytes(32 * 1024 * 1024 + 1);
+            if (bytes.length == 0 || bytes.length > 32 * 1024 * 1024) {
+                throw new IllegalStateException("Bundle object size invalid: " + bytes.length);
+            }
+            return bytes;
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Bundle S3 download read failed for " + key, e);
+        }
+    }
+
     @Override public void close() { s3.close(); }
 }

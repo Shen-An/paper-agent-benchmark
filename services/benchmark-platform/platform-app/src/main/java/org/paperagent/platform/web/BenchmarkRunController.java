@@ -33,9 +33,10 @@ public class BenchmarkRunController {
                                     @RequestParam(required = false) String benchmarkSuiteId,
                                     @RequestParam(required = false) String modelDeploymentId,
                                     @RequestParam(required = false) String status,
+                                    @RequestParam(required = false) String runPurpose,
                                     @RequestParam(required = false) Integer limit,
                                     @RequestParam(required = false) String cursor) {
-        return service.list(agentKey, benchmarkSuiteId, modelDeploymentId, status, limit, cursor);
+        return service.list(agentKey, benchmarkSuiteId, modelDeploymentId, status, runPurpose, limit, cursor);
     }
 
     @PostMapping

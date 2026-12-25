@@ -40,17 +40,38 @@ public final class WorkerRunExecutor {
     private final Consumer<String> sandboxCanceller;
     private final EvidenceUploader uploader;
     private final ChannelTokenRegistry registry;
+    private final WorkerBundleStore bundleStore;
 
     public WorkerRunExecutor(WorkerConfig config, PlatformGateway gateway,
                              Function<SandboxExecutionRequest, SandboxExecutionResult> sandboxExecutor,
                              Consumer<String> sandboxCanceller, EvidenceUploader uploader,
                              ChannelTokenRegistry registry) {
+        this(config, gateway, sandboxExecutor, sandboxCanceller, uploader, registry, null);
+    }
+
+    /** R05 constructor allowing candidate bundle downloader injection for tests / custom backends. */
+    public WorkerRunExecutor(WorkerConfig config, PlatformGateway gateway,
+                             Function<SandboxExecutionRequest, SandboxExecutionResult> sandboxExecutor,
+                             Consumer<String> sandboxCanceller, EvidenceUploader uploader,
+                             ChannelTokenRegistry registry, Function<String, byte[]> bundleDownloader) {
         this.config = config;
         this.gateway = gateway;
         this.sandboxExecutor = sandboxExecutor;
         this.sandboxCanceller = sandboxCanceller;
         this.uploader = uploader;
         this.registry = registry;
+        Function<String, byte[]> effectiveDownloader = bundleDownloader != null
+                ? bundleDownloader : defaultBundleDownloader(uploader);
+        this.bundleStore = new WorkerBundleStore(config.bundleStoreDir(), config.bundleStoreHostDir(),
+                config.bundleCacheMax(), effectiveDownloader);
+    }
+
+    private static Function<String, byte[]> defaultBundleDownloader(EvidenceUploader uploader) {
+        return key -> {
+            if (uploader instanceof WorkerS3EvidenceUploader s3Uploader) return s3Uploader.download(key);
+            throw new WorkerBundleStore.BundlePreparationException("BUNDLE_DOWNLOAD_UNAVAILABLE",
+                    "当前 EvidenceUploader 不支持 S3 候选包下载", null);
+        };
     }
 
     public static long parseLeaseExpiresAt(String iso, long fallbackEpochMs, long leaseSeconds) {
@@ -62,12 +83,56 @@ public final class WorkerRunExecutor {
 
     public void executeRun(ActiveRunLease lease, WorkerApiClient.ClaimedRun claimed) {
         String runId = claimed.runId();
+        WorkerBundleStore.PreparedBundle preparedCandidate = null;
         try {
             JsonNode manifest = claimed.frozenManifest();
             if (manifest == null || !manifest.isObject() || manifest.path("suite").path("cases").isMissingNode()
                     || manifest.path("model").isMissingNode()) {
                 safeComplete(lease, "FAILED", "FATAL_MANIFEST_INVALID: frozen manifest missing suite/model");
                 return;
+            }
+            String candidateVersion = manifest.path("agent").path("candidateVersion").asText("");
+            if (!candidateVersion.isBlank()) {
+                String candidateBundleDigest = manifest.path("agent").path("bundleDigest").asText("");
+                String objectKey = manifest.path("agent").path("bundleArtifact").path("objectKey")
+                        .asText("rsi/bundles/" + candidateBundleDigest + ".zip");
+                try {
+                    preparedCandidate = bundleStore.prepare(objectKey, candidateBundleDigest);
+                    bundleStore.retain(preparedCandidate.bundleDigest());
+                } catch (RuntimeException ex) {
+                    String code = ex instanceof WorkerBundleStore.BundlePreparationException bpe
+                            ? bpe.code() : "BUNDLE_DOWNLOAD_FAILED";
+                    LOG.log(System.Logger.Level.WARNING, "Candidate bundle preparation failed for {0}: {1}",
+                            runId, ex.getMessage());
+                    List<String> todoCandidate = new ArrayList<>(claimed.pendingCaseIds() == null ? List.of() : claimed.pendingCaseIds());
+                    for (String caseId : todoCandidate) {
+                        if (!lease.canStartNewCase()) break;
+                        Map<String, Object> row = new LinkedHashMap<>();
+                        row.put("benchmarkCaseId", caseId);
+                        row.put("verdict", "INFRA_ERROR");
+                        row.put("score", null);
+                        row.put("durationMs", 0L);
+                        row.put("reason", code + ": " + safeMsg(ex));
+                        Map<String, Object> ev = new LinkedHashMap<>();
+                        ev.put("evidenceId", "ev-bundle-attribution");
+                        ev.put("type", "ATTRIBUTION");
+                        ev.put("summary", "{\"bundleDigest\":\"" + candidateBundleDigest
+                                + "\",\"bundleMountMode\":\"bind-readonly\",\"errorCode\":\"" + code + "\"}");
+                        row.put("evidence", List.of(ev));
+                        try {
+                            gateway.submitResults(lease.runId(), lease.workerId(), lease.epoch(), List.of(row));
+                        } catch (StaleExecutionEpochException ex2) {
+                            lease.markLeaseLost();
+                            break;
+                        } catch (WorkerApiException ex2) {
+                            if (ex2.status() == 403 || ex2.status() == 409) { lease.markLeaseLost(); break; }
+                            LOG.log(System.Logger.Level.WARNING, "Candidate INFRA_ERROR submit failed for {0}: {1}", caseId, ex2.getMessage());
+                        }
+                    }
+                    if (lease.isLeaseLost()) return;
+                    safeComplete(lease, lease.cancelling() ? "CANCELLED" : "FINISHED", lease.cancelling() ? "Cancelled by operator" : null);
+                    return;
+                }
             }
             ModelSnapshot model = toModelSnapshot(manifest.get("model"));
             Map<String, Object> runtime = RuntimeProfileSupport.normalize(manifest.get("runtimeProfile"));
@@ -78,7 +143,7 @@ public final class WorkerRunExecutor {
                 if (!lease.canStartNewCase()) break;
                 JsonNode caseSnap = snapshots.get(caseId);
                 if (caseSnap == null) continue; // case snapshot absent -> left NOT_RUN; platform close-out handles it
-                boolean keepGoing = executeOneCase(lease, model, runtime, manifest, caseSnap, caseId);
+                boolean keepGoing = executeOneCase(lease, model, runtime, manifest, caseSnap, caseId, preparedCandidate);
                 if (!keepGoing) break;
             }
 
@@ -97,14 +162,16 @@ public final class WorkerRunExecutor {
                 safeComplete(lease, "FAILED", "WORKER_ORCHESTRATION_FATAL: " + safeMsg(ex));
             }
         } finally {
+            if (preparedCandidate != null) bundleStore.release(preparedCandidate.bundleDigest());
             registry.revokeByRunId(runId);
         }
     }
 
     /** @return true to continue to next case, false to stop dispatching for this run. */
     private boolean executeOneCase(ActiveRunLease lease, ModelSnapshot model, Map<String, Object> runtime,
-                                   JsonNode manifest, JsonNode caseSnap, String caseId) {
-        String executionId = ActiveRunLease.newExecutionId();
+                                   JsonNode manifest, JsonNode caseSnap, String caseId,
+                                   WorkerBundleStore.PreparedBundle candidateBundle) {
+        String executionId = ActiveRunLease.newExecutionId(config.executionIdPrefix());
         String caseType = caseSnap.path("caseType").asText("QA");
         String corpusRev = caseSnap.path("corpusRev").asText(manifest.path("suite").path("corpusRev").asText(""));
         int wallTimeout = RuntimeProfileSupport.resolveWallTimeoutSeconds(runtime, caseType);
@@ -121,7 +188,7 @@ public final class WorkerRunExecutor {
         int channelFailures;
         try {
             SandboxExecutionRequest req = buildSandboxRequest(executionId, lease.epoch(), config.modelRelayEndpoint(), manifest, caseSnap,
-                    model, caseType, corpusRev, cpusDouble, memoryMb, wallTimeout, token);
+                    model, caseType, corpusRev, cpusDouble, memoryMb, wallTimeout, token, candidateBundle);
             result = sandboxExecutor.apply(req);
         } catch (RuntimeException ex) {
             sandboxFailure = ex;
@@ -154,7 +221,19 @@ public final class WorkerRunExecutor {
         row.put("score", judged.score());
         row.put("durationMs", result != null ? result.durationMs() : judged.durationMs());
         row.put("reason", judged.reason());
-        row.put("evidence", judged.evidence());
+        List<Map<String, Object>> evidenceList = new ArrayList<>(judged.evidence() == null ? List.of() : judged.evidence());
+        if (candidateBundle != null) {
+            Map<String, Object> attrEv = new LinkedHashMap<>();
+            attrEv.put("evidenceId", "ev-bundle-attribution");
+            attrEv.put("type", "ATTRIBUTION");
+            Object rawAttr = result != null && result.bundleAttribution() != null && !result.bundleAttribution().isEmpty()
+                    ? result.bundleAttribution()
+                    : Map.of("bundleDigest", candidateBundle.bundleDigest(), "bundleMountMode", "bind-readonly");
+            String summaryText = jsonSafe(rawAttr);
+            attrEv.put("summary", summaryText.length() > 1000 ? summaryText.substring(0, 1000) : summaryText);
+            evidenceList.add(attrEv);
+        }
+        row.put("evidence", evidenceList);
         try {
             WorkerApiClient.ResultSubmitResponse sr =
                     gateway.submitResults(lease.runId(), lease.workerId(), lease.epoch(), List.of(row));
@@ -197,6 +276,9 @@ public final class WorkerRunExecutor {
             attribution.put("sessionId", r.sessionId());
             attribution.put("skillToolCalled", r.skillToolCalled());
             attribution.put("skillsLoaded", r.skillsLoaded());
+            if (r.bundleAttribution() != null && !r.bundleAttribution().isEmpty()) {
+                attribution.put("bundleAttribution", r.bundleAttribution());
+            }
         }
         JsonNode expectation = caseSnap.get("expectation") == null ? NullNode.getInstance() : caseSnap.get("expectation");
         JsonNode sourceRefs = caseSnap.get("sourceRefs") == null ? NullNode.getInstance() : caseSnap.get("sourceRefs");
@@ -204,7 +286,7 @@ public final class WorkerRunExecutor {
         Integer exitCode = r != null ? r.exitCode() : null;
         boolean oom = r != null && r.oomKilled();
         boolean timedOut = r != null && r.timedOut();
-        String stderr = r != null ? r.stderr() : (failure != null ? failure.getClass().getSimpleName() + ": " + safeMsg(failure) : "");
+        String stderr = r != null ? ((r.errorMessage() != null && !r.errorMessage().isBlank() ? r.errorMessage() + "\n" : "") + (r.stderr() != null ? r.stderr() : "")) : (failure != null ? failure.getClass().getSimpleName() + ": " + safeMsg(failure) : "");
         String answer = r != null ? r.answerText() : null;
         String stdout = r != null ? r.stdout() : null;
         long durationMs = r != null ? r.durationMs() : 0L;
@@ -230,7 +312,7 @@ public final class WorkerRunExecutor {
                                                                JsonNode caseSnap, ModelSnapshot model,
                                                                String caseType, String corpusRev,
                                                                double cpus, long memoryMb, int wallTimeout,
-                                                               String token) {
+                                                               String token, WorkerBundleStore.PreparedBundle candidateBundle) {
         JsonNode agent = manifest.path("agent");
         String bundleDigest = agent.path("bundleDigest").asText(null);
         String imageDigest = agent.path("evalImageDigest").asText(null);
@@ -239,7 +321,10 @@ public final class WorkerRunExecutor {
         JsonNode sourceRefs = caseSnap.get("sourceRefs") == null ? NullNode.getInstance() : caseSnap.get("sourceRefs");
         return new SandboxExecutionRequest(
                 executionId, epoch,
-                new SandboxExecutionRequest.AgentBundle("baked", null, bundleDigest),
+                candidateBundle != null
+                        ? new SandboxExecutionRequest.AgentBundle("candidate", candidateBundle.localDir().toString(),
+                                bundleDigest, candidateBundle.hostBindSource())
+                        : new SandboxExecutionRequest.AgentBundle("baked", null, bundleDigest),
                 imageDigest, corpusRev, "0.2.2-rc.5",
                 new SandboxExecutionRequest.ModelSpec(model.modelDeploymentId(),
                         relayEndpoint,
@@ -317,7 +402,12 @@ public final class WorkerRunExecutor {
         return r.status() == SandboxStatus.SUCCEEDED;
     }
 
-    private static String safeMsg(Throwable t) {
+        private static String jsonSafe(Object value) {
+        try { return MAPPER.writeValueAsString(value); }
+        catch (Exception ex) { return "{\"error\":\"serialize-failed\"}"; }
+    }
+
+private static String safeMsg(Throwable t) {
         String m = t.getMessage();
         return m == null ? t.getClass().getSimpleName() : m.substring(0, Math.min(m.length(), 300));
     }

@@ -37,6 +37,11 @@ if (phase === 'start') {
     // keep the start-phase value
   }
 }
+try {
+  meta.bundleAttribution = JSON.parse(readFileSync('/workspace/run/bundle-attribution.json', 'utf8'));
+} catch {
+  meta.bundleAttribution = null;
+}
 meta.uid = typeof process.getuid === 'function' ? process.getuid() : null;
 meta.gid = typeof process.getgid === 'function' ? process.getgid() : null;
 meta.nodeVersion = process.version;

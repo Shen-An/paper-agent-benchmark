@@ -44,7 +44,7 @@ import software.amazon.awssdk.services.s3.presigner.model.PresignedGetObjectRequ
  */
 public class S3ObjectStoreImpl implements S3ObjectStore, InitializingBean {
     private static final Logger log = LoggerFactory.getLogger(S3ObjectStoreImpl.class);
-    private static final List<String> ALLOWED_PREFIXES = List.of("evidence/", "artifacts/");
+    private static final List<String> ALLOWED_PREFIXES = List.of("evidence/", "artifacts/", "rsi/");
     private static final String SHA256_METADATA = "sha256";
     private static final Duration MAX_PRESIGN_TTL = Duration.ofHours(1);
     private static final String DEFAULT_CONTENT_TYPE = "application/octet-stream";
@@ -352,7 +352,7 @@ public class S3ObjectStoreImpl implements S3ObjectStore, InitializingBean {
             }
         }
         if (!allowed) {
-            throw new InvalidObjectKeyException("Object key must start with evidence/ or artifacts/");
+            throw new InvalidObjectKeyException("Object key must start with evidence/, artifacts/ or rsi/");
         }
         String[] segments = key.split("/", -1);
         for (String segment : segments) {
@@ -380,7 +380,7 @@ public class S3ObjectStoreImpl implements S3ObjectStore, InitializingBean {
             }
         }
         if (!allowed) {
-            throw new InvalidObjectKeyException("Prefix must start with evidence/ or artifacts/");
+            throw new InvalidObjectKeyException("Prefix must start with evidence/, artifacts/ or rsi/");
         }
         String[] segments = prefix.split("/", -1);
         for (String segment : segments) {

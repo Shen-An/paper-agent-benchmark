@@ -18,9 +18,11 @@ __pycache__/
 # Local logs and temporary files
 .DS_Store
 *.log
+!specs/011-rsi-multiround-independent-test/verification-assets/evidence/*.log
 *.tmp
 *.swp
 
 # Local tool state and generated artifacts (never commit)
 /.archify/
 /.dsh-meow/
+workers/rsi/.docker-baseline/

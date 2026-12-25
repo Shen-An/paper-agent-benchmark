@@ -9,7 +9,7 @@ export const DEFAULT_CONFIG = Object.freeze({
 })
 
 export const PLATFORM_PROXY_PREFIX = '/paper-agent-platform'
-const PLATFORM_PROXY_PATHS = ['/benchmark-cases', '/benchmark-suites', '/agents', '/model-deployments', '/benchmark-runs']
+const PLATFORM_PROXY_PATHS = ['/benchmark-cases', '/benchmark-suites', '/agents', '/model-deployments', '/benchmark-runs', '/rsi-experiments']
 const MAX_PROXY_BODY_BYTES = 1024 * 1024
 const VALID_VIEWS = new Set(['benchmark', 'workspace'])
 

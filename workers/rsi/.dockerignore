@@ -1,0 +1,5 @@
+.work
+.ptc-repl-*
+*.log
+test
+.upstream/arsi-source/.git

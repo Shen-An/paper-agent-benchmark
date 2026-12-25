@@ -1,0 +1,11 @@
+EXPERIMENT RSI-6a6fdc47a9a0
+INJECT_RC 0
+[inject] waiting for RSI-6a6fdc47a9a0 to enter INDEPENDENT_TESTING (timeout 900s)
+[inject] RSI-6a6fdc47a9a0 is INDEPENDENT_TESTING with 1 test run(s)
+[inject] killing child-runner pid=1628074 for RSI-6a6fdc47a9a0
+[inject] RSI-6a6fdc47a9a0 final status: COMPLETED_INCOMPLETE_TEST
+
+
+RESULT {"experimentId": "RSI-6a6fdc47a9a0", "executionStatus": "COMPLETED_INCOMPLETE_TEST", "adoptionStatus": "NONE", "testDelta": null, "testIncomplete": true, "warning": "独立测试验证未完成：H_0 与 H_T 的独立测试未全部完整完成，不计算 testDelta", "injectRc": 0, "passed": true}
+RESTORE_RC 0 [restore] checking supervisor / worker health
+[restore] done (grokcli-2api* untouched)

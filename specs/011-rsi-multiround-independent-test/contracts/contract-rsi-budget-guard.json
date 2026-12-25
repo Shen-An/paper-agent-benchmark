@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.contract.rsi-budget-guard",
+  "title": "defineContract for rsi.budget-guard",
+  "id": "contract.rsi-budget-guard",
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [],
+    "properties": {}
+  },
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["budgetOk", "reason", "usedCaseExecutions", "neededThisRound", "hardReserveCases", "remainingCases"],
+    "properties": {
+      "budgetOk": { "type": "boolean" },
+      "reason": { "type": "string", "description": "OK / CASE_BUDGET_RESERVE / WALL_CLOCK_RESERVE / BASELINE_VAL_INCOMPLETE" },
+      "usedCaseExecutions": { "type": "integer", "minimum": 0 },
+      "neededThisRound": { "type": "integer", "minimum": 0 },
+      "hardReserveCases": { "type": "integer", "minimum": 0 },
+      "remainingCases": { "type": "integer" }
+    }
+  }
+}

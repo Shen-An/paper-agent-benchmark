@@ -1,6 +1,6 @@
 # 项目骨架与 ARSI 接入
 
-ARSI 上游的 DSH WikiSkill、Harness² 和 GEPA 示例通过 `application.agentbundle` 管理候选。其中 WikiSkill 的原始示例使用 Terminal-Bench，示例 Bundle 的上游版本范围为 DSH `>=0.1.6-alpha.1 <0.2`。本项目将论文指令和论文研究 Skills 生成独立 Bundle，原型目标为 `0.2.2-rc.5`。[论文 Agent Skills](../../services/agents/paper-agent/README.md) · [上游 WikiSkill 示例](https://github.com/ARSI-LAB/ARSI/tree/25905ecc6af69b17549a7cf0f6956fc380d621fd/examples/harness/dsh-wikiskill)
+ARSI 上游的 DSH WikiSkill、Harness² 和 GEPA 示例通过 `application.harness` 管理 DSH 原生插件资源树候选（旧版 `application.agentbundle` 已在提交 `791be8e7fb9` 删除）。其中 WikiSkill 的示例使用 Terminal-Bench。本项目将论文指令和论文研究 Skills 组织为 DSH 原生插件资源树，宿主基线为 `0.2.2-rc.5`；沙箱发布仍使用 AgentBundle 与 ES384 签名清单契约，详见 [03 RSI 策略可插拔详细设计](../../docs/design/03-rsi-strategy-pluggable-detailed-design.md)。[论文 Agent Skills](../../services/agents/paper-agent/README.md) · [上游 WikiSkill 示例](https://github.com/ARSI-LAB/ARSI/tree/791be8e7fb9c537e9bf19796a1db289028b24141/examples/harness/dsh-wikiskill)
 
 | 路径 | 当前入口 |
 | --- | --- |
@@ -46,11 +46,46 @@ pnpm --dir workers/rsi/.upstream/arsi-source build
 node workers/rsi/validate.mjs
 ```
 
-验证入口在 `.work/` 中准备论文 Bundle，调用 AgentBundle SDK 验证清单并计算摘要，再用 ARSI Runtime 注册项目 Evaluator 和加载 WikiSkill Recipe。成功时输出 Recipe、Bundle 摘要和生成目录。校验使用三个占位用例 ID，无需模型凭据。
+当前仓库的 `validate.mjs` 仍是早期骨架：它会调用上游已删除的 `agent-bundle-core`（`createBundleSdk()`）校验 Bundle，在当前锁定的 `791be8e7` 提交下运行会失败，同时现有 `extension/index.mjs` 的 Evaluator 也还是抛错桩。这是已知待改造项：按 R05 规格改用 `application.harness` 原生插件资源树校验、重写 `validate.mjs` 与 `evaluator.paper-benchmark`，不在骨架阶段提前宣称通过。
 
 本机论文语料可用 `node wiki/bootstrap.mjs` 准备。接入真实评测时，Benchmark 按冻结的语料修订提供已获准材料，WikiSkill 的 Memory 在实验目录保存训练经验。当前骨架的 `target.yaml` 仅开放 Bundle 的 Skill 目录。首期实现还需将论文 Agent 的行为 Prompt 接入 DSH、Target 和提议器。[本机知识库](../../wiki/README.md) · [首期优化范围](../../openspec/changes/paper-agent-benchmark-platform/design.md#首期优化范围)
 
-后续集成由 Benchmark 执行器在受限 Docker 沙箱中用冻结的论文用例评估候选，再将逐例结果与证据映射为 ARSI `Measurement`。Evaluator 在桥接尚未接通时会拒绝执行。DSH 模型调用、Docker 沙箱隔离及真实候选评测按分阶段任务验收。[设计与任务](../../openspec/changes/paper-agent-benchmark-platform/tasks.md)
+后续集成由 Benchmark 执行器在受限 Docker 沙箱中用冻结的论文用例评估候选，再将逐例结果与证据映射为 ARSI `Measurement`。阶段 3 的 Spec Kit 规格已编写（当前状态「待实现」，尚未开始编码实施）：R04 见 [009](../../specs/009-rsi-splits-evidence-isolation/spec.md)（三集与证据隔离），R05 见 [010](../../specs/010-rsi-candidate-evaluation/spec.md)（候选评测接入与 Spike），R06 见 [011](../../specs/011-rsi-multiround-independent-test/spec.md)（多轮循环与独立测试）。[设计与任务](../../openspec/changes/paper-agent-benchmark-platform/tasks.md)
+
+## R06 多轮执行器（`rsi-runner`）
+
+`workers/rsi/runner/` 是 R06 的执行器模块：`index.mjs` 监督进程按 FIFO 轮询 `/internal/v1/rsi/queue`，以单活跃（`RSI_RUNNER_CONCURRENCY=1`）抢占 `QUEUED → RUNNING`；每个实验 fork 一个白名单环境变量子进程（`child-runner.mjs`），通过 IPC 注入内存 `rsitok`（不落盘、不打印），子进程以 `createRuntime({ rootDirectory, directory, homeDirectory: false })` 注册 `extension/` 的 evaluator 与 `operations/` 的自定义插件，加载真实 ARSI `Recipe.load` 并调用 `runtime.manager.run(recipePath, { id: 'arsi-<experimentId>', signal, resume: false })`。`workspace.mjs` 为每个实验生成私有目录（`baseline/` 全量 Bundle、`harness-baseline/` 仅 `plugins/`、`target.yaml`、`proposer.md`、`memory.yaml`、`reflection.yaml`、`recipe.yaml`，顶层 `watchdog: false`）。
+
+环境变量：`PAPER_AGENT_PLATFORM_URL`、`PAPER_AGENT_RSI_TOKEN_SECRET`（仅监督进程持有，用于签发/续签 `rsitok`）、`OPTIMIZER_MODEL`/`OPTIMIZER_ENDPOINT`/`OPTIMIZER_API_KEY`（仅优化器调用，子进程白名单透传）、`RSI_WORK_ROOT`、`RSI_BASELINE_SEED_DIR`、`RSI_RUNNER_POLL_INTERVAL_MS`、`RSI_RUNNER_CONCURRENCY`。真实值只放 gitignored 的 `deploy/compose/.env`。
+
+构建与运行：
+
+```bash
+node workers/rsi/runner/prepare-baseline-bundle.mjs   # 生成 .docker-baseline/bundle（摘要与 prepare-bundle.py 一致）
+docker build -t paper-agent-bench/rsi-runner:0.1.0-SNAPSHOT -f workers/rsi/Dockerfile workers/rsi
+docker compose -p paper-agent-bench --env-file deploy/compose/.env \
+  -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.local.yml \
+  -f deploy/compose/docker-compose.eval.yml -f deploy/compose/docker-compose.rsi.yml \
+  up -d --build rsi-runner
+```
+
+注意：`mvn verify` 的 sandbox-runner 测试要求 `services/benchmark-platform/sandbox-runner/target/docker-build-context/bundle` 与默认镜像 `paper-agent-sandbox:0.2.2-rc.5` 的 `paper-agent.bundle-digest` label 一致；构建 RSI 基线镜像（`paper-agent-sandbox:0.2.2-rc.5-rsi`）后需还原该目录再跑 Maven 测试。
+
+验收脚本（宿主 WSL，Node 24）：
+
+```bash
+python3 deploy/scripts/verify-rsi-r06-e2e.py            # 真实栈 UC-03 / UC-06-D / UC-04-B（需先部署最新平台 jar、rsi-runner 与 optimizer-tool-stub）
+python3 deploy/scripts/verify-rsi-r06-uc05.py           # UC-05 两轮 Memory+Reflection 全开 + 全量请求日志代理/角色感知工具调用桩
+python3 deploy/scripts/verify-rsi-r06-uc04-uc06.py      # UC-04 A/C + UC-06 E 真实栈复跑
+python3 deploy/scripts/verify-rsi-r06-security.py --experiment-id <UC05_EXP_ID> --optimizer-api-key <KEY>  # T065 负向探测与安全复核
+python3 workers/rsi/src/test-fixtures/audit-canaries.py --optimizer-requests-dir /tmp/rsi-optimizer-requests --arsi-work-dir /tmp/rsi-uc05-work --experiment-id <UC05_EXP_ID>  # T056 哨兵审计
+node workers/rsi/src/test-fixtures/check-child-env.mjs  # T057 子进程环境白名单校验
+bash workers/rsi/src/test-fixtures/inject-test-interruption.sh --experiment <EXP_ID>  # T058 场景 B 故障注入（--restore 恢复）
+DSH_WEB_URL="http://127.0.0.1:18091/?token=..." node deploy/scripts/verify-rsi-r06-browser.mjs   # DSH Web 0.2.2-rc.5 实机 UC-07
+node workers/rsi/validate.mjs && node --test workers/rsi/test/*.test.mjs
+```
+
+真实环境验收结论见 [011 验证报告](../../specs/011-rsi-multiround-independent-test/verification-report.md)。
 
 ## 验证记录
 

@@ -1,0 +1,168 @@
+{
+  "requirement": "T065/AC-M6-03",
+  "checkedAt": "2026-12-25T12:27:56Z",
+  "experimentId": "RSI-61527b13664f",
+  "checks": [
+    {
+      "name": "optimizer-403-on-val-test-and-other-experiment",
+      "ok": true,
+      "detail": {
+        "total": 18,
+        "403": 18,
+        "non403": []
+      }
+    },
+    {
+      "name": "optimizer-may-read-own-train-run",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "runId": "RUN-9fbc2af2caef"
+      }
+    },
+    {
+      "name": "no-optimizer-api-key-plaintext",
+      "ok": true,
+      "detail": {
+        "hits": []
+      }
+    },
+    {
+      "name": "no-new-agent-release-during-experiment",
+      "ok": true,
+      "detail": {
+        "newReleases": "0",
+        "createdAt": "2026-12-25 12:07:17.832608"
+      }
+    },
+    {
+      "name": "grokcli2api-not-restarted",
+      "ok": true,
+      "detail": {
+        "startedAt": "2026-12-25T01:12:38.400042832Z",
+        "expectedPrefix": "2026-12-25T01:12:38"
+      }
+    }
+  ],
+  "passed": true,
+  "optimizerProbes": [
+    {
+      "probe": "run-detail-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-01df06e040e4",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "comparison-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-01df06e040e4/comparison",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "evidence-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-01df06e040e4/results/any/evidence/any",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "run-detail-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-328f807f23dd",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "comparison-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-328f807f23dd/comparison",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "evidence-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-328f807f23dd/results/any/evidence/any",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "run-detail-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-7ef2c640ceb0",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "comparison-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-7ef2c640ceb0/comparison",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "evidence-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-7ef2c640ceb0/results/any/evidence/any",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "run-detail-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-836e8b103ebd",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "comparison-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-836e8b103ebd/comparison",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "evidence-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-836e8b103ebd/results/any/evidence/any",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "run-detail-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-c75c257f8463",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "comparison-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-c75c257f8463/comparison",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "evidence-val-test",
+      "path": "/internal/v1/rsi/runs/RUN-c75c257f8463/results/any/evidence/any",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "list-runs",
+      "path": "/internal/v1/rsi/experiments/RSI-61527b13664f/runs",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "other-experiment",
+      "path": "/internal/v1/rsi/experiments/RSI-d4ee81d71b90",
+      "status": 403,
+      "code": "FORBIDDEN"
+    },
+    {
+      "probe": "other-experiment-runs",
+      "path": "/internal/v1/rsi/experiments/RSI-d4ee81d71b90/runs",
+      "status": 403,
+      "code": "FORBIDDEN"
+    }
+  ],
+  "optimizerApiKeyHits": [],
+  "manifests": {
+    "RUN-836e8b103ebd": "1f03eb369581edd84f2f5588ad2f5d38f284d1aebdfc54e6e8ac3724b236de60",
+    "RUN-c75c257f8463": "05d42b7029a52545e60d63654543c48a2f0c4a26124912b1a363c3cf151709d4",
+    "RUN-01df06e040e4": "a7230a21a9e90f567dc9ede549a5bb5c09125bacc679e0ae6bac06769194ecbb",
+    "RUN-9fbc2af2caef": "29e30b2918ee3123d672e66adc16e583169a0f56f97082aec72ea4ff3f9cad95",
+    "RUN-328f807f23dd": "236fb92d114fcee0c88c9764c42c53665b9b49559db841d160e36b7b5a5ca1af",
+    "RUN-179c663add97": "ffd500d4c3d04303ac47caced6e134a01f7b5a6c0fecc1952a67453f6c769b4e",
+    "RUN-7ef2c640ceb0": "8d8cb6b6d15fc3db3603abfb504b475220236dd3d1db2962f448612a35c52743"
+  }
+}

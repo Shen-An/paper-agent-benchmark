@@ -1,0 +1,8 @@
+{
+  "incumbentCandidateRef": "cand-3f9a1c2b8e014abc",
+  "testH0MeasurementRef": "measurement-h0",
+  "testHtMeasurementRef": "measurement-ht",
+  "stopReason": "MAX_ROUNDS",
+  "testH0RunId": "RUN-RSI-H0-TEST",
+  "testHtRunId": "RUN-RSI-HT-TEST"
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.contract.rsi-persist-round",
+  "title": "defineContract for rsi.persist-round",
+  "id": "contract.rsi-persist-round",
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["roundNo", "parentCandidateRef", "parentVersion", "parentMeasurementRef", "candidateRef", "roundCandidateVersion", "outcomeKind", "selectorDecisionRef", "selectorAccepted", "targetOk", "diffJson", "candidateValidationRef", "guardDetailCode"],
+    "properties": {
+      "roundNo": { "type": "integer", "minimum": 1 },
+      "parentCandidateRef": { "type": "string" },
+      "parentVersion": { "type": "string" },
+      "parentMeasurementRef": { "type": "string" },
+      "candidateRef": { "type": "string" },
+      "roundCandidateVersion": { "type": "string" },
+      "outcomeKind": { "type": "string", "enum": ["SELECTED", "NO_CHANGE", "GUARD_REJECTED"] },
+      "selectorDecisionRef": { "type": "string", "description": "无 selector 时传空串" },
+      "selectorAccepted": { "type": "boolean" },
+      "targetOk": { "type": "boolean" },
+      "diffJson": { "type": "string" },
+      "candidateValidationRef": { "type": "string", "description": "未跑验证传空串" },
+      "guardDetailCode": { "type": "string", "description": "无则传空串" }
+    }
+  },
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["recorded", "accepted", "selectedRoundNo", "nextIncumbentRef", "nextMeasurementRef", "memoryVersion", "reflectionVersion"],
+    "properties": {
+      "recorded": { "type": "boolean" },
+      "accepted": { "type": "boolean" },
+      "selectedRoundNo": { "type": "integer", "description": "未选过任何候选返回 0 表示 DB NULL" },
+      "nextIncumbentRef": { "type": "string" },
+      "nextMeasurementRef": { "type": "string" },
+      "memoryVersion": { "type": "string", "description": "无版本传空串" },
+      "reflectionVersion": { "type": "string", "description": "无版本传空串" }
+    }
+  }
+}

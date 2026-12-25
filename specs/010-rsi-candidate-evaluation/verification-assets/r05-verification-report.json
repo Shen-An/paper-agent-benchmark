@@ -1,0 +1,324 @@
+{
+  "requirement": "R05 / 010",
+  "startedAt": "2026-12-25T06:52:40Z",
+  "checks": [
+    {
+      "name": "baseline-image-and-s3-reference-present",
+      "ok": true,
+      "detail": {
+        "imageIdMatch": true,
+        "baseReleaseId": "paper-agent@0.5.0-rsi-aa83ca"
+      }
+    },
+    {
+      "name": "H0-baseline-runs-complete-and-fail-deterministically",
+      "ok": true,
+      "detail": {
+        "h0Train": {
+          "status": "COMPLETED",
+          "passRate": 0.0,
+          "oc": {
+            "PASSED": 0,
+            "FAILED": 2,
+            "PENDING_REVIEW": 0,
+            "INFRA_ERROR": 0,
+            "NOT_RUN": 0
+          }
+        },
+        "h0Val": {
+          "status": "COMPLETED",
+          "passRate": 0.0,
+          "oc": {
+            "PASSED": 0,
+            "FAILED": 4,
+            "PENDING_REVIEW": 0,
+            "INFRA_ERROR": 0,
+            "NOT_RUN": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "candidate-upload-201-and-canonical-digest-match",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "resp": {
+          "bundleDigest": "ea00ceb9f00969058e7f7a2e84360f86d62040f238956290c1a73a269b24dcab",
+          "objectKey": "rsi/bundles/ea00ceb9f00969058e7f7a2e84360f86d62040f238956290c1a73a269b24dcab.zip",
+          "sizeBytes": 2993883,
+          "fileCount": 202
+        },
+        "expectedDigest": "ea00ceb9f00969058e7f7a2e84360f86d62040f238956290c1a73a269b24dcab"
+      }
+    },
+    {
+      "name": "candidate-runs-accepted-with-bundleArtifact-manifest",
+      "ok": true,
+      "detail": {
+        "stVal": 202,
+        "stTrain": 202,
+        "bundleArtifact": {
+          "objectKey": "rsi/bundles/ea00ceb9f00969058e7f7a2e84360f86d62040f238956290c1a73a269b24dcab.zip",
+          "sizeBytes": 2993883
+        }
+      }
+    },
+    {
+      "name": "candidate-runs-complete-on-same-image-and-improve-passRate",
+      "ok": true,
+      "detail": {
+        "candVal": {
+          "status": "COMPLETED",
+          "passRate": 1.0,
+          "oc": {
+            "PASSED": 4,
+            "FAILED": 0,
+            "PENDING_REVIEW": 0,
+            "INFRA_ERROR": 0,
+            "NOT_RUN": 0
+          },
+          "bundleDigest": "ea00ceb9f00969058e7f7a2e84360f86d62040f238956290c1a73a269b24dcab",
+          "evalImageDigest": "0483ab2307140e0f0b1738a0bd54e515d4f9c5be4de6c04e6b58b02e307258a4"
+        },
+        "candTrain": {
+          "status": "COMPLETED",
+          "passRate": 1.0,
+          "oc": {
+            "PASSED": 2,
+            "FAILED": 0,
+            "PENDING_REVIEW": 0,
+            "INFRA_ERROR": 0,
+            "NOT_RUN": 0
+          }
+        },
+        "h0BundleDigest": "e7d396ba61f1335fbf1202e2fcc7d9dce2066651c25887a4d69e9412e45e79f3",
+        "h0EvalImageDigest": "0483ab2307140e0f0b1738a0bd54e515d4f9c5be4de6c04e6b58b02e307258a4"
+      }
+    },
+    {
+      "name": "candidate-container-sha256-attribution-matches-and-mount-mode-bind-readonly",
+      "ok": true,
+      "detail": {
+        "parsedAttributionSample": [
+          {
+            "bundleDigest": "ea00ceb9f00969058e7f7a2e84360f86d62040f238956290c1a73a269b24dcab",
+            "evalImageDigest": "0483ab2307140e0f0b1738a0bd54e515d4f9c5be4de6c04e6b58b02e307258a4",
+            "bundleMountMode": "bind-readonly",
+            "paperBehaviorSha256": "8b5ee17655ec53b11fe4bfe34ba16b8307482e18392c8e53ee4318d8776a7b41",
+            "indexJsSha256": "5cc834220c44dc5fe3f46f7367e87e69c2618d6664f10fd5e22a8932ec7f7fa7",
+            "containerPaperBehaviorSha256": "8b5ee17655ec53b11fe4bfe34ba16b8307482e18392c8e53ee4318d8776a7b41"
+          }
+        ],
+        "expectedPaperSha": "8b5ee17655ec53b11fe4bfe34ba16b8307482e18392c8e53ee4318d8776a7b41",
+        "indexJsMatchesBase": true
+      }
+    },
+    {
+      "name": "optimizer-denied-on-RSI_VAL-candidate-run-403",
+      "ok": true,
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "name": "tampered-index-js-upload-rejected-422-target-violation",
+      "ok": true,
+      "detail": {
+        "status": 422,
+        "code": "RSI_TARGET_VIOLATION",
+        "violatedPaths": [
+          "plugins/paper-instructions/index.js"
+        ]
+      }
+    },
+    {
+      "name": "missing-s3-bundle-run-intake-422-BUNDLE_ARTIFACT_MISSING-no-run-row",
+      "ok": true,
+      "detail": {
+        "status": 422,
+        "code": "BUNDLE_ARTIFACT_MISSING",
+        "runsBefore": 4,
+        "runsAfter": 4
+      }
+    },
+    {
+      "name": "unauthorized-skill-modification-rejected-422",
+      "ok": true,
+      "detail": {
+        "status": 422,
+        "code": "RSI_TARGET_VIOLATION",
+        "violatedPaths": [
+          "plugins/paper-instructions/skills/patent-novelty-check/SKILL.md"
+        ]
+      }
+    },
+    {
+      "name": "live-evaluator-bridge-paths-A-B-C-end-to-end",
+      "ok": true,
+      "detail": {
+        "ok": true,
+        "checks": [
+          {
+            "name": "bridge-load-experiment-context",
+            "ok": true,
+            "detail": {
+              "status": 200,
+              "valCount": 4,
+              "trainCount": 2
+            }
+          },
+          {
+            "name": "bridge-pathA-baselineVal-runs-H0-val-with-complete-decidable-coverage",
+            "ok": true,
+            "detail": {
+              "measurementStatus": "succeeded",
+              "coverage": "complete",
+              "successRate": {
+                "definitionRef": "art-95fc0d08bb983fc849554238ac65ae93b7916f4427382e1f7e8d00e8fb3d2929",
+                "status": "available",
+                "value": {
+                  "kind": "scalar",
+                  "value": 0
+                },
+                "source": {
+                  "artifactRef": "art-a9293d198280f5805b3ec702d7c53236b9256695d2ae144413e756bd72de8071",
+                  "pointer": "/successRate"
+                }
+              },
+              "platformRunId": "RUN-925d3a2167e5",
+              "platformPassRate": 0,
+              "bundleDigest": "e7d396ba61f1335fbf1202e2fcc7d9dce2066651c25887a4d69e9412e45e79f3",
+              "baseBundleDigest": "e7d396ba61f1335fbf1202e2fcc7d9dce2066651c25887a4d69e9412e45e79f3"
+            }
+          },
+          {
+            "name": "bridge-baselineVal-artifacts-zero-validation-answer-leak",
+            "ok": true,
+            "detail": {
+              "artifactCount": 18
+            }
+          },
+          {
+            "name": "bridge-pathB-candidate-train-uploads-registers-runs-and-scores-1",
+            "ok": true,
+            "detail": {
+              "measurementStatus": "succeeded",
+              "successRate": {
+                "kind": "scalar",
+                "value": 1
+              },
+              "feedbackAllPresentAndSchemaValid": true,
+              "platformRunId": "RUN-2f00d86403e7",
+              "platformRunPurpose": "RSI_TRAIN",
+              "platformPassRate": 1,
+              "candidateBundleDigest": "4084092b40ec25734d8768b22886556bb970136a95a111e2592422714beeafc0",
+              "evalImageDigestSame": true,
+              "chargeCalls": 2
+            }
+          },
+          {
+            "name": "bridge-pathC-guard-rejected-candidate-failed-measurement-with-zero-platform-runs",
+            "ok": true,
+            "detail": {
+              "measurementStatus": "failed",
+              "coverage": "none",
+              "runsBefore": 6,
+              "runsAfter": 6,
+              "chargeCalls": 0
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "passed": true,
+  "artifacts": {
+    "baseReleaseId": "paper-agent@0.5.0-rsi-aa83ca",
+    "baseBundleDigest": "e7d396ba61f1335fbf1202e2fcc7d9dce2066651c25887a4d69e9412e45e79f3",
+    "evalImageDigest": "0483ab2307140e0f0b1738a0bd54e515d4f9c5be4de6c04e6b58b02e307258a4",
+    "experimentId": "RSI-dfab52658fc0",
+    "h0TrainRun": "RUN-77802acd4857",
+    "h0ValRun": "RUN-436de612a004",
+    "candidateBundleDigest": "ea00ceb9f00969058e7f7a2e84360f86d62040f238956290c1a73a269b24dcab",
+    "candidatePaperBehaviorSha256": "8b5ee17655ec53b11fe4bfe34ba16b8307482e18392c8e53ee4318d8776a7b41",
+    "candValRun": "RUN-70a6169b1828",
+    "candTrainRun": "RUN-08ee57218aa0"
+  },
+  "bridgeLive": {
+    "ok": true,
+    "checks": [
+      {
+        "name": "bridge-load-experiment-context",
+        "ok": true,
+        "detail": {
+          "status": 200,
+          "valCount": 4,
+          "trainCount": 2
+        }
+      },
+      {
+        "name": "bridge-pathA-baselineVal-runs-H0-val-with-complete-decidable-coverage",
+        "ok": true,
+        "detail": {
+          "measurementStatus": "succeeded",
+          "coverage": "complete",
+          "successRate": {
+            "definitionRef": "art-95fc0d08bb983fc849554238ac65ae93b7916f4427382e1f7e8d00e8fb3d2929",
+            "status": "available",
+            "value": {
+              "kind": "scalar",
+              "value": 0
+            },
+            "source": {
+              "artifactRef": "art-a9293d198280f5805b3ec702d7c53236b9256695d2ae144413e756bd72de8071",
+              "pointer": "/successRate"
+            }
+          },
+          "platformRunId": "RUN-925d3a2167e5",
+          "platformPassRate": 0,
+          "bundleDigest": "e7d396ba61f1335fbf1202e2fcc7d9dce2066651c25887a4d69e9412e45e79f3",
+          "baseBundleDigest": "e7d396ba61f1335fbf1202e2fcc7d9dce2066651c25887a4d69e9412e45e79f3"
+        }
+      },
+      {
+        "name": "bridge-baselineVal-artifacts-zero-validation-answer-leak",
+        "ok": true,
+        "detail": {
+          "artifactCount": 18
+        }
+      },
+      {
+        "name": "bridge-pathB-candidate-train-uploads-registers-runs-and-scores-1",
+        "ok": true,
+        "detail": {
+          "measurementStatus": "succeeded",
+          "successRate": {
+            "kind": "scalar",
+            "value": 1
+          },
+          "feedbackAllPresentAndSchemaValid": true,
+          "platformRunId": "RUN-2f00d86403e7",
+          "platformRunPurpose": "RSI_TRAIN",
+          "platformPassRate": 1,
+          "candidateBundleDigest": "4084092b40ec25734d8768b22886556bb970136a95a111e2592422714beeafc0",
+          "evalImageDigestSame": true,
+          "chargeCalls": 2
+        }
+      },
+      {
+        "name": "bridge-pathC-guard-rejected-candidate-failed-measurement-with-zero-platform-runs",
+        "ok": true,
+        "detail": {
+          "measurementStatus": "failed",
+          "coverage": "none",
+          "runsBefore": 6,
+          "runsAfter": 6,
+          "chargeCalls": 0
+        }
+      }
+    ]
+  },
+  "finishedAt": "2026-12-25T06:53:33Z",
+  "bridgeFinishedAt": "2026-12-25T06:55:26Z"
+}

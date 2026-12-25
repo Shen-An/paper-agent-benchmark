@@ -1,0 +1,14 @@
+PASS uc04a-budget-stops-after-two-rounds :: {"executionStatus": "COMPLETED", "rounds": 2, "dbRoundNos": ["1", "2"]}
+PASS uc04a-stop-reason-ITERATION_BUDGET_RESERVE :: {"stopReason": "ITERATION_BUDGET_RESERVE", "resultKeys": ["finalCandidateVersion", "finalizedAt", "hTEqualsH0", "selectedRoundNo", "stopReason", "testDelta", "testH0RunId", "testHtRunId", "testIncomplete", "valDelta", "warning"]}
+PASS uc04a-hard-reserve-preserved :: {"hardReserveTestCases": 8, "caseExecutionLimit": 41}
+PASS uc04a-final-CANDIDATE_READY-COMPLETED :: {"executionStatus": "COMPLETED", "adoptionStatus": "CANDIDATE_READY", "selectedRoundNo": 1}
+PASS uc04a-independent-test-complete-both-sides :: {"testDelta": 75.0, "testIncomplete": false, "testRuns": [["RUN-a21ee01753ee", "RSI_TEST", "0", "paper-agent@0.5.0-rsi-aa83ca", ""], ["RUN-5bf39e7c4f37", "RSI_TEST", "0", "", "cand-a846b6e5d8fee86a"]]}
+PASS uc04c-cancelled-and-stays-cancelled :: {"cancelStatus": 200, "status": "CANCELLED", "statusAfter16s": "CANCELLED"}
+PASS uc04c-no-resume-no-new-rounds-no-active-runs :: {"roundsBefore": "0", "roundsAfter": "0", "activeRunsAfter": "0"}
+PASS uc04c-cancel-idempotent-200 :: {"secondCancelStatus": 200, "executionStatus": "CANCELLED"}
+PASS uc06e-e2-queued-while-e1-runs :: {"e1": "RUNNING", "e2": "QUEUED"}
+PASS uc06e-e2-has-zero-runs-while-queued :: {"e2BenchmarkRunsWhileQueued": "0"}
+PASS uc06e-normal-regression-run-completes :: {"submitStatus": 202, "runId": "RUN-d150d61fbfe4"}
+PASS uc06e-both-experiments-complete-after-queue :: {"e1Status": "COMPLETED", "e2Status": "COMPLETED"}
+PASS uc06e-e2-started-after-e1-finished :: {"e1FinishedAt": "2026-12-25T14:53:09.593057Z", "e2StartedAt": "2026-12-25T14:53:10.099413Z", "e2CreatedAt": "2026-12-25T14:51:53.714655Z"}
+UC04_UC06_OVERALL_PASSED= True

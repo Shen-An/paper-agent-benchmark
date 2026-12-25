@@ -9,6 +9,13 @@ import vm from 'node:vm'
 import { DEFAULT_CONFIG, PLATFORM_PROXY_PREFIX, apply as applyHost, createPlatformProxyHandler, name as hostPluginName, resolvePluginConfig } from '../index.js'
 import { buildClientBundleSource } from '../scripts/build-client.mjs'
 import { INITIAL_RUNS, computeRunMetrics, canSetBaseline, formatSuitePurpose, toUpdateCasePayload } from '../src/client/benchmark-data.js'
+import {
+  filterRegressionRuns,
+  formatRsiBudget,
+  formatRsiTargetScope,
+  isActiveRsiExperiment,
+  normalizeRsiExperiment,
+} from '../src/client/benchmark-console.js'
 import { resolveWorkspaceSample } from '../src/client/workspace-samples.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -311,7 +318,7 @@ function createEventTargetMock() {
   }
 }
 
-function loadClientBundle(reactRuntime, { withDocument = true, testConcat = false, fetchImpl = null, factoryOptions = undefined } = {}) {
+function loadClientBundle(reactRuntime, { withDocument = true, testConcat = false, fetchImpl = null, factoryOptions = undefined, timers = undefined } = {}) {
   const source = readFileSync(CLIENT_BUNDLE, 'utf8')
   const registeredModules = []
   const styleNodes = []
@@ -364,6 +371,7 @@ function loadClientBundle(reactRuntime, { withDocument = true, testConcat = fals
     },
   }
   if (fetchImpl) sandbox.fetch = fetchImpl
+  if (timers) Object.assign(sandbox, timers)
   if (withDocument) {
     sandbox.document = documentMock
   }
@@ -529,7 +537,8 @@ function createPlatformFetchMock() {
       releases: [{ releaseId: 'rel-paper-v1', version: '1.0.0', contractVersion: '1.0', runnable: true, bundleDigest: 'd'.repeat(64), evalImageDigest: 'e'.repeat(64) }] },
   ]
   const runs = new Map()
-  const hooks = { createRun: null, rerun: null, review: null }
+  const rsiExperiments = new Map()
+  const hooks = { createRun: null, rerun: null, review: null, listRuns: null, rsiExperiments: null }
 
   function mockRunView(run, includeResults = true) {
     const cr = run._caseResults || []
@@ -544,7 +553,7 @@ function createPlatformFetchMock() {
       modelId: run.modelId, modelProvider: 'local-openai', modelMode: 'LOCAL_ENDPOINT', revisionLabel: run.revisionLabel,
       revisionStatus: run.revisionStatus, modelFingerprint: run.modelFingerprint || 'f'.repeat(64),
       unpinnedWarning: run.revisionStatus === 'UNPINNED',
-      status: run.status, runPurpose: 'REGRESSION', corpusRev: run.corpusRev || '706a2d4',
+      status: run.status, runPurpose: run.runPurpose || 'REGRESSION', corpusRev: run.corpusRev || '706a2d4',
       comparisonScopeKey: run.comparisonScopeKey || 'cscope1234567890', runtimeProfileDigest: 'r'.repeat(64),
       evaluatorVersionId: 'rules-v1', epoch: run.epoch ?? 1, createdAt: run.createdAt, startedAt: run.startedAt || null, finishedAt: run.finishedAt || null,
       rerunOfRunId: run.rerunOfRunId || null,
@@ -713,12 +722,26 @@ function createPlatformFetchMock() {
       return json(200, { items: [...models.values()] })
     }
     if (path.endsWith('/benchmark-runs') && method === 'GET') {
+      if (hooks.listRuns) return hooks.listRuns(target, runs, mockRunView, json)
       const statusFilter = target.searchParams.get('status')
+      const purposeFilter = target.searchParams.get('runPurpose')
       const items = [...runs.values()]
         .filter((r) => !statusFilter || r.status === statusFilter)
+        .filter((r) => !purposeFilter || (r.runPurpose || 'REGRESSION') === purposeFilter)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
         .map((r) => mockRunView(r, false))
       return json(200, { items, nextCursor: null })
+    }
+    if (path.endsWith('/rsi-experiments') && method === 'GET') {
+      if (hooks.rsiExperiments) return hooks.rsiExperiments(target, rsiExperiments, json)
+      return json(200, { items: [...rsiExperiments.values()], nextCursor: null })
+    }
+    const rsiDetailMatch = path.match(/\/rsi-experiments\/([^/]+)$/)
+    if (rsiDetailMatch && method === 'GET') {
+      const id = decodeURIComponent(rsiDetailMatch[1])
+      const item = rsiExperiments.get(id)
+      if (!item) return json(404, { status: 404, code: 'RSI_EXPERIMENT_NOT_FOUND', detail: 'RSI 实验不存在' })
+      return json(200, item)
     }
     if (path.endsWith('/benchmark-runs') && method === 'POST') {
       const body = JSON.parse(typeof options.body === 'string' ? options.body : Buffer.from(options.body || '').toString('utf8'))
@@ -801,7 +824,7 @@ function createPlatformFetchMock() {
     return json(404, { status: 404, code: 'NOT_FOUND', detail: `unexpected ${method} ${path}` })
   }
 
-  return { fetchMock, requests, cases, suites, models, agents, runs, hooks }
+  return { fetchMock, requests, cases, suites, models, agents, runs, rsiExperiments, hooks }
 }
 
 test('dist/client.js matches src/client/*.js build output and npm pack includes only runtime files', () => {
@@ -1277,8 +1300,22 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   assert.equal(collectNodes(tree, (n) => n.props?.['data-action'] === 'report-set-baseline')[0].props.disabled, true)
   assert.doesNotMatch(collectText(tree), /RUN-24\d\d/)
 
-  // RSI tab: convert FB-301, ignore FB-302, adopt RSI-109 (supersedes RSI-108), rollback RSI-109, start new RSI
+  // RSI tab (009): feedback workflow unchanged; RSI list comes only from the backend API
+  platform.rsiExperiments.set('RSI-000000000001', {
+    id: 'RSI-000000000001',
+    agentKey: 'paper-agent',
+    baseReleaseId: 'rel-paper-v1',
+    targetModelDeploymentId: 'md-model-local',
+    policyId: 'policy.paper-wikiskill',
+    executionStatus: 'QUEUED',
+    adoptionStatus: 'NONE',
+    selectedRoundNo: null,
+    createdAt: '2026-12-25T08:00:00Z',
+    items: [],
+  })
   collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'rsi')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
   tree = reactRuntime.renderTree(bmMain.component)
   collectNodes(tree, (n) => n.props?.['data-fb-convert'] === 'FB-301')[0].props.onClick()
   tree = reactRuntime.renderTree(bmMain.component)
@@ -1289,28 +1326,24 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   tree = reactRuntime.renderTree(bmMain.component)
   assert.match(collectText(tree), /已忽略/)
 
-  collectNodes(tree, (n) => n.props?.['data-rsi-adopt'] === 'RSI-109')[0].props.onClick()
-  tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /已采用候选版本 0\.4\.3-cand2/)
-  assert.match(collectText(tree), /已被替代/)
-
-  const rollbackBtn = collectNodes(tree, (n) => n.props?.['data-rsi-rollback'] === 'RSI-109')[0]
-  rollbackBtn.props.onClick()
-  tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /已回退/)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-adopt']).length, 0, '009 removes fake adopt button')
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-rollback']).length, 0, '009 removes fake rollback button')
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-exp-id'] === 'RSI-000000000001').length, 1)
+  assert.doesNotMatch(collectText(tree), /RSI-108|RSI-109|RSI-110/, 'seedDemoData must never inject fake RSI experiments')
 
   const startRsiBtn = collectNodes(tree, (n) => n.props?.['data-action'] === 'start-rsi')[0]
   startRsiBtn.props.onClick()
   tree = reactRuntime.renderTree(bmMain.component)
-  assert.match(collectText(tree), /RSI-110/)
+  assert.match(collectText(tree), /POST \/api\/v1\/admin\/rsi-experiments/)
+  assert.equal(platform.rsiExperiments.size, 1, 'info modal must not create any local fake experiment')
 
   // Unmount & remount Benchmark panel (simulating sidebar switch) -> sessionStore preserves state!
   reactRuntime.unmountTree()
   tree = reactRuntime.renderTree(bmMain.component)
-  await new Promise((resolve) => setTimeout(resolve, 0))
+  await flushPromises()
   tree = reactRuntime.renderTree(bmMain.component)
   assert.equal(tree.props['data-active-tab'], 'rsi', 'active tab must persist across sidebar panel switch')
-  assert.match(collectText(tree), /RSI-110/, 'session state must persist across sidebar panel switch')
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-exp-id'] === 'RSI-000000000001').length, 1, 'real RSI list is restored from backend')
   assert.equal(platform.cases.get('C-1039@v1').status, 'APPROVED', 'approved case must remain persisted in the platform mock')
 
   reactRuntime.unmountTree()
@@ -1754,4 +1787,431 @@ test('cancel and rerun buttons follow run status and surface rerun dependency fa
   assert.match(collectText(toast), /md-model-local/)
   reactRuntime.unmountTree()
   instance.disposeAll()
+})
+
+function createFakeIntervals() {
+  const entries = new Map()
+  let seq = 1
+  return {
+    setInterval(fn, ms) {
+      const id = seq++
+      entries.set(id, { fn, ms })
+      return id
+    },
+    clearInterval(id) { entries.delete(id) },
+    active() { return entries.size },
+    intervals() { return [...entries.values()] },
+    tick() { for (const entry of [...entries.values()]) entry.fn() },
+  }
+}
+
+test('host platform proxy forwards /rsi-experiments to admin API and blocks traversal/internal escapes', async () => {
+  const calls = []
+  const handler = createPlatformProxyHandler(
+    { platformBaseUrl: 'http://127.0.0.1:18080', devAdminUser: 'admin', devAdminRole: 'ADMIN' },
+    {
+      fetchImpl: async (url, options) => {
+        calls.push({ url, options })
+        return { status: 200, headers: { get: () => 'application/json' }, async arrayBuffer() { return new TextEncoder().encode('{"items":[]}').buffer } }
+      },
+    },
+  )
+  const makeReq = (url, method = 'GET', body = '') => ({
+    url, method, headers: { 'content-type': 'application/json' },
+    async *[Symbol.asyncIterator]() { if (body) yield Buffer.from(body) },
+  })
+  const makeRes = () => ({ status: 0, headers: {}, body: '', writeHead(s, h) { this.status = s; this.headers = h || {} }, end(b) { this.body = b ? Buffer.from(b).toString('utf8') : '' } })
+  const webCtx = { get: () => ({ requestRejection: () => undefined }) }
+
+  const listRes = makeRes()
+  await handler(makeReq('/paper-agent-platform/rsi-experiments?limit=50&agentKey=paper-agent'), listRes, webCtx)
+  assert.equal(listRes.status, 200)
+  assert.equal(calls[0].url, 'http://127.0.0.1:18080/api/v1/admin/rsi-experiments?limit=50&agentKey=paper-agent')
+  assert.equal(calls[0].options.headers['X-Paper-Agent-Role'], 'ADMIN')
+
+  const detailRes = makeRes()
+  await handler(makeReq('/paper-agent-platform/rsi-experiments/RSI-000000000001'), detailRes, webCtx)
+  assert.equal(detailRes.status, 200)
+  assert.equal(calls[1].url, 'http://127.0.0.1:18080/api/v1/admin/rsi-experiments/RSI-000000000001')
+
+  const cancelRes = makeRes()
+  await handler(makeReq('/paper-agent-platform/rsi-experiments/RSI-000000000001/cancel', 'POST', '{"reason":"test"}'), cancelRes, webCtx)
+  assert.equal(cancelRes.status, 200)
+  assert.equal(calls[2].url, 'http://127.0.0.1:18080/api/v1/admin/rsi-experiments/RSI-000000000001/cancel')
+
+  for (const bad of [
+    '/paper-agent-platform/rsi-experiments/..%2fbenchmark-runs',
+    '/paper-agent-platform/rsi-experiments/%2e%2e%2fbenchmark-runs',
+    '/paper-agent-platform/rsi-experiments/%2e%2e/internal/v1/rsi/experiments',
+    '/paper-agent-platform/rsi-experiments/..%5c..%5cinternal%5cv1%5crsi',
+    '/paper-agent-platform/rsi-experiments/..\\\\..\\\\internal',
+    '/paper-agent-platform/internal/v1/rsi/experiments',
+    '/paper-agent-platform/internal/v1/rsi/queue',
+    '/paper-agent-platform/../internal/v1/rsi/queue',
+  ]) {
+    const r = makeRes()
+    await handler(makeReq(bad, 'POST', '{}'), r, webCtx)
+    assert.equal(r.status, 404, `${bad} must be rejected with 404`)
+  }
+  assert.equal(calls.length, 3, 'only whitelisted admin paths may reach the platform')
+})
+
+test('filterRegressionRuns and normalizeRsiExperiment enforce 009 regression-only list and snake/camel tolerance', () => {
+  const sample = [
+    { runId: 'R-legacy' },
+    { runId: 'R-reg', runPurpose: 'REGRESSION' },
+    { runId: 'R-empty', runPurpose: '' },
+    { runId: 'R-train', runPurpose: 'RSI_TRAIN' },
+    { runId: 'R-val', runPurpose: 'RSI_VAL' },
+    { runId: 'R-test', runPurpose: 'RSI_TEST' },
+    { runId: 'R-bogus', runPurpose: 'SOMETHING_ELSE' },
+  ]
+  assert.deepEqual(filterRegressionRuns(sample).map((r) => r.runId), ['R-legacy', 'R-reg', 'R-empty'])
+  assert.equal(filterRegressionRuns([undefined, null]).length, 0)
+  assert.deepEqual(filterRegressionRuns(undefined), [])
+
+  const snake = {
+    id: 'RSI-abc123def456',
+    agent_key: 'paper-agent',
+    base_release_id: 'rel-paper-v1',
+    target_model_deployment_id: 'md-model-local',
+    policy_id: 'policy.paper-wikiskill',
+    execution_status: 'RUNNING',
+    adoption_status: 'NONE',
+    selected_round_no: null,
+    train_suite_id: 'SV-TRAIN-1',
+    val_suite_id: 'SV-VAL-1',
+    test_suite_id: 'SV-TEST-1',
+    target_scope: '{"prompt":true,"skills":["citation-check","table-check"]}',
+    budget: '{"maxRounds":2,"caseExecutionLimit":32,"hardReserveTestCases":8,"minRequiredCaseExecutions":32}',
+    rounds: [{
+      round_no: 1, status: 'RUNNING', candidate_version: 'cand-r1',
+      selector_reason: 'baseline accepted',
+      selector_reason_code: 'BASELINE_ACCEPTED',
+    }],
+    created_at: '2026-12-25T09:00:00Z',
+  }
+  const exp = normalizeRsiExperiment(snake)
+  assert.equal(exp.id, 'RSI-abc123def456')
+  assert.equal(exp.policyId, 'policy.paper-wikiskill')
+  assert.equal(exp.baseReleaseId, 'rel-paper-v1')
+  assert.equal(exp.targetModelDeploymentId, 'md-model-local')
+  assert.equal(exp.executionStatus, 'RUNNING')
+  assert.equal(exp.adoptionStatus, 'NONE')
+  assert.equal(exp.selectedRoundNo, null)
+  assert.equal(exp.trainSuiteId, 'SV-TRAIN-1')
+  assert.equal(exp.valSuiteId, 'SV-VAL-1')
+  assert.equal(exp.testSuiteId, 'SV-TEST-1')
+  assert.deepEqual(exp.targetScope, { prompt: true, skills: ['citation-check', 'table-check'] })
+  assert.equal(exp.budget.hardReserveTestCases, 8)
+  assert.equal(exp.rounds.length, 1)
+  assert.equal(exp.rounds[0].roundNo, 1)
+  assert.equal(exp.rounds[0].candidateVersion, 'cand-r1')
+  assert.equal(exp.rounds[0].selectorReason, 'baseline accepted')
+  assert.equal(exp.createdAt, '2026-12-25T09:00:00Z')
+  assert.equal(isActiveRsiExperiment(exp), true)
+  assert.match(formatRsiTargetScope(exp.targetScope), /prompt=true/)
+  assert.match(formatRsiTargetScope(exp.targetScope), /citation-check, table-check/)
+  assert.match(formatRsiBudget(exp.budget), /maxRounds=2/)
+  assert.match(formatRsiBudget(exp.budget), /hardReserveTestCases=8/)
+
+  const camel = normalizeRsiExperiment({
+    experimentId: 'RSI-111111111111', baseReleaseId: 'rel-2', targetModelDeploymentId: 'md-2',
+    executionStatus: 'COMPLETED', adoptionStatus: 'NONE', selectedRoundNo: 2,
+    targetScope: { prompt: false, skills: [] }, budget: { maxRounds: 3 }, rounds: [],
+  })
+  assert.equal(camel.id, 'RSI-111111111111')
+  assert.equal(camel.selectedRoundNo, 2)
+  assert.equal(isActiveRsiExperiment(camel), false)
+  assert.deepEqual(camel.rounds, [])
+  assert.equal(formatRsiTargetScope(camel.targetScope), 'prompt=false')
+
+  const empty = normalizeRsiExperiment(null)
+  assert.equal(empty.id, '')
+  assert.equal(empty.selectedRoundNo, null)
+  assert.deepEqual(empty.rounds, [])
+  assert.equal('expId' in empty, false, 'no fake expId fields')
+  assert.equal('candidateVersion' in empty, false, 'no fake candidateVersion fields')
+})
+
+test('RSI tab uses real backend data only, shows backend errors, renders read-only detail, and polls with cleanup', async () => {
+  const reactRuntime = createMockReact()
+  const platform = createPlatformFetchMock()
+  const timers = createFakeIntervals()
+  // seedDemoData=true still must not show INITIAL_RSI_EXPERIMENTS
+  const { pluginExports } = loadClientBundle(reactRuntime, {
+    withDocument: false, fetchImpl: platform.fetchMock, factoryOptions: { seedDemoData: true }, timers,
+  })
+  const instance = createFakeCtx()
+  pluginExports.apply(instance.ctx)
+  const bmMain = instance.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+
+  const switchTab = async (tab) => {
+    collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === tab)[0].props.onClick()
+    tree = reactRuntime.renderTree(bmMain.component)
+    await flushPromises()
+    tree = reactRuntime.renderTree(bmMain.component)
+  }
+  const countRsiRequests = () => platform.requests.filter((r) => r.url.includes('/rsi-experiments')).length
+
+  await switchTab('rsi')
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-testid'] === 'rsi-empty').length, 1)
+  assert.doesNotMatch(collectText(tree), /RSI-108|RSI-109/)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-adopt']).length, 0)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-rollback']).length, 0)
+
+  // Backend error -> code + detail shown, list stays empty (never falls back to fake data)
+  platform.hooks.rsiExperiments = () => ({
+    ok: false, status: 422, headers: { get: () => 'application/problem+json' },
+    async text() { return JSON.stringify({ status: 422, code: 'RSI_EXPERIMENT_FILTER_INVALID', detail: '非法状态枚举' }) },
+    async arrayBuffer() { return new TextEncoder().encode('{}').buffer },
+  })
+  await switchTab('overview')
+  await switchTab('rsi')
+  const errNode = collectNodes(tree, (n) => n.props?.['data-testid'] === 'rsi-error')[0]
+  assert.ok(errNode, 'backend error must be shown in RSI tab')
+  assert.match(collectText(errNode), /RSI_EXPERIMENT_FILTER_INVALID/)
+  assert.match(collectText(errNode), /非法状态枚举/)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-testid'] === 'rsi-empty').length, 1)
+  platform.hooks.rsiExperiments = null
+
+  const runningExp = {
+    id: 'RSI-0000000000aa',
+    agentKey: 'paper-agent',
+    baseReleaseId: 'rel-paper-v1',
+    targetModelDeploymentId: 'md-model-local',
+    policyId: 'policy.paper-wikiskill',
+    executionStatus: 'RUNNING',
+    adoptionStatus: 'NONE',
+    selectedRoundNo: null,
+    trainSuiteId: 'SV-TRAIN-1',
+    valSuiteId: 'SV-VAL-1',
+    testSuiteId: 'SV-TEST-1',
+    targetScope: { prompt: true, skills: ['citation-check'] },
+    budget: { maxRounds: 2, caseExecutionLimit: 32, hardReserveTestCases: 8, minRequiredCaseExecutions: 32 },
+    rounds: [{ roundNo: 1, status: 'RUNNING', candidateVersion: 'cand-r1', selectorReason: '选择器待判定' }],
+    createdAt: '2026-12-25T09:00:00Z',
+  }
+  const cancelledExp = {
+    id: 'RSI-0000000000bb',
+    baseReleaseId: 'rel-paper-v1',
+    targetModelDeploymentId: 'md-model-local',
+    policyId: 'policy.custom',
+    execution_status: 'CANCELLED',
+    adoption_status: 'NONE',
+    selected_round_no: null,
+    train_suite_id: 'SV-TRAIN-2',
+    val_suite_id: 'SV-VAL-2',
+    test_suite_id: 'SV-TEST-2',
+    created_at: '2026-12-25T08:00:00Z',
+  }
+  platform.rsiExperiments.set(runningExp.id, runningExp)
+  platform.rsiExperiments.set(cancelledExp.id, cancelledExp)
+  await switchTab('overview')
+  await switchTab('rsi')
+
+  assert.equal(collectNodes(tree, (n) => typeof n.props?.['data-rsi-exp-id'] === 'string').length, 2)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-execution-status'] === 'RUNNING').length, 1)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-execution-status'] === 'CANCELLED').length, 1)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-adoption-status'] === 'NONE').length, 2)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-selected-round'] === '—').length, 2)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-testid'] === 'rsi-polling-indicator').length, 1)
+  assert.equal(timers.active(), 1, 'non-terminal RSI experiment must start 3s polling')
+  assert.equal(timers.intervals()[0].ms, 3000)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-adopt']).length, 0)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-rollback']).length, 0)
+
+  // 3s polling refreshes list
+  const beforeTick = countRsiRequests()
+  timers.tick()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.ok(countRsiRequests() >= beforeTick + 1, 'polling must refresh RSI experiments')
+
+  // Detail modal: read-only fields + rounds table + no adopt/rollback buttons
+  collectNodes(tree, (n) => n.props?.['data-rsi-detail'] === runningExp.id)[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.ok(platform.requests.some((r) => r.url.includes('/paper-agent-platform/rsi-experiments/' + runningExp.id)), 'detail must load real backend experiment')
+  const detailBody = collectNodes(tree, (n) => n.props?.['data-testid'] === 'rsi-detail-body')[0]
+  assert.ok(detailBody, 'read-only detail body must render')
+  const detailText = collectText(detailBody)
+  for (const expected of [
+    runningExp.id, 'policy.paper-wikiskill', 'rel-paper-v1', 'md-model-local',
+    'SV-TRAIN-1', 'SV-VAL-1', 'SV-TEST-1', 'citation-check',
+    'maxRounds=2', 'caseExecutionLimit=32', 'hardReserveTestCases=8',
+    'RUNNING', 'NONE', '尚未有候选晋级', '2026-12-25T09:00:00Z',
+    'cand-r1', '选择器待判定',
+  ]) {
+    assert.ok(detailText.includes(expected), 'detail must show ' + expected)
+  }
+  assert.equal(collectNodes(tree, (n) => collectText(n).trim() === '采用候选').filter((n) => n.type === 'button').length, 0)
+  assert.equal(collectNodes(tree, (n) => collectText(n).trim() === '回退基线').filter((n) => n.type === 'button').length, 0)
+
+  // Tab switch and unmount clear the polling timer
+  await switchTab('overview')
+  assert.equal(timers.active(), 0, 'leaving RSI tab must clear polling timer')
+  await switchTab('rsi')
+  assert.equal(timers.active(), 1)
+  reactRuntime.unmountTree()
+  assert.equal(timers.active(), 0, 'unmount must clear polling timer')
+  instance.disposeAll()
+})
+
+test('runs tab requests runPurpose=REGRESSION and defensively filters mixed RSI runs', async () => {
+  const reactRuntime = createMockReact()
+  const platform = createPlatformFetchMock()
+  platform.runs.set('RUN-REG-1', {
+    runId: 'RUN-REG-1', agentKey: 'paper-agent', agentReleaseId: 'rel-paper-v1', agentVersion: '1.0.0',
+    benchmarkSuiteId: 'SV-2026.12-03', modelDeploymentId: 'md-model-local', modelLabel: '本地冻结模型甲', modelId: 'frozen-a',
+    revisionLabel: 'rev-1', revisionStatus: 'PINNED', status: 'COMPLETED', createdAt: '2026-12-24T07:00:00Z', _caseResults: [],
+  })
+  for (const [id, purpose] of [['RUN-RSI-TRAIN', 'RSI_TRAIN'], ['RUN-RSI-VAL', 'RSI_VAL'], ['RUN-RSI-TEST', 'RSI_TEST']]) {
+    platform.runs.set(id, {
+      runId: id, agentKey: 'paper-agent', agentReleaseId: 'rel-paper-v1', agentVersion: '1.0.0',
+      benchmarkSuiteId: 'SV-2026.12-03', modelDeploymentId: 'md-model-local', modelLabel: '本地冻结模型甲', modelId: 'frozen-a',
+      revisionLabel: 'rev-1', revisionStatus: 'PINNED', status: 'RUNNING', runPurpose: purpose,
+      createdAt: '2026-12-24T07:00:00Z', _caseResults: [],
+    })
+  }
+  // Simulate a backend that ignores runPurpose so the frontend defensive filter is exercised.
+  platform.hooks.listRuns = (target, runs, mockRunView, json) => json(200, {
+    items: [...runs.values()].map((r) => mockRunView(r, false)),
+    nextCursor: null,
+  })
+  const { pluginExports } = loadClientBundle(reactRuntime, { withDocument: false, fetchImpl: platform.fetchMock })
+  const instance = createFakeCtx()
+  pluginExports.apply(instance.ctx)
+  const bmMain = instance.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'runs')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+
+  assert.ok(platform.requests.some((r) => r.url === '/paper-agent-platform/benchmark-runs?limit=200&runPurpose=REGRESSION'),
+    'runs list must request runPurpose=REGRESSION')
+  const opened = collectNodes(tree, (n) => typeof n.props?.['data-run-open'] === 'string').map((n) => n.props['data-run-open'])
+  assert.deepEqual(opened, ['RUN-REG-1'], 'RSI_* runs must never be rendered in the regression run list')
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-testid'] === 'runs-polling-indicator').length, 0,
+    'running RSI_* runs must not trigger regression polling')
+
+  // Legacy mock run objects with no runPurpose survive via adaptPlatformRun -> REGRESSION
+  platform.hooks.listRuns = (target, runs, mockRunView, json) => {
+    const row = mockRunView(runs.get('RUN-REG-1'), false)
+    delete row.runPurpose
+    return json(200, { items: [row], nextCursor: null })
+  }
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'overview')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'runs')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.deepEqual(collectNodes(tree, (n) => typeof n.props?.['data-run-open'] === 'string').map((n) => n.props['data-run-open']), ['RUN-REG-1'])
+
+  reactRuntime.unmountTree()
+  instance.disposeAll()
+})
+
+async function openRsiDetailInHarness(exp) {
+  const reactRuntime = createMockReact()
+  const platform = createPlatformFetchMock()
+  platform.rsiExperiments.set(exp.id, exp)
+  const { pluginExports } = loadClientBundle(reactRuntime, {
+    withDocument: false, fetchImpl: platform.fetchMock, factoryOptions: {},
+  })
+  const instance = createFakeCtx()
+  pluginExports.apply(instance.ctx)
+  const bmMain = instance.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'rsi')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-rsi-detail'] === exp.id)[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const detailBody = collectNodes(tree, (n) => n.props?.['data-testid'] === 'rsi-detail-body')[0]
+  return { tree, detailBody, text: collectText(detailBody) }
+}
+
+test('R06 RSI detail renders R1 accept and R2 regression rejection, four checks and candidate-not-adopted state', async () => {
+  const exp = {
+    id: 'RSI-r06accept01', policyId: 'policy.paper-wikiskill', baseReleaseId: 'rel-paper-base',
+    targetModelDeploymentId: 'md-model-local', trainSuiteId: 'SV-T', valSuiteId: 'SV-V', testSuiteId: 'SV-S',
+    targetScope: { prompt: true, skills: [] }, budget: { maxRounds: 2, caseExecutionLimit: 64, hardReserveTestCases: 8 },
+    usage: { usedCaseExecutions: 40 },
+    executionStatus: 'COMPLETED', adoptionStatus: 'CANDIDATE_READY', selectedRoundNo: 1,
+    selectedCandidate: { roundNo: 1, version: 'cand-r1' },
+    rounds: [
+      { roundNo: 1, status: 'COMPLETED', parentVersion: 'paper-agent@1.0.0', candidateVersion: 'cand-r1',
+        candidateDiff: [{ path: 'plugins/paper-instructions/prompts/paper-behavior.md', change: 'modify', summary: 'modify +42 bytes' }],
+        selectorReason: JSON.stringify({ version: 1, comparable: true, coverageNotDecreased: true, zeroRegression: true, passRateImproved: true, accepted: true, reasonCode: 'ACCEPTED', executed: true }),
+        selectorReasonCode: 'ACCEPTED', memoryVersion: 'mem-111', reflectionVersion: 'ref-111' },
+      { roundNo: 2, status: 'COMPLETED', parentVersion: 'cand-r1', candidateVersion: 'cand-r2',
+        candidateDiff: [{ path: 'plugins/paper-instructions/prompts/paper-behavior.md', change: 'modify', summary: 'modify +30 bytes' }],
+        selectorReason: JSON.stringify({ version: 1, comparable: true, coverageNotDecreased: true, zeroRegression: false, passRateImproved: true, accepted: false, reasonCode: 'REGRESSION_ON_PASSED_CASES', executed: true }),
+        selectorReasonCode: 'REGRESSION_ON_PASSED_CASES', memoryVersion: 'mem-222', reflectionVersion: 'ref-222' },
+    ],
+    independentTest: {
+      h0: { runId: 'RUN-H0', status: 'COMPLETED', passRate: 0.5, coverageRate: 1, outcomeCounts: { PASSED: 2, FAILED: 2 } },
+      ht: { runId: 'RUN-HT', status: 'COMPLETED', passRate: 0.75, coverageRate: 1, outcomeCounts: { PASSED: 3, FAILED: 1 } },
+      hTEqualsH0: false, selectedRoundNo: 1, testDelta: 25.0, valDelta: 25.0, testIncomplete: false,
+      cases: [{ benchmarkCaseId: 'C-S-1', caseKey: 'c-s-1', h0Verdict: 'FAILED', htVerdict: 'PASSED', change: 'improved' }],
+    },
+  }
+  const { tree, text } = await openRsiDetailInHarness(exp)
+  for (const expected of ['ACCEPTED', 'REGRESSION_ON_PASSED_CASES', '晋级', '保留父版本', 'zeroRegression ✗', 'paper-behavior.md', '+25.00 pt', '候选待审批（未上线）', 'mem-222', 'ref-222', '候选采用', 'R21']) {
+    assert.ok(text.includes(expected), 'missing ' + expected)
+  }
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-rsi-adopt'] || n.props?.['data-rsi-rollback']).length, 0)
+  assert.equal(collectNodes(tree, (n) => n.type === 'button' && ['采用候选', '回退基线', '采用', '回退'].includes(collectText(n).trim())).length, 0)
+})
+
+test('R06 RSI detail flags COMPLETED_INCOMPLETE_TEST warning and never formats null testDelta as 0.00', async () => {
+  const exp = {
+    id: 'RSI-r06incomplete', policyId: 'policy.paper-wikiskill', baseReleaseId: 'rel-paper-base',
+    targetModelDeploymentId: 'md-model-local', trainSuiteId: 'SV-T', valSuiteId: 'SV-V', testSuiteId: 'SV-S',
+    targetScope: { prompt: true, skills: [] }, budget: { maxRounds: 2 },
+    executionStatus: 'COMPLETED_INCOMPLETE_TEST', adoptionStatus: 'NONE', selectedRoundNo: null, rounds: [],
+    independentTest: {
+      h0: { runId: 'RUN-H0', status: 'COMPLETED', passRate: 0.5, coverageRate: 1 },
+      ht: { runId: 'RUN-HT', status: 'CANCELLED', passRate: null, coverageRate: null },
+      hTEqualsH0: false, selectedRoundNo: null, testDelta: null, testIncomplete: true, warning: '独立测试验证未完成（含 PENDING_REVIEW 或未完成运行）',
+    },
+  }
+  const { detailBody, text } = await openRsiDetailInHarness(exp)
+  assert.ok(text.includes('独立测试验证未完成'), 'warning banner must show')
+  assert.ok(text.includes('未完成'), 'delta must show 未完成')
+  const deltaNode = collectNodes(detailBody, (n) => n.props?.['data-testid'] === 'rsi-detail-test-delta')[0]
+  assert.equal(collectText(deltaNode), '未完成')
+})
+
+test('R06 RSI detail shows H_T equals H_0 and 0.00 pt when no round is selected', async () => {
+  const exp = {
+    id: 'RSI-r06h0h0', policyId: 'policy.paper-wikiskill', baseReleaseId: 'rel-paper-base',
+    targetModelDeploymentId: 'md-model-local', trainSuiteId: 'SV-T', valSuiteId: 'SV-V', testSuiteId: 'SV-S',
+    targetScope: { prompt: true, skills: [] }, budget: { maxRounds: 2 },
+    executionStatus: 'COMPLETED', adoptionStatus: 'CANDIDATE_READY', selectedRoundNo: null,
+    rounds: [{ roundNo: 1, status: 'COMPLETED', parentVersion: 'paper-agent@1.0.0', candidateVersion: 'paper-agent@1.0.0', selectorReason: { version: 1, comparable: true, coverageNotDecreased: true, zeroRegression: true, passRateImproved: false, accepted: false, reasonCode: 'PASS_RATE_NOT_IMPROVED' }, selectorReasonCode: 'PASS_RATE_NOT_IMPROVED' }],
+    independentTest: {
+      h0: { runId: 'RUN-SAME', status: 'COMPLETED', passRate: 0.75, coverageRate: 1 },
+      ht: { runId: 'RUN-SAME', status: 'COMPLETED', passRate: 0.75, coverageRate: 1 },
+      hTEqualsH0: true, selectedRoundNo: null, finalCandidateVersion: 'paper-agent@1.0.0', testDelta: 0, testIncomplete: false,
+    },
+  }
+  const { text } = await openRsiDetailInHarness(exp)
+  assert.ok(text.includes('H_T 等于初始基线 H_0'), 'hint must show')
+  assert.ok(text.includes('0.00 pt'), '0.00 pt must show')
+  assert.ok(text.includes('（无改动）'), 'equal parent/candidate annotated')
 })

@@ -1,0 +1,136 @@
+{
+  "requirement": "R06 / 011",
+  "startedAt": "2026-12-25T08:08:22Z",
+  "checks": [
+    {
+      "name": "platform-R06-endpoints-deployed",
+      "ok": true,
+      "detail": {
+        "base": "http://127.0.0.1:18080"
+      }
+    },
+    {
+      "name": "model-stub-regression-route-configured",
+      "ok": true,
+      "detail": {
+        "mode": "r1-accept-r2-regress"
+      }
+    },
+    {
+      "name": "rsi-runner-supervisor-running",
+      "ok": true,
+      "detail": {
+        "pid": 884624,
+        "optimizerPid": 884623,
+        "workRoot": "/tmp/rsi-runner-e2e-work"
+      }
+    },
+    {
+      "name": "UC03-two-rounds-R1-accept-R2-regression-rejected",
+      "ok": true,
+      "detail": {
+        "rounds": 2,
+        "codes": [
+          "ACCEPTED",
+          "REGRESSION_ON_PASSED_CASES"
+        ],
+        "selectedRoundNo": 1,
+        "executionStatus": "COMPLETED",
+        "adoptionStatus": "CANDIDATE_READY",
+        "seen": [
+          "COMPLETED",
+          "INDEPENDENT_TESTING",
+          "QUEUED",
+          "RUNNING"
+        ],
+        "roundPaths": [
+          [
+            "plugins/paper-instructions/prompts/paper-behavior.md"
+          ],
+          [
+            "plugins/paper-instructions/prompts/paper-behavior.md"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "UC03-independent-test-completed-with-real-testDelta",
+      "ok": true,
+      "detail": {
+        "testDelta": 50.0,
+        "valDelta": 50.0,
+        "h0RunId": "RUN-0c548055c922",
+        "htRunId": "RUN-6dc391a93e15",
+        "casesCount": 4,
+        "selectionChecks": [
+          "mem-initial",
+          "mem-initial"
+        ]
+      }
+    },
+    {
+      "name": "R21-adoption-boundary-not-crossed",
+      "ok": true,
+      "detail": {
+        "adopted_by/adopted_at": "NULL\tNULL"
+      }
+    },
+    {
+      "name": "UC06-scenario-D-no-promotion-H_T-equals-H_0",
+      "ok": true,
+      "detail": {
+        "rounds": 2,
+        "codes": [
+          "NO_EFFECTIVE_CHANGE",
+          "PASS_RATE_NOT_IMPROVED"
+        ],
+        "selectedRoundNo": null,
+        "hTEqualsH0": true,
+        "testDelta": 0.0,
+        "h0RunId": "RUN-7d7a0a9b918a",
+        "htRunId": "RUN-7d7a0a9b918a",
+        "seen": [
+          "COMPLETED",
+          "INDEPENDENT_TESTING",
+          "QUEUED",
+          "RUNNING"
+        ]
+      }
+    },
+    {
+      "name": "UC04-scenario-B-incomplete-test-warning-and-null-delta",
+      "ok": true,
+      "detail": {
+        "executionStatus": "COMPLETED_INCOMPLETE_TEST",
+        "adoptionStatus": "NONE",
+        "testIncomplete": true,
+        "testDelta": null,
+        "warning": "独立测试验证未完成：H_0 与 H_T 的独立测试未全部完整完成，不计算 testDelta",
+        "seen": [
+          "COMPLETED_INCOMPLETE_TEST",
+          "INDEPENDENT_TESTING",
+          "QUEUED",
+          "RUNNING"
+        ]
+      }
+    },
+    {
+      "name": "frozen-target-model-used-throughout-all-rounds",
+      "ok": true,
+      "detail": {
+        "distinctModelDeployments": [
+          "md-r06-probe-9eafb6",
+          "md-r06-probe-9bcbc9",
+          "md-r06-probe-528c46"
+        ]
+      }
+    }
+  ],
+  "passed": true,
+  "artifacts": {
+    "uc03ExperimentId": "RSI-3a310b9b2b99",
+    "ucdExperimentId": "RSI-3895746f6940",
+    "ucbExperimentId": "RSI-0240f6b8966b"
+  },
+  "finishedAt": "2026-12-25T08:12:20Z"
+}

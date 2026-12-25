@@ -1,0 +1,6 @@
+PASS uc04a-budget-stops-after-two-rounds :: {"executionStatus": "COMPLETED", "rounds": 2, "dbRoundNos": ["1", "2"]}
+PASS uc04a-stop-reason-ITERATION_BUDGET_RESERVE :: {"stopReason": "ITERATION_BUDGET_RESERVE", "resultKeys": ["finalCandidateVersion", "finalizedAt", "hTEqualsH0", "selectedRoundNo", "stopReason", "testDelta", "testH0RunId", "testHtRunId", "testIncomplete", "valDelta", "warning"]}
+PASS uc04a-hard-reserve-preserved :: {"hardReserveTestCases": 8, "caseExecutionLimit": 41}
+PASS uc04a-final-CANDIDATE_READY-COMPLETED :: {"executionStatus": "COMPLETED", "adoptionStatus": "CANDIDATE_READY", "selectedRoundNo": 1}
+PASS uc04a-independent-test-complete-both-sides :: {"testDelta": 75.0, "testIncomplete": false, "testRuns": [["RUN-771f7a1e9ce0", "RSI_TEST", "0", "paper-agent@0.5.0-rsi-aa83ca", ""], ["RUN-89a01898e8e3", "RSI_TEST", "0", "", "cand-a846b6e5d8fee86a"]]}
+UC04_UC06_OVERALL_PASSED= True

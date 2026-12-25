@@ -375,6 +375,7 @@ RSI 离线实验的配置、执行状态与采用状态。`execution_status` 对
 - `target_model_deployment_id`、`runtime_profile_digest`、`evaluator_version`、`created_by` 必填；`train_suite_id`、`val_suite_id`、`test_suite_id` 必须属于对应用途，且逻辑 `case_key` 在三集合中互斥。
 - `selected_round_no` 非空时必须指向本实验存在的 `rsi_rounds` 行；对外返回 `candidateVersion`、最终 `selectorReason` 和 `rounds` 时从该轮/轮次集合派生，不接受调用方单独写入。
 - `valDelta`、`testDelta` 由初始基线和最终候选在同一评测集内的运行结果计算；计算口径固定为百分点差值（`+6.80`）。如果独立测试中途失败，差值返回 `null` 并显示“未完成”，不得复用上一轮数值。人工复核导致结果变化时，实时查询值随最新 `verdict` 更新；如已展示过选择当时的值，只能读取明确标注的 snapshot，不得把 snapshot 写回实时字段。
+- R06 起 `GET /api/v1/admin/rsi-experiments/{id}` 实时派生 `baselineValidation`、`rounds[i].valComparison`/`trainRun`、`independentTest`（`h0`/`ht`/`testDelta`/`valDelta`/`testIncomplete`/`warning`/`cases`/`hTEqualsH0`）与 `usage.usedCaseExecutions`；`test_h0`/`test_ht` 由 `benchmark_runs` 的 `run_purpose='RSI_TEST'` + `rsi_experiment_id` + 候选归属派生，`testDelta` 为百分点差值保留 2 位小数；`testIncomplete=true` 时 `testDelta` 严格为 `null`。`finalize` 在 `INDEPENDENT_TESTING`（或带 `allowFromRunning=true` 的 `RUNNING` 补救路径）下写入终态：测试完整完成 → `COMPLETED` + `CANDIDATE_READY`；测试不完整 → `COMPLETED_INCOMPLETE_TEST` + `NONE`；预算耗尽 → `BUDGET_EXHAUSTED` + `NONE`。内部 `GET /internal/v1/rsi/experiments/{id}` 额外返回只读 `rounds`（供执行器按 `candidate_version` 复用预登记行），不向优化器角色暴露。
 - 采用候选时：在 `agent_releases` 中登记候选版本（如尚未存在），更新 `agents.active_release_id`，将本次 `adoption_status` 置为 `ADOPTED`，同一 Agent 之前处于 `ADOPTED` 的实验改为 `SUPERSEDED`，并写入 `adopted_by`/`adopted_at`。
 - 回退时：把 `agents.active_release_id` 切回 `base_release_id`，将本次 `adoption_status` 置为 `ROLLED_BACK`，写入 `rolled_back_by`/`rolled_back_at`。
 - 阶段 1 未接入真实执行器时，前端演示数据可以只填 `execution_status='RUNNING'`、`adoption_status='NONE'` 及目标模型占位值；接入执行器后由服务端写入完整状态。
@@ -396,6 +397,8 @@ RSI 离线实验的配置、执行状态与采用状态。`execution_status` 对
 | `created_at` | `DATETIME(6)` | 创建时间 |
 | `updated_at` | `DATETIME(6)` | 最近更新时间 |
 | `deleted_at` | `DATETIME(6)` NULL | 软删除时间；历史轮次默认保留，只做软删除 |
+
+R06 起 `rsi_rounds` 增加以下列（迁移 `V004`）：`bundle_digest CHAR(64) NULL`（全量 Bundle 摘要，与 `benchmark_runs.bundle_digest` 一致）、`memory_version VARCHAR(64) NULL`（`mem-` + Memory 快照摘要前 12 位，无演化快照时为 `mem-initial`）、`reflection_version VARCHAR(64) NULL`（`ref-` + proposer `revisionRef` 摘要前 12 位，Reflection 关闭或未修订为空）、`selector_reason_code VARCHAR(64) NULL`（`ACCEPTED`/`REGRESSION_ON_PASSED_CASES`/`PASS_RATE_NOT_IMPROVED`/`COVERAGE_DECREASED`/`NOT_COMPARABLE`/`CANDIDATE_EVALUATION_FAILED`/`NO_EFFECTIVE_CHANGE`/`TARGET_VIOLATION`）。`candidate_version` 为内容寻址的 `cand-` + 全量 Bundle 摘要前 16 位；`summary` 为本轮提议调用与优化器模型的 JSON 摘要（`proposeCallId`、`proposerRevisionRef`、`outcomeKind`）。轮次行由桥接在候选评测前以 `RUNNING` 预登记，`/rounds/persist` 在 `RUNNING`/`INDEPENDENT_TESTING` 下以相同 `candidate_version` 幂等覆盖为 `COMPLETED`；不同候选复用同一 `round_no` 返回 `409 ROUND_CANDIDATE_CONFLICT`。
 
 约束：主键 `(experiment_id, round_no)`；训练、验证运行通过 `benchmark_runs` 的 `(rsi_experiment_id, rsi_round_no, run_purpose)` 关联，不在本表重复保存运行 ID。验证集/独立测试集差值由关联运行和 `benchmark_results` 实时计算；同一 `(experiment_id, round_no, run_purpose)` 如存在复跑，按运行创建时间取该用途的最终有效运行（或报告显式列出全部复跑），不得在轮次行缓存单一 delta。`rsi_rounds.candidate_diff` 保存候选差异事实，不包含模型/评分派生结果。
 

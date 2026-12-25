@@ -4,7 +4,6 @@ import {
   INITIAL_CASES,
   INITIAL_FEEDBACK,
   INITIAL_MODEL_DEPLOYMENTS,
-  INITIAL_RSI_EXPERIMENTS,
   INITIAL_RUNS,
   INITIAL_SUITES,
   canSetBaseline,
@@ -27,6 +26,181 @@ import {
   toCreateCasePayload,
   toUpdateCasePayload,
 } from './benchmark-data.js'
+
+export const RSI_ACTIVE_EXECUTION_STATUSES = Object.freeze(['QUEUED', 'RUNNING', 'INDEPENDENT_TESTING', 'CANCELLING'])
+
+const RSI_EXECUTION_LABELS = Object.freeze({
+  QUEUED: '排队中',
+  RUNNING: '执行中',
+  INDEPENDENT_TESTING: '独立测试中',
+  COMPLETED: '已完成',
+  COMPLETED_INCOMPLETE_TEST: '独立测试不完整',
+  BUDGET_EXHAUSTED: '预算耗尽',
+  CANCELLING: '取消中',
+  CANCELLED: '已取消',
+  FAILED: '失败',
+})
+
+export const RSI_TERMINAL_EXECUTION_STATUSES = Object.freeze([
+  'COMPLETED', 'COMPLETED_INCOMPLETE_TEST', 'BUDGET_EXHAUSTED', 'CANCELLED', 'FAILED',
+])
+
+const RSI_BUDGET_KEY_ALIASES = Object.freeze({
+  max_rounds: 'maxRounds',
+  case_execution_limit: 'caseExecutionLimit',
+  hard_reserve_test_cases: 'hardReserveTestCases',
+  evaluation_runs: 'evaluationRuns',
+  elapsed_wall_ms: 'elapsedWallMs',
+  train_count: 'trainCount',
+  val_count: 'valCount',
+  test_count: 'testCount',
+  min_required_case_executions: 'minRequiredCaseExecutions',
+  max_active_experiments: 'maxActiveExperiments',
+})
+
+function parseRsiJson(value) {
+  return parseJsonObject(value)
+}
+
+function normalizeRsiBudget(raw) {
+  const obj = parseRsiJson(raw)
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null
+  const out = {}
+  for (const [key, value] of Object.entries(obj)) {
+    out[RSI_BUDGET_KEY_ALIASES[key] || key] = value
+  }
+  return out
+}
+
+function normalizeRsiUsage(raw) {
+  const obj = parseRsiJson(raw)
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return null
+  const out = { ...obj }
+  if (out.used_case_executions !== undefined && out.usedCaseExecutions === undefined) {
+    out.usedCaseExecutions = out.used_case_executions
+  }
+  return out
+}
+
+/** Percentage-point delta with explicit sign for positive values; zero has no plus sign. */
+export function formatRsiDelta(value) {
+  if (value === null || value === undefined || value === '') return null
+  const num = Number(value)
+  if (!Number.isFinite(num)) return null
+  return `${num > 0 ? '+' : ''}${num.toFixed(2)} pt`
+}
+
+function formatRsiAdoptionStatus(status) {
+  if (status === 'CANDIDATE_READY') return '候选待审批（未上线）(CANDIDATE_READY)'
+  return status || 'NONE'
+}
+
+/** 009 FR-012: only REGRESSION runs (or legacy runs without runPurpose) belong in the run list. */
+export function filterRegressionRuns(runs) {
+  return (runs || []).filter((run) => {
+    if (!run) return false
+    const purpose = run.runPurpose
+    return purpose === undefined || purpose === null || purpose === '' || purpose === 'REGRESSION'
+  })
+}
+
+function pickFirst(obj, ...keys) {
+  for (const key of keys) {
+    if (obj && obj[key] !== undefined && obj[key] !== null) return obj[key]
+  }
+  return null
+}
+
+function parseJsonObject(value) {
+  if (value === null || value === undefined || value === '') return null
+  if (typeof value === 'object') return value
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value)
+      return parsed && typeof parsed === 'object' ? parsed : null
+    } catch { return null }
+  }
+  return null
+}
+
+export function isActiveRsiExperiment(exp) {
+  return RSI_ACTIVE_EXECUTION_STATUSES.includes(exp?.executionStatus)
+}
+
+/** Normalize backend RSI experiment (camelCase or snake_case) into the read-only console shape. */
+export function normalizeRsiExperiment(raw) {
+  const exp = raw && typeof raw === 'object' ? raw : {}
+  const rounds = Array.isArray(exp.rounds) ? exp.rounds.map((round) => ({
+    ...(round && typeof round === 'object' ? round : {}),
+    roundNo: pickFirst(round, 'roundNo', 'round_no'),
+    status: pickFirst(round, 'status') || '',
+    parentVersion: pickFirst(round, 'parentVersion', 'parent_version'),
+    candidateVersion: pickFirst(round, 'candidateVersion', 'candidate_version'),
+    bundleDigest: pickFirst(round, 'bundleDigest', 'bundle_digest'),
+    candidateDiff: pickFirst(round, 'candidateDiff', 'candidate_diff'),
+    selectorReason: pickFirst(round, 'selectorReason', 'selector_reason'),
+    selectorReasonCode: pickFirst(round, 'selectorReasonCode', 'selector_reason_code'),
+    summary: parseRsiJson(round?.summary) ?? round?.summary ?? null,
+    memoryVersion: pickFirst(round, 'memoryVersion', 'memory_version'),
+    reflectionVersion: pickFirst(round, 'reflectionVersion', 'reflection_version'),
+    valComparison: parseRsiJson(pickFirst(round, 'valComparison', 'val_comparison')) ?? pickFirst(round, 'valComparison', 'val_comparison') ?? null,
+    trainRun: parseRsiJson(pickFirst(round, 'trainRun', 'train_run')) ?? pickFirst(round, 'trainRun', 'train_run') ?? null,
+  })) : []
+  const selectedCandidate = parseRsiJson(pickFirst(exp, 'selectedCandidate', 'selected_candidate'))
+    ?? (exp.selectedCandidate && typeof exp.selectedCandidate === 'object' ? exp.selectedCandidate : null)
+  return {
+    ...exp,
+    id: pickFirst(exp, 'id', 'experimentId', 'expId') || '',
+    agentKey: pickFirst(exp, 'agentKey', 'agent_key') || '',
+    baseReleaseId: pickFirst(exp, 'baseReleaseId', 'base_release_id') || '',
+    targetModelDeploymentId: pickFirst(exp, 'targetModelDeploymentId', 'target_model_deployment_id') || '',
+    runtimeProfileDigest: pickFirst(exp, 'runtimeProfileDigest', 'runtime_profile_digest') || '',
+    evaluatorVersion: pickFirst(exp, 'evaluatorVersion', 'evaluator_version') || '',
+    policyId: pickFirst(exp, 'policyId', 'policy_id') || '',
+    optimizerResource: pickFirst(exp, 'optimizerResource', 'optimizer_resource'),
+    trainSuiteId: pickFirst(exp, 'trainSuiteId', 'train_suite_id') || '',
+    valSuiteId: pickFirst(exp, 'valSuiteId', 'val_suite_id') || '',
+    testSuiteId: pickFirst(exp, 'testSuiteId', 'test_suite_id') || '',
+    targetScope: parseRsiJson(exp.targetScope) ?? parseRsiJson(exp.target_scope) ?? null,
+    budget: normalizeRsiBudget(exp.budget),
+    usage: normalizeRsiUsage(pickFirst(exp, 'usage')),
+    baselineValidation: parseRsiJson(pickFirst(exp, 'baselineValidation', 'baseline_validation')),
+    independentTest: parseRsiJson(pickFirst(exp, 'independentTest', 'independent_test')),
+    summary: parseRsiJson(exp.summary) ?? exp.summary ?? null,
+    executionStatus: pickFirst(exp, 'executionStatus', 'execution_status') || exp.status || 'QUEUED',
+    adoptionStatus: pickFirst(exp, 'adoptionStatus', 'adoption_status') || 'NONE',
+    selectedRoundNo: pickFirst(exp, 'selectedRoundNo', 'selected_round_no'),
+    selectedCandidate,
+    rounds,
+    createdAt: pickFirst(exp, 'createdAt', 'created_at') || '',
+    updatedAt: pickFirst(exp, 'updatedAt', 'updated_at') || '',
+    createdBy: pickFirst(exp, 'createdBy', 'created_by') || '',
+  }
+}
+
+function formatRsiValue(value) {
+  if (value === null || value === undefined || value === '') return '—'
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value)
+  try { return JSON.stringify(value) } catch { return String(value) }
+}
+
+export function formatRsiTargetScope(scope) {
+  if (!scope || typeof scope !== 'object') return '—'
+  const prompt = scope.prompt === true ? 'prompt=true' : 'prompt=false'
+  const skills = Array.isArray(scope.skills) ? scope.skills.join(', ') : ''
+  return skills ? `${prompt} · skills=[${skills}]` : prompt
+}
+
+export function formatRsiBudget(budget) {
+  const normalized = normalizeRsiBudget(budget)
+  if (!normalized) return '—'
+  const keys = ['maxRounds', 'caseExecutionLimit', 'evaluationRuns', 'elapsedWallMs', 'trainCount', 'valCount', 'testCount', 'hardReserveTestCases', 'minRequiredCaseExecutions']
+  const shown = keys.filter((key) => normalized[key] !== undefined && normalized[key] !== null)
+    .map((key) => `${key}=${formatRsiValue(normalized[key])}`)
+  const extra = Object.keys(normalized).filter((key) => !keys.includes(key) && normalized[key] !== undefined && normalized[key] !== null)
+    .map((key) => `${key}=${formatRsiValue(normalized[key])}`)
+  return [...shown, ...extra].join(' · ') || '—'
+}
 
 export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
   const { createElement: h, useEffect, useMemo, useRef, useState } = React
@@ -129,12 +303,6 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     return (left.modelDeploymentId || '') === (right.modelDeploymentId || '')
       && (left.modelId || '') === (right.modelId || '')
       && modelRevisionLabel(left) === modelRevisionLabel(right)
-  }
-
-  function formatNow() {
-    const d = new Date()
-    const pad = (n) => String(n).padStart(2, '0')
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
   }
 
   function usePersistedState(store, key, init) {
@@ -598,7 +766,11 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     const [runs, setRuns] = usePersistedState(store, 'runs', () => [])
     const [baselines, setBaselines] = usePersistedState(store, 'baselines', () => (seedDemoData ? cloneInitial(INITIAL_BASELINES) : {}))
     const [feedbacks, setFeedbacks] = usePersistedState(store, 'feedbacks', () => (seedDemoData ? cloneInitial(INITIAL_FEEDBACK) : []))
-    const [rsiList, setRsiList] = usePersistedState(store, 'rsiList', () => (seedDemoData ? cloneInitial(INITIAL_RSI_EXPERIMENTS) : []))
+    const [rsiList, setRsiList] = useState([])
+    const [rsiError, setRsiError] = useState('')
+    const [rsiLoading, setRsiLoading] = useState(false)
+    const [rsiDetail, setRsiDetail] = useState(null)
+    const [rsiDetailError, setRsiDetailError] = useState('')
 
     const [entryMode, setEntryMode] = usePersistedState(store, 'entryMode', 'agent')
     const [selectedAgentKey, setSelectedAgentKey] = usePersistedState(store, 'selectedAgentKey', 'paper-agent')
@@ -662,8 +834,8 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     async function loadRuns(query = '') {
       try {
         const suffix = query ? `&${query}` : ''
-        const page = await platformRequest(`/paper-agent-platform/benchmark-runs?limit=200${suffix}`)
-        setRuns((page?.items || []).map(adaptPlatformRun))
+        const page = await platformRequest(`/paper-agent-platform/benchmark-runs?limit=200&runPurpose=REGRESSION${suffix}`)
+        setRuns(filterRegressionRuns((page?.items || []).map(adaptPlatformRun)))
         return page
       } catch (error) {
         if (error?.status !== 404) throw error
@@ -678,6 +850,36 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       const adapted = adaptPlatformRun(detail)
       setCurrentRunDetail(adapted)
       return adapted
+    }
+
+    async function loadRsiExperiments() {
+      try {
+        const page = await platformRequest('/paper-agent-platform/rsi-experiments?limit=200')
+        const items = Array.isArray(page?.items) ? page.items : (Array.isArray(page) ? page : [])
+        setRsiList(items.map(normalizeRsiExperiment))
+        setRsiError('')
+        return items
+      } catch (error) {
+        setRsiList([])
+        setRsiError(formatPlatformError(error))
+        return []
+      } finally {
+        setRsiLoading(false)
+      }
+    }
+
+    async function loadRsiDetail(expId) {
+      try {
+        const detail = await platformRequest(`/paper-agent-platform/rsi-experiments/${encodeURIComponent(expId)}`)
+        const normalized = normalizeRsiExperiment(detail)
+        setRsiDetail(normalized)
+        setRsiDetailError('')
+        return normalized
+      } catch (error) {
+        setRsiDetail(null)
+        setRsiDetailError(formatPlatformError(error))
+        throw error
+      }
     }
 
     async function refreshPlatformData() {
@@ -738,6 +940,41 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       }
       if (!modalRunId && currentRunDetail) setCurrentRunDetail(null)
     }, [modalRunId])
+
+    useEffect(() => {
+      if (activeTab !== 'rsi') return undefined
+      setRsiLoading(true)
+      setRsiError('')
+      loadRsiExperiments()
+      return undefined
+    }, [activeTab])
+
+    const activeRsiInList = rsiList.some(isActiveRsiExperiment)
+    const modalRsiId = modal?.type === 'rsi' ? modal.expId : null
+    const activeRsiDetail = Boolean(
+      modalRsiId && rsiDetail?.id === modalRsiId && isActiveRsiExperiment(rsiDetail),
+    )
+    useEffect(() => {
+      if (activeTab !== 'rsi' || (!activeRsiInList && !activeRsiDetail) || typeof setInterval !== 'function') {
+        return undefined
+      }
+      const timer = setInterval(() => {
+        loadRsiExperiments().catch(() => {})
+        if (modalRsiId) loadRsiDetail(modalRsiId).catch(() => {})
+      }, 3000)
+      return () => clearInterval(timer)
+    }, [activeTab, activeRsiInList, activeRsiDetail, modalRsiId])
+
+    useEffect(() => {
+      if (modalRsiId && (!rsiDetail || rsiDetail.id !== modalRsiId)) {
+        setRsiDetailError('')
+        loadRsiDetail(modalRsiId).catch(() => {})
+      }
+      if (!modalRsiId && (rsiDetail || rsiDetailError)) {
+        setRsiDetail(null)
+        setRsiDetailError('')
+      }
+    }, [modalRsiId])
 
     useEffect(() => {
       const pendingIds = new Set(
@@ -1160,61 +1397,9 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       showToast(`已忽略反馈 ${feedbackId}`)
     }
 
-    function handleRsiAdopt(exp) {
-      setRsiList((prev) => prev.map((item) => {
-        if (item.expId === exp.expId) return { ...item, status: 'ADOPTED' }
-        if (item.agentKey === exp.agentKey && item.status === 'ADOPTED') {
-          return { ...item, status: 'SUPERSEDED' }
-        }
-        return item
-      }))
-      setAgents((prev) => prev.map((ag) => (
-        ag.agentKey === exp.agentKey
-          ? {
-              ...ag,
-              activeRelease: exp.candidateVersion,
-              releases: ag.releases.includes(exp.candidateVersion)
-                ? ag.releases
-                : [exp.candidateVersion, ...ag.releases],
-            }
-          : ag
-      )))
-      setModal(null)
-      showToast(`已采用候选版本 ${exp.candidateVersion}（原基线 ${exp.baseVersion} 可随时回退）`)
-    }
-
-    function handleRsiRollback(exp) {
-      setRsiList((prev) => prev.map((item) => (
-        item.expId === exp.expId ? { ...item, status: 'ROLLED_BACK' } : item
-      )))
-      setAgents((prev) => prev.map((ag) => (
-        ag.agentKey === exp.agentKey ? { ...ag, activeRelease: exp.baseVersion } : ag
-      )))
-      setModal(null)
-      showToast(`已回退至基线版本 ${exp.baseVersion}`)
-    }
-
     function handleStartRsi() {
-      const nextNum = rsiList.reduce((max, e) => Math.max(max, Number(e.expId.replace('RSI-', '')) || 100), 109) + 1
-      const expId = `RSI-${nextNum}`
-      const created = {
-        expId,
-        agentKey: selectedAgentKey,
-        baseVersion: activeAgent.activeRelease,
-        candidateVersion: `${activeAgent.activeRelease}-cand${nextNum}`,
-        targetScope: 'citation-check/SKILL.md + 行为 Prompt',
-        trainSuite: 'SV-2026.12-03',
-        valSuite: 'SV-2026.11-28',
-        testSuite: 'SV-2026.11-20',
-        valDelta: '评估中',
-        testDelta: '—',
-        status: 'RUNNING',
-        rounds: 1,
-        createdAt: formatNow(),
-        summary: '本地假数据发起的离线 RSI 候选实验占位，阶段 3 接通 Docker 沙箱与 ARSI。',
-      }
-      setRsiList((prev) => [created, ...prev])
-      showToast(`已发起 RSI 实验 ${expId}`)
+      // 009: no local fake experiment creation; experiments are created via the admin API only.
+      setModal({ type: 'rsi-create-info' })
     }
 
     function openCompareWithBaseline() {
@@ -1810,8 +1995,9 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     }
 
     function renderRuns() {
-      const filtered = runs.filter((r) => runFilter === 'ALL' || r.status === runFilter)
-      const activeCount = runs.filter((r) => isActiveRunStatus(r.status)).length
+      const regressionRuns = filterRegressionRuns(runs)
+      const filtered = regressionRuns.filter((r) => runFilter === 'ALL' || r.status === runFilter)
+      const activeCount = regressionRuns.filter((r) => isActiveRunStatus(r.status)).length
       return h(
         'div',
         { className: 'pa-container', 'data-benchmark-page': 'runs' },
@@ -2227,8 +2413,16 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       )
     }
 
+    function rsiRoundProgress(exp) {
+      const rounds = Array.isArray(exp?.rounds) ? exp.rounds.length : null
+      const done = rounds !== null ? rounds : rsiField(exp, 'roundCount', 'round_count') ?? rsiField(exp, 'currentRoundNo', 'current_round_no')
+      if (done === null || done === undefined) return '—'
+      const maxRounds = exp?.budget?.maxRounds ?? rsiField(exp, 'maxRounds', 'max_rounds')
+      return maxRounds === null || maxRounds === undefined ? String(done) : `${done} / ${maxRounds}`
+    }
     function renderRsi() {
       const shownFeedback = feedbacks.filter((f) => fbFilter === 'ALL' || f.status === fbFilter)
+      const activeCount = rsiList.filter(isActiveRsiExperiment).length
       return h(
         'div',
         { className: 'pa-container', 'data-benchmark-page': 'rsi' },
@@ -2239,7 +2433,7 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
             'div',
             null,
             h('h1', { className: 'pa-title' }, '反馈与 RSI'),
-            h('p', { className: 'pa-subtitle' }, '审核脱敏用户反馈并整理为用例，跟踪 RSI 候选迭代、采用与回退'),
+            h('p', { className: 'pa-subtitle' }, '审核脱敏用户反馈并整理为用例，只读查看由管理员 API 创建的 RSI 实验'),
           ),
           h(
             'div',
@@ -2286,8 +2480,8 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                 'div',
                 { className: 'pa-scope-group', style: { marginBottom: '4px' } },
                 h('strong', { className: 'pa-mono' }, fb.feedbackId),
-                h('span', { className: fb.status === 'PENDING' ? 'pa-badge pa-badge-warn' : fb.status === 'CONVERTED' ? 'pa-badge pa-badge-success' : 'pa-badge pa-badge-neutral' }, fb.status === 'PENDING' ? '待审核' : fb.status === 'CONVERTED' ? `已转用例 ${fb.convertedCaseId || ''}` : '已忽略'),
-                h('span', { className: 'pa-card-meta' }, `${fb.agentVersion} · 语料 ${fb.corpusRev} · ${fb.userLabel}`),
+                h('span', { className: fb.status === 'PENDING' ? 'pa-badge pa-badge-warn' : fb.status === 'CONVERTED' ? 'pa-badge pa-badge-success' : 'pa-badge pa-badge-neutral' }, fb.status === 'PENDING' ? '待审核' : fb.status === 'CONVERTED' ? '已转用例 ' + (fb.convertedCaseId || '') : '已忽略'),
+                h('span', { className: 'pa-card-meta' }, fb.agentVersion + ' · 语料 ' + fb.corpusRev + ' · ' + fb.userLabel),
               ),
               h('div', null, fb.summary),
             ),
@@ -2323,7 +2517,18 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         h(
           'article',
           { className: 'pa-card' },
-          h('h2', { className: 'pa-card-title' }, 'RSI 离线进化实验与候选'),
+          h(
+            'div',
+            { className: 'pa-card-head' },
+            h('h2', { className: 'pa-card-title' }, 'RSI 实验（只读）'),
+            h(
+              'div',
+              { className: 'pa-scope-group' },
+              rsiLoading ? h('span', { className: 'pa-card-meta', 'data-testid': 'rsi-loading' }, '正在加载 RSI 实验…') : null,
+              activeCount > 0 ? h('span', { className: 'pa-card-meta', 'data-testid': 'rsi-polling-indicator' }, '自动刷新中 · 3s（活跃 ' + activeCount + '）') : null,
+            ),
+          ),
+          rsiError ? h('div', { className: 'pa-card-meta', 'data-testid': 'rsi-error', role: 'alert' }, rsiError) : null,
           h(
             'div',
             { className: 'pa-table-wrap' },
@@ -2336,83 +2541,327 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                 h(
                   'tr',
                   null,
-                  h('th', { scope: 'col' }, '实验'),
-                  h('th', { scope: 'col' }, '基线 → 候选'),
-                  h('th', { scope: 'col' }, '修改范围'),
-                  h('th', { scope: 'col' }, '验证集 / 独立测试'),
-                  h('th', { scope: 'col' }, '状态'),
+                  h('th', { scope: 'col' }, '实验 ID'),
+                  h('th', { scope: 'col' }, '基线发布 / 目标模型'),
+                  h('th', { scope: 'col' }, '策略 · 修改范围'),
+                  h('th', { scope: 'col' }, '轮次进度'),
+                  h('th', { scope: 'col' }, '训练 / 验证 / 独立测试集'),
+                  h('th', { scope: 'col' }, '执行状态'),
+                  h('th', { scope: 'col' }, '采用状态'),
+                  h('th', { scope: 'col' }, '选中轮次'),
+                  h('th', { scope: 'col' }, '创建时间'),
                   h('th', { scope: 'col' }, '操作'),
                 ),
               ),
               h(
                 'tbody',
                 null,
-                rsiList.map((exp) => h(
-                  'tr',
-                  { key: exp.expId },
-                  h('td', { className: 'pa-mono pa-nowrap' }, exp.expId),
-                  h('td', { className: 'pa-mono pa-nowrap' }, `${exp.baseVersion} → ${exp.candidateVersion}`),
-                  h('td', null, exp.targetScope),
-                  h('td', { className: 'pa-mono pa-nowrap' }, `${exp.valDelta} / ${exp.testDelta}`),
-                  h(
-                    'td',
-                    { className: 'pa-nowrap' },
-                    h(
-                      'span',
-                      {
-                        className: exp.status === 'ADOPTED'
-                          ? 'pa-badge pa-badge-success'
-                          : exp.status === 'CANDIDATE_READY'
-                            ? 'pa-badge pa-badge-business'
-                            : exp.status === 'ROLLED_BACK' || exp.status === 'SUPERSEDED'
-                              ? 'pa-badge pa-badge-neutral'
-                              : 'pa-badge pa-badge-warn',
-                      },
-                      exp.status === 'ADOPTED'
-                        ? '已采用'
-                        : exp.status === 'CANDIDATE_READY'
-                          ? '待采用'
-                          : exp.status === 'ROLLED_BACK'
-                            ? '已回退'
-                            : exp.status === 'SUPERSEDED'
-                              ? '已被替代'
-                              : '运行中',
-                    ),
-                  ),
-                  h(
-                    'td',
-                    { className: 'pa-nowrap' },
-                    h(
-                      'div',
-                      { className: 'pa-actions' },
-                      h('button', {
-                        type: 'button',
-                        className: 'pa-btn pa-btn-sm',
-                        onClick: () => setModal({ type: 'rsi', expId: exp.expId }),
-                      }, '详情'),
-                      exp.status === 'CANDIDATE_READY'
-                        ? h('button', {
-                            type: 'button',
-                            className: 'pa-btn pa-btn-sm pa-btn-primary',
-                            'data-rsi-adopt': exp.expId,
-                            onClick: () => handleRsiAdopt(exp),
-                          }, '采用候选')
-                        : null,
-                      exp.status === 'ADOPTED'
-                        ? h('button', {
-                            type: 'button',
-                            className: 'pa-btn pa-btn-sm pa-btn-danger',
-                            'data-rsi-rollback': exp.expId,
-                            onClick: () => handleRsiRollback(exp),
-                          }, '回退基线')
-                        : null,
-                    ),
-                  ),
-                )),
+                rsiList.length === 0
+                  ? h('tr', null, h('td', { colSpan: 10, className: 'pa-card-meta', 'data-testid': 'rsi-empty' },
+                    '暂无 RSI 实验（仅展示管理员 API 创建的真实数据，不使用演示数据）'))
+                  : rsiList.map((exp) => h(
+                      'tr',
+                      { key: exp.id || 'rsi-row', 'data-rsi-exp-id': exp.id },
+                      h('td', { className: 'pa-mono pa-nowrap' }, exp.id || '—'),
+                      h(
+                        'td',
+                        { className: 'pa-mono' },
+                        h('div', null, exp.baseReleaseId || '—'),
+                        h('div', { className: 'pa-card-meta' }, exp.targetModelDeploymentId || '—'),
+                      ),
+                      h('td', null,
+                        exp.policyId || '—',
+                        h('div', { className: 'pa-card-meta' },
+                          /wikiskill/i.test(String(exp.policyId || '')) ? 'WikiSkill · ' + formatRsiTargetScope(exp.targetScope) : formatRsiTargetScope(exp.targetScope)),
+                      ),
+                      h('td', { className: 'pa-mono pa-nowrap', 'data-rsi-round-progress': rsiRoundProgress(exp) }, rsiRoundProgress(exp)),
+                      h('td', { className: 'pa-mono pa-nowrap', 'data-testid': 'rsi-row-suites' },
+                        (exp.trainSuiteId || '—') + ' / ' + (exp.valSuiteId || '—') + ' / ' + (exp.testSuiteId || '—')),
+                      h(
+                        'td',
+                        { className: 'pa-nowrap' },
+                        h(
+                          'span',
+                          {
+                            className: isActiveRsiExperiment(exp) ? 'pa-badge pa-badge-warn' : 'pa-badge pa-badge-neutral',
+                            'data-rsi-execution-status': exp.executionStatus,
+                          },
+                          (RSI_EXECUTION_LABELS[exp.executionStatus] || exp.executionStatus) + '(' + exp.executionStatus + ')',
+                        ),
+                      ),
+                      h('td', { className: 'pa-nowrap' },
+                        h('span', {
+                          className: exp.adoptionStatus === 'CANDIDATE_READY' ? 'pa-badge pa-badge-success' : 'pa-badge pa-badge-neutral',
+                          'data-rsi-adoption-status': exp.adoptionStatus,
+                        }, formatRsiAdoptionStatus(exp.adoptionStatus))),
+                      h('td', { className: 'pa-mono pa-nowrap', 'data-rsi-selected-round': String(exp.selectedRoundNo ?? '—') },
+                        exp.selectedRoundNo === null || exp.selectedRoundNo === undefined ? '—' : String(exp.selectedRoundNo)),
+                      h('td', { className: 'pa-nowrap' }, exp.createdAt || '—'),
+                      h('td', { className: 'pa-nowrap' },
+                        h('button', {
+                          type: 'button',
+                          className: 'pa-btn pa-btn-sm',
+                          'data-rsi-detail': exp.id,
+                          onClick: () => setModal({ type: 'rsi', expId: exp.id }),
+                        }, '详情')),
+                    )),
               ),
             ),
           ),
         ),
+      )
+    }
+
+    function rsiField(obj, camel, snake) {
+      if (!obj || typeof obj !== 'object') return null
+      if (obj[camel] !== undefined && obj[camel] !== null) return obj[camel]
+      if (snake && obj[snake] !== undefined && obj[snake] !== null) return obj[snake]
+      return null
+    }
+
+    function rsiKv(key, value, testId) {
+      return h(
+        'div',
+        { key, className: 'pa-kv-row' },
+        h('dt', { className: 'pa-kv-key' }, key),
+        h('dd', { className: 'pa-kv-val pa-mono', ...(testId ? { 'data-testid': testId } : {}) }, value),
+      )
+    }
+
+    function rsiTruncate(text, max = 120) {
+      const value = String(text ?? '')
+      return value.length > max ? `${value.slice(0, max)}…` : value
+    }
+
+    function rsiRenderDiff(diffRaw) {
+      if (diffRaw === null || diffRaw === undefined || diffRaw === '') return '—'
+      const parsed = parseRsiJson(diffRaw)
+      if (!Array.isArray(parsed)) {
+        return typeof diffRaw === 'string' ? rsiTruncate(diffRaw) : rsiTruncate(formatRsiValue(diffRaw))
+      }
+      if (parsed.length === 0) return '无文件差异'
+      return parsed.map((item) => {
+        if (typeof item === 'string') return item
+        if (!item || typeof item !== 'object') return rsiTruncate(formatRsiValue(item))
+        const filePath = item.path || item.file || item.filePath || '—'
+        const detail = item.summary || item.change || item.description || ''
+        return detail ? `${filePath}: ${rsiTruncate(detail, 80)}` : String(filePath)
+      }).join('；')
+    }
+
+    const RSI_SELECTOR_KEYS = ['comparable', 'coverageNotDecreased', 'zeroRegression', 'passRateImproved']
+
+    function rsiRenderSelector(reasonRaw) {
+      const parsed = parseRsiJson(reasonRaw)
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return typeof reasonRaw === 'string' ? rsiTruncate(reasonRaw) : (reasonRaw ? rsiTruncate(formatRsiValue(reasonRaw)) : '—')
+      }
+      const flags = RSI_SELECTOR_KEYS.filter((key) => parsed[key] !== undefined && parsed[key] !== null)
+        .map((key) => h('span', {
+          key,
+          className: parsed[key] === true ? 'pa-badge pa-badge-success' : 'pa-badge pa-badge-error',
+          style: { marginRight: '4px' },
+        }, `${key} ${parsed[key] === true ? '✓' : '✗'}`))
+      return flags.length > 0 ? flags : rsiTruncate(formatRsiValue(parsed))
+    }
+
+    function rsiRenderRunSummary(run, label) {
+      const parsed = parseRsiJson(run)
+      if (!parsed || typeof parsed !== 'object') return '—'
+      const runId = rsiField(parsed, 'runId', 'run_id') ?? rsiField(parsed, 'id') ?? '—'
+      const passRate = rsiField(parsed, 'passRate', 'pass_rate')
+      const status = rsiField(parsed, 'status')
+      return `${label} ${formatRunRate(passRate)} · runId=${formatRsiValue(runId)}` + (status ? ` (${status})` : '')
+    }
+
+    function rsiRenderWarningBanner(exp) {
+      const it = rsiField(exp, 'independentTest', 'independent_test')
+      const incomplete = exp.executionStatus === 'COMPLETED_INCOMPLETE_TEST'
+        || exp.execution_status === 'COMPLETED_INCOMPLETE_TEST'
+        || rsiField(it, 'testIncomplete', 'test_incomplete') === true
+      if (!incomplete) return null
+      const warning = rsiField(it, 'warning') || '测试运行未完整完成（含 PENDING_REVIEW / NOT_RUN），不计算独立测试差值，也不自动采用候选。'
+      return h('div', {
+        className: 'pa-notice',
+        role: 'alert',
+        'data-testid': 'rsi-detail-incomplete-warning',
+        style: { borderColor: 'var(--dsw-alias-state-warn-primary)', background: 'var(--dsw-alias-state-warn-tertiary)' },
+      }, h('div', { className: 'pa-notice-left' },
+        h('span', { className: 'pa-badge pa-badge-warn' }, '独立测试验证未完成'),
+        h('span', null, warning),
+      ))
+    }
+
+    function rsiRenderFrozenSection(exp) {
+      const usage = normalizeRsiUsage(rsiField(exp, 'usage'))
+      const usedCaseExecutions = usage ? rsiField(usage, 'usedCaseExecutions', 'used_case_executions') : rsiField(exp, 'usedCaseExecutions', 'used_case_executions')
+      const baselineValidation = rsiField(exp, 'baselineValidation', 'baseline_validation')
+      const hasSelectedRound = exp.selectedRoundNo !== null && exp.selectedRoundNo !== undefined
+      return h('div', { className: 'pa-card', 'data-testid': 'rsi-detail-frozen' },
+        h('h3', { className: 'pa-card-title' }, '冻结条件与预算'),
+        h('dl', { className: 'pa-kv-list' }, [
+          rsiKv('实验 ID', exp.id || '—', 'rsi-detail-id'),
+          rsiKv('策略 ID（policyId）', exp.policyId || '—', 'rsi-detail-policy-id'),
+          rsiKv('基线发布（baseReleaseId）', exp.baseReleaseId || '—', 'rsi-detail-base-release'),
+          rsiKv('目标模型部署（targetModelDeploymentId）', exp.targetModelDeploymentId || '—', 'rsi-detail-model-deployment'),
+          rsiKv('运行时摘要（runtimeProfileDigest）', exp.runtimeProfileDigest || '—'),
+          rsiKv('评分器版本（evaluatorVersion）', exp.evaluatorVersion || '—'),
+          rsiKv('训练 / 验证 / 独立测试集', (exp.trainSuiteId || '—') + ' / ' + (exp.valSuiteId || '—') + ' / ' + (exp.testSuiteId || '—'), 'rsi-detail-suites'),
+          rsiKv('修改范围（targetScope）', formatRsiTargetScope(exp.targetScope), 'rsi-detail-target-scope'),
+          rsiKv('预算（budget）', formatRsiBudget(exp.budget), 'rsi-detail-budget'),
+          usedCaseExecutions !== null && usedCaseExecutions !== undefined
+            ? rsiKv('已执行用例次数（usage.usedCaseExecutions）', String(usedCaseExecutions), 'rsi-detail-used-case-executions')
+            : null,
+          rsiKv('执行状态（executionStatus）', (RSI_EXECUTION_LABELS[exp.executionStatus] || exp.executionStatus) + '(' + exp.executionStatus + ')', 'rsi-detail-execution-status'),
+          rsiKv('采用状态（adoptionStatus）', formatRsiAdoptionStatus(exp.adoptionStatus), 'rsi-detail-adoption-status'),
+          rsiKv('已选轮次（selectedRoundNo）', hasSelectedRound ? String(exp.selectedRoundNo) : '无（尚未有候选晋级；H_T = H_0 或实验未结束）', 'rsi-detail-selected-round'),
+          rsiKv('已选候选（selectedCandidate）', formatRsiValue(exp.selectedCandidate), 'rsi-detail-selected-candidate'),
+          baselineValidation ? rsiKv('轮 0 基线验证（baselineValidation）', `${formatRsiValue(rsiField(baselineValidation, 'status'))} · passRate=${formatRunRate(rsiField(baselineValidation, 'passRate', 'pass_rate'))} · coverageRate=${formatRunRate(rsiField(baselineValidation, 'coverageRate', 'coverage_rate'))}`) : null,
+          rsiKv('优化器资源（optimizerResource）', exp.optimizerResource || '—'),
+          rsiKv('创建时间（createdAt）', exp.createdAt || '—', 'rsi-detail-created-at'),
+          exp.updatedAt ? rsiKv('更新时间（updatedAt）', exp.updatedAt) : null,
+          exp.createdBy ? rsiKv('创建者（createdBy）', exp.createdBy) : null,
+          exp.summary !== null && exp.summary !== undefined ? rsiKv('摘要（summary）', formatRsiValue(exp.summary)) : null,
+        ].filter(Boolean)),
+      )
+    }
+
+    function rsiRenderRoundsSection(exp) {
+      const rounds = Array.isArray(exp.rounds) ? exp.rounds : []
+      return h('div', { className: 'pa-card', 'data-testid': 'rsi-detail-rounds' },
+        h('h3', { className: 'pa-card-title' }, '迭代记录（rounds · ' + rounds.length + '）'),
+        rounds.length === 0
+          ? h('div', { className: 'pa-card-meta' }, '暂无迭代轮次记录')
+          : h('div', { className: 'pa-table-wrap' }, h('table', { className: 'pa-table' },
+            h('thead', null, h('tr', null,
+              h('th', { scope: 'col' }, '轮次'),
+              h('th', { scope: 'col' }, '状态'),
+              h('th', { scope: 'col' }, '父版本 → 候选版本'),
+              h('th', { scope: 'col' }, '改动文件摘要'),
+              h('th', { scope: 'col' }, '四项判定'),
+              h('th', { scope: 'col' }, '原因码'),
+              h('th', { scope: 'col' }, '晋级结果'),
+              h('th', { scope: 'col' }, 'Memory / Reflection'),
+              h('th', { scope: 'col' }, '训练 / 验证运行'),
+            )),
+            h('tbody', null, rounds.map((round, idx) => {
+              const parsed = parseRsiJson(rsiField(round, 'selectorReason', 'selector_reason'))
+              const parentVersion = rsiField(round, 'parentVersion', 'parent_version')
+              const candidateVersion = rsiField(round, 'candidateVersion', 'candidate_version')
+              const noChange = parentVersion && candidateVersion && String(parentVersion) === String(candidateVersion)
+              const reasonCode = rsiField(round, 'selectorReasonCode', 'selector_reason_code')
+                ?? rsiField(parsed, 'reasonCode', 'reason_code') ?? '—'
+              const accepted = parsed?.accepted === true
+              const notExecuted = rsiField(parsed, 'executed') === false
+              return h('tr', { key: String(rsiField(round, 'roundNo', 'round_no') ?? idx) },
+                h('td', { className: 'pa-mono pa-nowrap' }, rsiField(round, 'roundNo', 'round_no') ?? '—'),
+                h('td', { className: 'pa-mono pa-nowrap' }, rsiField(round, 'status') || '—'),
+                h('td', { className: 'pa-mono pa-nowrap' },
+                  formatRsiValue(parentVersion), ' → ', formatRsiValue(candidateVersion),
+                  noChange ? h('span', { className: 'pa-card-meta' }, '（无改动）') : null,
+                ),
+                h('td', { className: 'pa-card-meta pa-rsi-diff' }, rsiRenderDiff(rsiField(round, 'candidateDiff', 'candidate_diff'))),
+                h('td', null, rsiRenderSelector(rsiField(round, 'selectorReason', 'selector_reason'))),
+                h('td', { className: 'pa-mono pa-nowrap' }, formatRsiValue(reasonCode)),
+                h('td', { className: 'pa-nowrap' },
+                  h('span', { className: accepted ? 'pa-badge pa-badge-success' : 'pa-badge pa-badge-neutral' },
+                    accepted ? '晋级' : '保留父版本'),
+                  notExecuted ? h('div', { className: 'pa-card-meta' }, '（未执行验证）') : null,
+                ),
+                h('td', { className: 'pa-mono pa-nowrap' },
+                  'Memory: ' + formatRsiValue(rsiField(round, 'memoryVersion', 'memory_version')),
+                  h('div', null, 'Reflection: ' + formatRsiValue(rsiField(round, 'reflectionVersion', 'reflection_version'))),
+                ),
+                h('td', { className: 'pa-card-meta' },
+                  h('div', null, rsiRenderRunSummary(rsiField(round, 'trainRun', 'train_run'), '训练')),
+                  h('div', null, rsiRenderRunSummary(rsiField(round, 'valComparison', 'val_comparison'), '验证')),
+                ),
+              )
+            })),
+          )),
+      )
+    }
+
+    function rsiRenderIndependentCard(title, run) {
+      const parsed = parseRsiJson(run)
+      const outcomeCounts = parseRsiJson(rsiField(parsed, 'outcomeCounts', 'outcome_counts'))
+        ?? rsiField(parsed, 'outcomeCounts', 'outcome_counts')
+      return h('div', { className: 'pa-card' },
+        h('h3', { className: 'pa-card-title' }, title),
+        parsed && typeof parsed === 'object'
+          ? h('dl', { className: 'pa-kv-list' }, [
+              rsiKv('status', formatRsiValue(rsiField(parsed, 'status') || '—')),
+              rsiKv('passRate', formatRunRate(rsiField(parsed, 'passRate', 'pass_rate'))),
+              rsiKv('coverageRate', formatRunRate(rsiField(parsed, 'coverageRate', 'coverage_rate'))),
+              rsiKv('outcomeCounts', formatOutcomeCounts(outcomeCounts)),
+              rsiKv('runId', formatRsiValue(rsiField(parsed, 'runId', 'run_id') ?? '—')),
+            ])
+          : h('div', { className: 'pa-card-meta' }, '—（暂无运行）'),
+      )
+    }
+
+    function rsiRenderIndependentTestSection(exp) {
+      const it = rsiField(exp, 'independentTest', 'independent_test')
+      const status = exp.executionStatus || exp.execution_status
+      const selectedRoundNo = it ? (rsiField(it, 'selectedRoundNo', 'selected_round_no') ?? exp.selectedRoundNo) : exp.selectedRoundNo
+      const testDelta = it ? rsiField(it, 'testDelta', 'test_delta') : null
+      const valDelta = it ? rsiField(it, 'valDelta', 'val_delta') : null
+      const hTEqualsH0 = it ? rsiField(it, 'hTEqualsH0', 'h_t_equals_h0') === true : false
+      let hint = ''
+      if (hTEqualsH0 || (selectedRoundNo == null && status === 'COMPLETED')) {
+        hint = 'H_T 等于初始基线 H_0'
+      } else if (selectedRoundNo == null && !RSI_TERMINAL_EXECUTION_STATUSES.includes(status)) {
+        hint = '尚未有候选晋级，H_T 当前取初始基线 H_0'
+      }
+      const cases = it && Array.isArray(rsiField(it, 'cases')) ? rsiField(it, 'cases') : []
+      const changeLabels = { improved: '提升', regressed: '退化' }
+      return h('div', { className: 'pa-card', 'data-testid': 'rsi-detail-independent-test' },
+        h('h3', { className: 'pa-card-title' }, '独立测试对照（H_0 vs H_T）'),
+        it ? h('div', { className: 'pa-split' },
+          rsiRenderIndependentCard('H_0（初始基线）', rsiField(it, 'h0')),
+          rsiRenderIndependentCard('H_T（最终选中）', rsiField(it, 'ht')),
+        ) : h('div', { className: 'pa-card-meta' }, '独立测试尚未开始'),
+        h('dl', { className: 'pa-kv-list', style: { marginTop: '12px' } }, [
+          rsiKv('testDelta（百分点）', testDelta === null || testDelta === undefined ? '未完成' : (formatRsiDelta(testDelta) ?? '未完成'), 'rsi-detail-test-delta'),
+          rsiKv('valDelta（百分点）', valDelta === null || valDelta === undefined ? '—' : (formatRsiDelta(valDelta) ?? '—'), 'rsi-detail-val-delta'),
+          rsiKv('selectedRoundNo', String(selectedRoundNo ?? '—')),
+          rsiKv('finalCandidateVersion', formatRsiValue(rsiField(it, 'finalCandidateVersion', 'final_candidate_version'))),
+        ]),
+        hint ? h('div', { className: 'pa-notice', 'data-testid': 'rsi-detail-ht-hint', style: { marginTop: '10px' } },
+          h('div', { className: 'pa-notice-left' }, h('span', null, hint)),
+        ) : null,
+        cases.length > 0
+          ? h('div', { className: 'pa-table-wrap', style: { marginTop: '12px' } }, h('table', { className: 'pa-table' },
+              h('thead', null, h('tr', null,
+                h('th', { scope: 'col' }, '用例'),
+                h('th', { scope: 'col' }, 'H_0 判定'),
+                h('th', { scope: 'col' }, 'H_T 判定'),
+                h('th', { scope: 'col' }, '变化'),
+              )),
+              h('tbody', null, cases.map((item, idx) => h('tr', { key: String(rsiField(item, 'benchmarkCaseId', 'benchmark_case_id') ?? idx) },
+                h('td', { className: 'pa-mono pa-nowrap' }, formatRsiValue(rsiField(item, 'caseKey', 'case_key') ?? rsiField(item, 'benchmarkCaseId', 'benchmark_case_id'))),
+                h('td', { className: 'pa-mono pa-nowrap' }, formatRsiValue(rsiField(item, 'h0Verdict', 'h0_verdict'))),
+                h('td', { className: 'pa-mono pa-nowrap' }, formatRsiValue(rsiField(item, 'htVerdict', 'ht_verdict'))),
+                h('td', null, changeLabels[rsiField(item, 'change')] || '不变'),
+              ))),
+            ))
+          : null,
+        h('div', { className: 'pa-card-meta', 'data-testid': 'rsi-r21-notice', style: { marginTop: '10px' } },
+          '候选采用与 ES384 签名发布将在后续版本（R21）由管理员显式操作'),
+      )
+    }
+
+    /** R06 read-only detail body: warning banner, frozen conditions, rounds, independent test. */
+    function renderRsiDetailBody(exp, errorText) {
+      if (!exp) return h('div', { className: 'pa-card-meta', 'data-testid': 'rsi-detail-error' }, errorText || '暂无实验详情')
+      return h(
+        'div',
+        { 'data-testid': 'rsi-detail-body' },
+        errorText ? h('div', { className: 'pa-card-meta', 'data-testid': 'rsi-detail-error', role: 'alert' }, errorText) : null,
+        rsiRenderWarningBanner(exp),
+        rsiRenderFrozenSection(exp),
+        rsiRenderRoundsSection(exp),
+        rsiRenderIndependentTestSection(exp),
       )
     }
 
@@ -2723,34 +3172,34 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
           h('div', { className: 'pa-card' }, h('div', { className: 'pa-field-label' }, '问题摘要'), h('div', null, fb.sanitizedExcerpt)),
         )
       }
-      if (modal.type === 'rsi') {
-        const exp = rsiList.find((e) => e.expId === modal.expId)
-        if (!exp) return null
+      if (modal.type === 'rsi-create-info') {
         return h(
           ModalFrame,
           {
-            title: `RSI 实验详情 · ${exp.expId}`,
-            subtitle: `${exp.baseVersion} → ${exp.candidateVersion} · 轮次 ${exp.rounds}`,
+            title: '发起新 RSI 实验',
+            subtitle: '只读维护台 · 通过管理员 API 创建',
             onClose: closeModal,
-            footer: [
-              exp.status === 'CANDIDATE_READY'
-                ? h('button', { key: 'adopt', type: 'button', className: 'pa-btn pa-btn-primary', onClick: () => handleRsiAdopt(exp) }, '采用候选')
-                : null,
-              exp.status === 'ADOPTED'
-                ? h('button', { key: 'rb', type: 'button', className: 'pa-btn pa-btn-danger', onClick: () => handleRsiRollback(exp) }, '回退至基线')
-                : null,
-            ],
           },
-          h('div', { className: 'pa-card' }, h('div', { className: 'pa-field-label' }, '修改范围与结论'), h('div', null, `${exp.targetScope}：${exp.summary}`)),
           h(
-            'dl',
-            { className: 'pa-kv-list' },
-            [
-              ['训练集', exp.trainSuite],
-              ['验证集', `${exp.valSuite} (${exp.valDelta})`],
-              ['独立测试集', `${exp.testSuite} (${exp.testDelta})`],
-            ].map(([k, v]) => h('div', { key: k, className: 'pa-kv-row' }, h('dt', { className: 'pa-kv-key' }, k), h('dd', { className: 'pa-kv-val pa-mono' }, v))),
+            'div',
+            { className: 'pa-card', 'data-testid': 'rsi-create-info' },
+            h('div', null, '实验通过管理员 API POST /api/v1/admin/rsi-experiments 创建，本页仅做真实数据只读展示。'),
+            h('div', { className: 'pa-card-meta', style: { marginTop: '8px' } },
+              '创建需提供基线发布、目标模型部署、RSI_TRAIN / RSI_VAL / RSI_TEST 三集互斥评测集、targetScope 与满足硬预留的 budget；本页不提供本地假创建、采用或回退操作。'),
           ),
+        )
+      }
+      if (modal.type === 'rsi') {
+        const exp = (rsiDetail?.id === modal.expId ? rsiDetail : null)
+          || rsiList.find((e) => e.id === modal.expId)
+        return h(
+          ModalFrame,
+          {
+            title: `RSI 实验详情 · ${modal.expId}`,
+            subtitle: '只读视图 · 执行状态与采用状态分开显示；不提供本地采用/回退操作',
+            onClose: closeModal,
+          },
+          renderRsiDetailBody(exp, rsiDetailError),
         )
       }
       return null
@@ -2760,7 +3209,7 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       { id: 'overview', label: '评测概览', count: null },
       { id: 'cases', label: '用例库', count: cases.length },
       { id: 'suites', label: '评测集', count: suites.length },
-      { id: 'runs', label: '评测运行', count: runs.length },
+      { id: 'runs', label: '评测运行', count: filterRegressionRuns(runs).length },
       { id: 'report', label: '结果与对照', count: null },
       { id: 'rsi', label: '反馈与 RSI', count: pendingFeedbackCount },
     ]

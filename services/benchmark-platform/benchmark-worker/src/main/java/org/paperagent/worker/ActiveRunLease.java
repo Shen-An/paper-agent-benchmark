@@ -78,7 +78,13 @@ public final class ActiveRunLease {
 
     /** Safe executionId: "ex-" + 32 lowercase hex chars, never contains '@' or path separators. */
     public static String newExecutionId() {
-        return "ex-" + UUID.randomUUID().toString().replace("-", "");
+        return newExecutionId("ex-");
+    }
+
+    /** Worker-scoped executionId: <prefix> + 32 lowercase hex chars (prefix e.g. "ex-" or "ex-rsi-"). */
+    public static String newExecutionId(String prefix) {
+        String safePrefix = prefix == null || prefix.isBlank() ? "ex-" : prefix;
+        return safePrefix + UUID.randomUUID().toString().replace("-", "");
     }
 
     public String executionIdFor(String benchmarkCaseId) {

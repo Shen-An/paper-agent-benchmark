@@ -30,14 +30,16 @@ public final class BenchmarkWorkerMain {
                 .sandboxNetwork(config.sandboxNetwork())
                 .corpusStoreDir(config.corpusStoreDir())
                 .corpusStoreHostDir(config.corpusStoreHostDir())
+                .bundleStoreHostDir(config.bundleStoreHostDir())
                 .maxConcurrentSandboxes(config.maxConcurrentSandboxes())
                 .artifactCollectDir(config.artifactCollectDir())
                 .build();
         SandboxRunner runner = new SandboxRunner(sandboxConfig);
         WorkerApiClient apiClient = new WorkerApiClient(config.platformBaseUrl(), config.workerToken());
+        WorkerOrphanCleaner orphanCleaner = new WorkerOrphanCleaner(config);
         WorkerScheduler scheduler = new WorkerScheduler(config, new PlatformGateway.Http(apiClient),
                 runner::execute, runner::cancel, uploader, registry,
-                ids -> runner.cleanupOrphans(ids));
+                orphanCleaner::cleanup);
         scheduler.start();
         System.out.println("benchmark-worker started workerId=" + config.workerId()
                 + " platform=" + config.platformBaseUrl() + " modelRelay=" + config.modelRelayEndpoint());

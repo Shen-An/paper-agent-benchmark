@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.contract.rsi-experiment-status",
+  "title": "defineContract for rsi.experiment-status",
+  "id": "contract.rsi-experiment-status",
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["targetStatus", "reason"],
+    "properties": {
+      "targetStatus": { "type": "string" },
+      "reason": { "type": "string" }
+    }
+  },
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["ok", "executionStatus"],
+    "properties": {
+      "ok": { "type": "boolean" },
+      "executionStatus": { "type": "string" }
+    }
+  }
+}

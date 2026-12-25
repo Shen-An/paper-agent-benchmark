@@ -1,0 +1,107 @@
+{
+  "requirement": "R06/011 UC-05",
+  "startedAt": "2026-12-25T12:07:14Z",
+  "checks": [
+    {
+      "name": "uc05-experiment-created",
+      "ok": true,
+      "detail": {
+        "experimentId": "RSI-61527b13664f",
+        "reflectionEnabled": true,
+        "maxRounds": 2
+      }
+    },
+    {
+      "name": "uc05-two-rounds-completed",
+      "ok": true,
+      "detail": {
+        "executionStatus": "COMPLETED",
+        "roundCount": 2,
+        "codes": [
+          "ACCEPTED",
+          "PASS_RATE_NOT_IMPROVED"
+        ]
+      }
+    },
+    {
+      "name": "uc05-independent-test-real",
+      "ok": true,
+      "detail": {
+        "testDelta": 100.0,
+        "testIncomplete": false
+      }
+    },
+    {
+      "name": "uc05-version-labels-populated",
+      "ok": true,
+      "detail": {
+        "memoryVersions": [
+          "mem-b62a8f7b9568",
+          "mem-00be362d133c"
+        ],
+        "reflectionVersions": [
+          "ref-dfaf6d442f84",
+          "ref-1f4f28976669"
+        ]
+      }
+    }
+  ],
+  "artifacts": {
+    "workRoot": "/tmp/rsi-uc05-work",
+    "requestDir": "/tmp/rsi-optimizer-requests",
+    "modelDeploymentId": "md-rsi-uc05-3f7e5d",
+    "trainSuiteId": "SV-2026-12-25-e144f8-v1",
+    "valSuiteId": "SV-2026-12-25-b97d03-v1",
+    "testSuiteId": "SV-2026-12-25-211faf-v1",
+    "trainCaseIds": [
+      "UC5TR-058607e1@v1",
+      "UC5TR-ba38e7af@v1"
+    ],
+    "valCaseIds": [
+      "UC5VA-1fbe46ec@v1",
+      "UC5VA-8df84edd@v1"
+    ],
+    "testCaseIds": [
+      "UC5TE-a9d12aff@v1",
+      "UC5TE-3d10c1c5@v1"
+    ],
+    "stubPid": 1515350,
+    "proxyPid": 1515351,
+    "runnerPid": 1515352,
+    "experimentId": "RSI-61527b13664f",
+    "seenStatuses": [
+      "COMPLETED",
+      "INDEPENDENT_TESTING",
+      "QUEUED",
+      "RUNNING"
+    ],
+    "executionStatus": "COMPLETED",
+    "adoptionStatus": "CANDIDATE_READY",
+    "selectedRoundNo": 1,
+    "roundCount": 2,
+    "rounds": [
+      {
+        "roundNo": 1,
+        "status": "COMPLETED",
+        "accepted": null,
+        "selectorReasonCode": "ACCEPTED",
+        "memoryVersion": "mem-b62a8f7b9568",
+        "reflectionVersion": "ref-dfaf6d442f84"
+      },
+      {
+        "roundNo": 2,
+        "status": "COMPLETED",
+        "accepted": null,
+        "selectorReasonCode": "PASS_RATE_NOT_IMPROVED",
+        "memoryVersion": "mem-00be362d133c",
+        "reflectionVersion": "ref-1f4f28976669"
+      }
+    ],
+    "independentTest": {
+      "testDelta": 100.0,
+      "testIncomplete": false,
+      "hTEqualsH0": false
+    }
+  },
+  "passed": true
+}

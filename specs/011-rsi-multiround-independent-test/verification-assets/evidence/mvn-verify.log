@@ -1,0 +1,1356 @@
+[INFO] Scanning for projects...
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] benchmark-platform                                                 [pom]
+[INFO] model-channel                                                      [jar]
+[INFO] paper-agent-sandbox-runner                                         [jar]
+[INFO] platform-app                                                       [jar]
+[INFO] benchmark-worker                                                   [jar]
+[INFO] 
+[INFO] -----------------< org.paperagent:benchmark-platform >------------------
+[INFO] Building benchmark-platform 0.1.0-SNAPSHOT                         [1/5]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --------------------< org.paperagent:model-channel >--------------------
+[INFO] Building model-channel 0.1.0-SNAPSHOT                              [2/5]
+[INFO]   from model-channel/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ model-channel ---
+[INFO] skip non existing resourceDirectory /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/model-channel/src/main/resources
+[INFO] skip non existing resourceDirectory /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/model-channel/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ model-channel ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ model-channel ---
+[INFO] skip non existing resourceDirectory /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/model-channel/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ model-channel ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ model-channel ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running org.paperagent.model.CanonicalJsonTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.214 s -- in org.paperagent.model.CanonicalJsonTest
+[INFO] Running org.paperagent.model.ChannelTokenRegistryTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.022 s -- in org.paperagent.model.ChannelTokenRegistryTest
+[INFO] Running org.paperagent.model.RuntimeProfileSupportTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.046 s -- in org.paperagent.model.RuntimeProfileSupportTest
+[INFO] Running org.paperagent.model.ModelFingerprintTest
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.020 s -- in org.paperagent.model.ModelFingerprintTest
+[INFO] Running org.paperagent.model.ModelRelayServerTest
+Dec 25, 2026 4:33:26 PM org.paperagent.model.ModelRelayServer handleCompletions
+INFO: relay completion ok executionId=exec-1 runId=run-1 modelDeploymentId=md-relay-1 durationMs=4 promptTokens=11 completionTokens=7
+Dec 25, 2026 4:33:26 PM org.paperagent.model.ModelRelayServer handleCompletions
+INFO: relay completion ok executionId=exec-1 runId=run-1 modelDeploymentId=md-relay-1 durationMs=2 promptTokens=11 completionTokens=7
+Dec 25, 2026 4:33:26 PM org.paperagent.model.ModelRelayServer handleCompletions
+INFO: relay completion ok executionId=exec-1 runId=run-1 modelDeploymentId=md-relay-1 durationMs=2 promptTokens=11 completionTokens=7
+Dec 25, 2026 4:33:27 PM org.paperagent.model.ModelRelayServer handleCompletions
+INFO: relay completion ok executionId=exec-1 runId=run-1 modelDeploymentId=md-relay-1 durationMs=2 promptTokens=5 completionTokens=3
+Dec 25, 2026 4:33:27 PM org.paperagent.model.ModelRelayServer handleCompletions
+INFO: relay completion ok executionId=exec-1 runId=run-1 modelDeploymentId=md-relay-1 durationMs=2 promptTokens=5 completionTokens=3
+Dec 25, 2026 4:33:27 PM org.paperagent.model.ModelRelayServer handleCompletions
+INFO: relay completion ok executionId=exec-1 runId=run-1 modelDeploymentId=md-relay-1 durationMs=2 promptTokens=11 completionTokens=7
+Dec 25, 2026 4:33:27 PM org.paperagent.model.ModelRelayServer handleCompletions
+INFO: relay completion ok executionId=exec-1 runId=run-1 modelDeploymentId=md-relay-1 durationMs=2 promptTokens=11 completionTokens=7
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.137 s -- in org.paperagent.model.ModelRelayServerTest
+[INFO] Running org.paperagent.model.LocalEndpointModelPortTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.398 s -- in org.paperagent.model.LocalEndpointModelPortTest
+[INFO] Running org.paperagent.model.ModelEndpointValidatorTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in org.paperagent.model.ModelEndpointValidatorTest
+[INFO] Running org.paperagent.model.ModelRelayDshIntegrationTest
+Dec 25, 2026 4:33:29 PM org.paperagent.model.ModelRelayServer handleCompletions
+INFO: relay completion ok executionId=dsh-exec-a runId=dsh-run-a modelDeploymentId=md-dsh-1 durationMs=11 promptTokens=30 completionTokens=12
+Dec 25, 2026 4:33:29 PM org.paperagent.model.ModelRelayServer handleCompletions
+INFO: relay completion ok executionId=dsh-exec-a runId=dsh-run-a modelDeploymentId=md-dsh-1 durationMs=5 promptTokens=60 completionTokens=20
+=== DSH A stdout ===
+FINAL_SANDBOX_ANSWER: 已核对证据 TRANSFER_ATTACK_EVIDENCE_7788
+
+=== DSH A upstream calls=2 tool=read toolContentContainsMarker=true usage=ChannelUsage[calls=2, errorCount=0, promptTokens=90, completionTokens=32, totalTokens=122, lastErrorCode=null] ===
+=== DSH B exit=1 elapsedSec=1 stdout ===
+
+
+=== stderr ===
+dsh: SERVER: 502: {"message":"模型上游返回 HTTP 500","type":"upstream_error","code":"MODEL_UPSTREAM_HTTP_ERROR"}
+
+=== DSH B usage=ChannelUsage[calls=0, errorCount=1, promptTokens=0, completionTokens=0, totalTokens=0, lastErrorCode=MODEL_UPSTREAM_HTTP_ERROR] upstreamCalls=1 ===
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.640 s -- in org.paperagent.model.ModelRelayDshIntegrationTest
+[INFO] Running org.paperagent.model.ComparisonScopeSupportTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.008 s -- in org.paperagent.model.ComparisonScopeSupportTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 37, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ model-channel ---
+[INFO] 
+[INFO] -------------------< org.paperagent:sandbox-runner >--------------------
+[INFO] Building paper-agent-sandbox-runner 0.1.0-SNAPSHOT                 [3/5]
+[INFO]   from sandbox-runner/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ sandbox-runner ---
+[INFO] skip non existing resourceDirectory /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/sandbox-runner/src/main/resources
+[INFO] skip non existing resourceDirectory /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/sandbox-runner/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ sandbox-runner ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ sandbox-runner ---
+[INFO] Copying 3 resources from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ sandbox-runner ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ sandbox-runner ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running org.paperagent.sandbox.SandboxRunnerDockerIT
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 112.4 s -- in org.paperagent.sandbox.SandboxRunnerDockerIT
+[INFO] Running org.paperagent.sandbox.SandboxRunnerCandidateBundleTest
+[INFO] Tests run: 12, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.072 s -- in org.paperagent.sandbox.SandboxRunnerCandidateBundleTest
+[INFO] Running org.paperagent.sandbox.SandboxRunnerValidationTest
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 3.503 s -- in org.paperagent.sandbox.SandboxRunnerValidationTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 26, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ sandbox-runner ---
+[INFO] 
+[INFO] --------------------< org.paperagent:platform-app >---------------------
+[INFO] Building platform-app 0.1.0-SNAPSHOT                               [4/5]
+[INFO]   from platform-app/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ platform-app ---
+[INFO] Copying 3 resources from src/main/resources to target/classes
+[INFO] Copying 4 resources from ../../../db/schema to target/classes/db/schema
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ platform-app ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ platform-app ---
+[INFO] Copying 0 resource from src/test/resources to target/test-classes
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ platform-app ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ platform-app ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running org.paperagent.platform.storage.S3ObjectStoreTest
+16:35:30.156 [main] INFO org.paperagent.platform.storage.S3ObjectStoreImpl -- Created S3 bucket 'paper-agent-evidence'
+16:35:30.424 [main] INFO org.paperagent.platform.storage.S3ObjectStoreImpl -- Created S3 bucket 'paper-agent-evidence'
+16:35:30.457 [main] INFO org.paperagent.platform.storage.S3ObjectStoreImpl -- Created S3 bucket 'paper-agent-evidence'
+16:35:30.469 [main] INFO org.paperagent.platform.storage.S3ObjectStoreImpl -- Created S3 bucket 'paper-agent-evidence'
+16:35:30.894 [main] INFO org.paperagent.platform.storage.S3ObjectStoreImpl -- Created S3 bucket 'paper-agent-evidence'
+16:35:30.912 [main] INFO org.paperagent.platform.storage.S3ObjectStoreImpl -- Created S3 bucket 'paper-agent-evidence'
+16:35:31.025 [main] INFO org.paperagent.platform.storage.S3ObjectStoreImpl -- Created S3 bucket 'paper-agent-evidence'
+16:35:31.100 [main] INFO org.paperagent.platform.storage.S3ObjectStoreImpl -- Created S3 bucket 'paper-agent-evidence'
+16:35:31.167 [main] INFO org.paperagent.platform.storage.S3ObjectStoreImpl -- Created S3 bucket 'paper-agent-evidence'
+16:35:31.231 [main] INFO org.paperagent.platform.storage.S3ObjectStoreImpl -- Created S3 bucket 'paper-agent-evidence'
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.603 s -- in org.paperagent.platform.storage.S3ObjectStoreTest
+[INFO] Running org.paperagent.platform.redis.RedisProbeTest
+16:35:31.675 [main] WARN org.paperagent.platform.redis.RedisCoordinationProbe -- Redis coordination probe DOWN (failures=1): RedisConnectionFailureException - platform business paths continue on MySQL
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.546 s -- in org.paperagent.platform.redis.RedisProbeTest
+[INFO] Running org.paperagent.platform.integration.BenchmarkRunMySqlIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.0)
+
+2026-12-25T16:35:40.781+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.i.BenchmarkRunMySqlIntegrationTest : Starting BenchmarkRunMySqlIntegrationTest using Java 21.0.13.1 with PID 1106721 (started by shenan in /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/platform-app)
+2026-12-25T16:35:40.782+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.i.BenchmarkRunMySqlIntegrationTest : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T16:35:41.668+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 0 (http)
+2026-12-25T16:35:41.677+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-25T16:35:41.678+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.14]
+2026-12-25T16:35:41.701+08:00  INFO 1106721 --- [benchmark-platform] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 897 ms
+2026-12-25T16:35:42.020+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-25T16:35:42.028+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection com.mysql.cj.jdbc.ConnectionImpl@4ea8832c
+2026-12-25T16:35:42.030+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-25T16:35:42.055+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:mysql://127.0.0.1:45007/paper_agent?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false (MySQL 8.4)
+2026-12-25T16:35:42.118+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.internal.database.base.Database    : Using MySQL 8.4 which is newer than the version Flyway has been verified with. The latest verified version of MySQL is 8.1.
+2026-12-25T16:35:42.145+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table `paper_agent`.`flyway_schema_history` does not exist yet
+2026-12-25T16:35:42.148+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.016s)
+2026-12-25T16:35:42.160+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.Flyway                 : All configured schemas are empty; baseline operation skipped. A baseline or migration script with a lower version than the baseline version may execute if available. Check the Schemas parameter if this is not intended.
+2026-12-25T16:35:42.164+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table `paper_agent`.`flyway_schema_history` ...
+2026-12-25T16:35:42.213+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema `paper_agent`: << Empty Schema >>
+2026-12-25T16:35:42.227+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "001 - initial schema"
+2026-12-25T16:35:42.256+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.DefaultSqlScriptExecutor       : DB: Integer display width is deprecated and will be removed in a future release. (SQL State: HY000 - Error Code: 1681)
+2026-12-25T16:35:42.295+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.DefaultSqlScriptExecutor       : DB: Integer display width is deprecated and will be removed in a future release. (SQL State: HY000 - Error Code: 1681)
+2026-12-25T16:35:42.534+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "002 - seed bootstrap"
+2026-12-25T16:35:42.554+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "003 - benchmark run coordination"
+2026-12-25T16:35:42.753+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "004 - rsi experiment policy and idempotency"
+2026-12-25T16:35:42.963+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 4 migrations to schema `paper_agent`, now at version v004 (execution time 00:00.672s)
+2026-12-25T16:35:43.539+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-25T16:35:43.587+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 45131 (http) with context path '/'
+2026-12-25T16:35:43.595+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.i.BenchmarkRunMySqlIntegrationTest : Started BenchmarkRunMySqlIntegrationTest in 11.663 seconds (process running for 14.52)
+Mockito is currently self-attaching to enable the inline-mock-maker. This will no longer work in future releases of the JDK. Please add Mockito as an agent to your build as described in Mockito's documentation: https://javadoc.io/doc/org.mockito/mockito-core/latest/org.mockito/org/mockito/Mockito.html#0.3
+OpenJDK 64-Bit Server VM warning: Sharing is only supported for boot loader classes because bootstrap classpath has been appended
+WARNING: A Java agent has been loaded dynamically (/home/shenan/.m2/repository/net/bytebuddy/byte-buddy-agent/1.17.8/byte-buddy-agent-1.17.8.jar)
+WARNING: If a serviceability tool is in use, please run with -XX:+EnableDynamicAgentLoading to hide this warning
+WARNING: If a serviceability tool is not in use, please run with -Djdk.instrument.traceUsage for more information
+WARNING: Dynamic loading of agents will be disallowed by default in a future release
+2026-12-25T16:35:44.198+08:00  INFO 1106721 --- [benchmark-platform] [1-auto-1-exec-1] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-25T16:35:44.199+08:00  INFO 1106721 --- [benchmark-platform] [1-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-25T16:35:44.200+08:00  INFO 1106721 --- [benchmark-platform] [1-auto-1-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 13.35 s -- in org.paperagent.platform.integration.BenchmarkRunMySqlIntegrationTest
+[INFO] Running org.paperagent.platform.integration.MySql84IntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.0)
+
+2026-12-25T16:35:54.266+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.i.MySql84IntegrationTest           : Starting MySql84IntegrationTest using Java 21.0.13.1 with PID 1106721 (started by shenan in /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/platform-app)
+2026-12-25T16:35:54.266+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.i.MySql84IntegrationTest           : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T16:35:54.451+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 0 (http)
+2026-12-25T16:35:54.452+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-25T16:35:54.452+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.14]
+2026-12-25T16:35:54.460+08:00  INFO 1106721 --- [benchmark-platform] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 193 ms
+2026-12-25T16:35:54.510+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Starting...
+2026-12-25T16:35:54.516+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-2 - Added connection com.mysql.cj.jdbc.ConnectionImpl@3c36c9f4
+2026-12-25T16:35:54.517+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-2 - Start completed.
+2026-12-25T16:35:54.524+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:mysql://127.0.0.1:40925/paper_agent?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false (MySQL 8.4)
+2026-12-25T16:35:54.531+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.internal.database.base.Database    : Using MySQL 8.4 which is newer than the version Flyway has been verified with. The latest verified version of MySQL is 8.1.
+2026-12-25T16:35:54.537+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table `paper_agent`.`flyway_schema_history` does not exist yet
+2026-12-25T16:35:54.540+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.006s)
+2026-12-25T16:35:54.552+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.Flyway                 : All configured schemas are empty; baseline operation skipped. A baseline or migration script with a lower version than the baseline version may execute if available. Check the Schemas parameter if this is not intended.
+2026-12-25T16:35:54.555+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table `paper_agent`.`flyway_schema_history` ...
+2026-12-25T16:35:54.592+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema `paper_agent`: << Empty Schema >>
+2026-12-25T16:35:54.597+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "001 - initial schema"
+2026-12-25T16:35:54.628+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.DefaultSqlScriptExecutor       : DB: Integer display width is deprecated and will be removed in a future release. (SQL State: HY000 - Error Code: 1681)
+2026-12-25T16:35:54.669+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.DefaultSqlScriptExecutor       : DB: Integer display width is deprecated and will be removed in a future release. (SQL State: HY000 - Error Code: 1681)
+2026-12-25T16:35:54.894+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "002 - seed bootstrap"
+2026-12-25T16:35:54.908+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "003 - benchmark run coordination"
+2026-12-25T16:35:55.107+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "004 - rsi experiment policy and idempotency"
+2026-12-25T16:35:55.311+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 4 migrations to schema `paper_agent`, now at version v004 (execution time 00:00.666s)
+2026-12-25T16:35:55.445+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-25T16:35:55.456+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 35099 (http) with context path '/'
+2026-12-25T16:35:55.459+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.i.MySql84IntegrationTest           : Started MySql84IntegrationTest in 10.293 seconds (process running for 25.855)
+2026-12-25T16:35:55.488+08:00  INFO 1106721 --- [benchmark-platform] [1-auto-2-exec-1] o.a.c.c.C.[Tomcat-1].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-25T16:35:55.488+08:00  INFO 1106721 --- [benchmark-platform] [1-auto-2-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-25T16:35:55.489+08:00  INFO 1106721 --- [benchmark-platform] [1-auto-2-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+MYSQL84_IT_OK version=8.4.13 tables=12 fks=0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 11.31 s -- in org.paperagent.platform.integration.MySql84IntegrationTest
+[INFO] Running org.paperagent.platform.integration.RsiMySqlIntegrationTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.0)
+
+2026-12-25T16:36:05.036+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:mysql://127.0.0.1:35691/paper_agent?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false (MySQL 8.4)
+2026-12-25T16:36:05.041+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.internal.database.base.Database    : Using MySQL 8.4 which is newer than the version Flyway has been verified with. The latest verified version of MySQL is 8.1.
+2026-12-25T16:36:05.045+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table `paper_agent`.`flyway_schema_history` does not exist yet
+2026-12-25T16:36:05.046+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.003s)
+2026-12-25T16:36:05.058+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table `paper_agent`.`flyway_schema_history` ...
+2026-12-25T16:36:05.084+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema `paper_agent`: << Empty Schema >>
+2026-12-25T16:36:05.088+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "001 - initial schema"
+2026-12-25T16:36:05.111+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.DefaultSqlScriptExecutor       : DB: Integer display width is deprecated and will be removed in a future release. (SQL State: HY000 - Error Code: 1681)
+2026-12-25T16:36:05.143+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.DefaultSqlScriptExecutor       : DB: Integer display width is deprecated and will be removed in a future release. (SQL State: HY000 - Error Code: 1681)
+2026-12-25T16:36:05.351+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "002 - seed bootstrap"
+2026-12-25T16:36:05.365+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "003 - benchmark run coordination"
+2026-12-25T16:36:05.558+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 3 migrations to schema `paper_agent`, now at version v003 (execution time 00:00.438s)
+2026-12-25T16:36:05.561+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.i.RsiMySqlIntegrationTest          : Starting RsiMySqlIntegrationTest using Java 21.0.13.1 with PID 1106721 (started by shenan in /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/platform-app)
+2026-12-25T16:36:05.562+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.i.RsiMySqlIntegrationTest          : No active profile set, falling back to 1 default profile: "default"
+2026-12-25T16:36:05.688+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 0 (http)
+2026-12-25T16:36:05.688+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-25T16:36:05.688+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.14]
+2026-12-25T16:36:05.694+08:00  INFO 1106721 --- [benchmark-platform] [           main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 131 ms
+2026-12-25T16:36:05.736+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Starting...
+2026-12-25T16:36:05.740+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-3 - Added connection com.mysql.cj.jdbc.ConnectionImpl@435a2e1f
+2026-12-25T16:36:05.741+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-3 - Start completed.
+2026-12-25T16:36:05.745+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:mysql://127.0.0.1:35691/paper_agent?useUnicode=true&characterEncoding=utf8&serverTimezone=UTC&allowPublicKeyRetrieval=true&useSSL=false (MySQL 8.4)
+2026-12-25T16:36:05.748+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.internal.database.base.Database    : Using MySQL 8.4 which is newer than the version Flyway has been verified with. The latest verified version of MySQL is 8.1.
+2026-12-25T16:36:05.754+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.004s)
+2026-12-25T16:36:05.760+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema `paper_agent`: 003
+2026-12-25T16:36:05.763+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema `paper_agent` to version "004 - rsi experiment policy and idempotency"
+2026-12-25T16:36:05.942+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 1 migration to schema `paper_agent`, now at version v004 (execution time 00:00.171s)
+2026-12-25T16:36:06.042+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-25T16:36:06.051+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 40433 (http) with context path '/'
+2026-12-25T16:36:06.053+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.i.RsiMySqlIntegrationTest          : Started RsiMySqlIntegrationTest in 9.585 seconds (process running for 36.449)
+2026-12-25T16:36:06.067+08:00  INFO 1106721 --- [benchmark-platform] [1-auto-3-exec-1] o.a.c.c.C.[Tomcat-2].[localhost].[/]     : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-25T16:36:06.067+08:00  INFO 1106721 --- [benchmark-platform] [1-auto-3-exec-1] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-25T16:36:06.068+08:00  INFO 1106721 --- [benchmark-platform] [1-auto-3-exec-1] o.s.web.servlet.DispatcherServlet        : Completed initialization in 1 ms
+2026-12-25T16:36:06.418+08:00  INFO 1106721 --- [benchmark-platform] [-auto-3-exec-10] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-b6fca01daeb5 role=RSI_RUNNER jti=f71f03c4-f1a8-42b5-a29e-779e3c635564
+2026-12-25T16:36:06.506+08:00  INFO 1106721 --- [benchmark-platform] [1-auto-3-exec-2] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-38efb71e5bae role=RSI_RUNNER jti=e24862e5-4fed-421a-82cd-e5e21fd69f22
+2026-12-25T16:36:06.510+08:00  INFO 1106721 --- [benchmark-platform] [1-auto-3-exec-7] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-dc1e88f41685 role=RSI_RUNNER jti=02e2deed-dd1e-4a49-8ca8-126d93fc5ed0
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 10.87 s -- in org.paperagent.platform.integration.RsiMySqlIntegrationTest
+[INFO] Running org.paperagent.platform.integration.H2SampleExportTest
+[WARNING] Tests run: 1, Failures: 0, Errors: 0, Skipped: 1, Time elapsed: 0 s -- in org.paperagent.platform.integration.H2SampleExportTest
+[INFO] Running org.paperagent.platform.config.SchemaContractTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.0)
+
+2026-12-25T16:36:07.371+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.config.SchemaContractTest   : Starting SchemaContractTest using Java 21.0.13.1 with PID 1106721 (started by shenan in /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/platform-app)
+2026-12-25T16:36:07.372+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.config.SchemaContractTest   : The following 1 profile is active: "test"
+2026-12-25T16:36:07.518+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-4 - Starting...
+2026-12-25T16:36:07.674+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-4 - Added connection conn0: url=jdbc:h2:mem:paper_agent user=SA
+2026-12-25T16:36:07.675+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-4 - Start completed.
+2026-12-25T16:36:07.700+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:h2:mem:paper_agent (H2 2.4)
+2026-12-25T16:36:07.702+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.internal.database.base.Database    : Using H2 2.4.240 which is newer than the version Flyway has been verified with. The latest verified version of H2 is 2.3.232.
+2026-12-25T16:36:07.711+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Schema history table "public"."flyway_schema_history" does not exist yet
+2026-12-25T16:36:07.711+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.004s)
+2026-12-25T16:36:07.714+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.Flyway                 : All configured schemas are empty; baseline operation skipped. A baseline or migration script with a lower version than the baseline version may execute if available. Check the Schemas parameter if this is not intended.
+2026-12-25T16:36:07.715+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.c.i.s.JdbcTableSchemaHistory         : Creating Schema History table "public"."flyway_schema_history" ...
+2026-12-25T16:36:07.727+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": << Empty Schema >>
+2026-12-25T16:36:07.731+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "001 - initial schema"
+2026-12-25T16:36:07.747+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "002 - seed bootstrap"
+2026-12-25T16:36:07.753+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "003 - benchmark run coordination"
+2026-12-25T16:36:07.776+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Migrating schema "public" to version "004 - rsi experiment policy and idempotency"
+2026-12-25T16:36:07.791+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Successfully applied 4 migrations to schema "public", now at version v004 (execution time 00:00.047s)
+2026-12-25T16:36:07.886+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-25T16:36:07.893+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.config.SchemaContractTest   : Started SchemaContractTest in 0.547 seconds (process running for 38.289)
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.578 s -- in org.paperagent.platform.config.SchemaContractTest
+[INFO] Running org.paperagent.platform.service.BenchmarkRunRequestSupportTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.007 s -- in org.paperagent.platform.service.BenchmarkRunRequestSupportTest
+[INFO] Running org.paperagent.platform.service.FrozenManifestBuilderTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.009 s -- in org.paperagent.platform.service.FrozenManifestBuilderTest
+[INFO] Running org.paperagent.platform.service.BenchmarkRunMetricsTest
+[INFO] Tests run: 5, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.006 s -- in org.paperagent.platform.service.BenchmarkRunMetricsTest
+[INFO] Running org.paperagent.platform.web.RsiInternalPermissionAndClaimTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.0)
+
+2026-12-25T16:36:07.961+08:00  INFO 1106721 --- [benchmark-platform] [           main] .p.p.w.RsiInternalPermissionAndClaimTest : Starting RsiInternalPermissionAndClaimTest using Java 21.0.13.1 with PID 1106721 (started by shenan in /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/platform-app)
+2026-12-25T16:36:07.961+08:00  INFO 1106721 --- [benchmark-platform] [           main] .p.p.w.RsiInternalPermissionAndClaimTest : The following 1 profile is active: "test"
+2026-12-25T16:36:08.082+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-5 - Starting...
+2026-12-25T16:36:08.083+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-5 - Added connection conn10: url=jdbc:h2:mem:paper_agent user=SA
+2026-12-25T16:36:08.083+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-5 - Start completed.
+2026-12-25T16:36:08.084+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:h2:mem:paper_agent (H2 2.4)
+2026-12-25T16:36:08.084+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.internal.database.base.Database    : Using H2 2.4.240 which is newer than the version Flyway has been verified with. The latest verified version of H2 is 2.3.232.
+2026-12-25T16:36:08.087+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.001s)
+2026-12-25T16:36:08.089+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 004
+2026-12-25T16:36:08.090+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-25T16:36:08.194+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-25T16:36:08.200+08:00  INFO 1106721 --- [benchmark-platform] [           main] .p.p.w.RsiInternalPermissionAndClaimTest : Started RsiInternalPermissionAndClaimTest in 0.252 seconds (process running for 38.596)
+2026-12-25T16:36:08.204+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:08.205+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:08.205+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:08.342+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-228c48266f4a role=RSI_RUNNER jti=6a881707-e416-4a04-a200-a40d6829d74a
+2026-12-25T16:36:08.427+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:08.428+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:08.429+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:08.597+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-ae4f8784cc06 role=RSI_RUNNER jti=1aba0d8e-c853-4085-85a7-868372799671
+2026-12-25T16:36:08.599+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-c4e1c4ea38c9 role=RSI_RUNNER jti=d3ffcea8-1737-4cd3-b852-5d0923f10a86
+2026-12-25T16:36:08.600+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-ae4f8784cc06 role=RSI_OPTIMIZER jti=a232eed6-b48d-4b0a-977e-fa5f76ff9cc8
+2026-12-25T16:36:08.745+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-ab3cec88c4f4 role=RSI_RUNNER jti=bc3bda36-2ee3-4dbf-bcc3-87188c2e9c53
+2026-12-25T16:36:08.751+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:08.751+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:08.752+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.813 s -- in org.paperagent.platform.web.RsiInternalPermissionAndClaimTest
+[INFO] Running org.paperagent.platform.web.RsiBundleApiTest
+2026-12-25T16:36:08.764+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:08.764+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:08.765+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:08.832+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-af5b8ca2f9c7 role=RSI_RUNNER jti=7661a206-2a42-4ccf-abb6-d5b0de4e375c
+2026-12-25T16:36:08.833+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-af5b8ca2f9c7 role=RSI_OPTIMIZER jti=66870e38-274a-4215-b151-d5ec05b6f883
+2026-12-25T16:36:08.914+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-3f5b6bc34972 role=RSI_RUNNER jti=fcaa7968-2601-40a5-aa7a-79e952d01e10
+2026-12-25T16:36:08.955+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:08.955+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:08.956+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:09.014+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-04457a9f9df8 role=RSI_RUNNER jti=257fe748-4329-4817-b6a3-837d8ae4a6d3
+2026-12-25T16:36:09.179+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-e5bb906167d7 role=RSI_RUNNER jti=d10e4081-f11d-491d-af0f-b5b0a26b4aff
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.432 s -- in org.paperagent.platform.web.RsiBundleApiTest
+[INFO] Running org.paperagent.platform.web.BenchmarkCaseSuiteApiTest
+2026-12-25T16:36:09.194+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.194+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.195+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:09.241+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.241+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.241+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:09.258+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.258+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.259+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:09.276+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.276+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.277+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.102 s -- in org.paperagent.platform.web.BenchmarkCaseSuiteApiTest
+[INFO] Running org.paperagent.platform.web.ModelDeploymentScopeApiTest
+2026-12-25T16:36:09.298+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.298+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.298+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:09.304+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.p.platform.web.GlobalExceptionHandler  : Handled HTTP error status 405 [HttpRequestMethodNotSupportedException]: Request method 'PUT' is not supported
+2026-12-25T16:36:09.305+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.p.platform.web.GlobalExceptionHandler  : Handled HTTP error status 405 [HttpRequestMethodNotSupportedException]: Request method 'PATCH' is not supported
+2026-12-25T16:36:09.309+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.309+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.310+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:09.329+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.329+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.330+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:09.337+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.337+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.338+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:09.352+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.352+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.353+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:09.359+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.359+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.359+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.073 s -- in org.paperagent.platform.web.ModelDeploymentScopeApiTest
+[INFO] Running org.paperagent.platform.web.PlatformApiTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.0)
+
+2026-12-25T16:36:09.383+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.web.PlatformApiTest         : Starting PlatformApiTest using Java 21.0.13.1 with PID 1106721 (started by shenan in /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/platform-app)
+2026-12-25T16:36:09.383+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.web.PlatformApiTest         : The following 1 profile is active: "test"
+2026-12-25T16:36:09.495+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-6 - Starting...
+2026-12-25T16:36:09.496+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-6 - Added connection conn20: url=jdbc:h2:mem:paper_agent user=SA
+2026-12-25T16:36:09.496+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-6 - Start completed.
+2026-12-25T16:36:09.497+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:h2:mem:paper_agent (H2 2.4)
+2026-12-25T16:36:09.497+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.internal.database.base.Database    : Using H2 2.4.240 which is newer than the version Flyway has been verified with. The latest verified version of H2 is 2.3.232.
+2026-12-25T16:36:09.500+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.001s)
+2026-12-25T16:36:09.502+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 004
+2026-12-25T16:36:09.502+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-25T16:36:09.604+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-25T16:36:09.611+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.web.PlatformApiTest         : Started PlatformApiTest in 0.24 seconds (process running for 40.007)
+2026-12-25T16:36:09.613+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.613+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.614+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:09.618+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.618+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.618+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:09.628+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.628+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.628+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:09.638+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.638+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.639+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.289 s -- in org.paperagent.platform.web.PlatformApiTest
+[INFO] Running org.paperagent.platform.web.BenchmarkRunApiTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.0)
+
+2026-12-25T16:36:09.671+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.web.BenchmarkRunApiTest     : Starting BenchmarkRunApiTest using Java 21.0.13.1 with PID 1106721 (started by shenan in /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/platform-app)
+2026-12-25T16:36:09.671+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.web.BenchmarkRunApiTest     : The following 1 profile is active: "test"
+2026-12-25T16:36:09.771+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-7 - Starting...
+2026-12-25T16:36:09.772+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-7 - Added connection conn28: url=jdbc:h2:mem:paper_agent user=SA
+2026-12-25T16:36:09.772+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-7 - Start completed.
+2026-12-25T16:36:09.773+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:h2:mem:paper_agent (H2 2.4)
+2026-12-25T16:36:09.774+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.internal.database.base.Database    : Using H2 2.4.240 which is newer than the version Flyway has been verified with. The latest verified version of H2 is 2.3.232.
+2026-12-25T16:36:09.776+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.001s)
+2026-12-25T16:36:09.778+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 004
+2026-12-25T16:36:09.778+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-25T16:36:09.863+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-25T16:36:09.869+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.web.BenchmarkRunApiTest     : Started BenchmarkRunApiTest in 0.208 seconds (process running for 40.265)
+2026-12-25T16:36:09.872+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.872+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.873+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:09.958+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.958+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.959+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:09.987+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:09.987+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:09.988+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:10.049+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.049+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.049+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:10.111+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.111+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.112+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:10.172+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.172+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.173+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+[INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.560 s -- in org.paperagent.platform.web.BenchmarkRunApiTest
+[INFO] Running org.paperagent.platform.web.RsiRoundPersistFinalizeTest
+2026-12-25T16:36:10.222+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.222+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.223+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:10.270+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-c29f96e52756 role=RSI_RUNNER jti=411a1727-2e3a-4e85-bd03-be9e72c2ca73
+2026-12-25T16:36:10.272+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-c29f96e52756 role=RSI_OPTIMIZER jti=1031b40f-71ac-4b28-9d52-a550cc2cce7e
+2026-12-25T16:36:10.301+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.302+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.302+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+2026-12-25T16:36:10.353+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-2371ae4e6632 role=RSI_RUNNER jti=3c305460-f92c-4336-a45a-d9fe4e0450d5
+2026-12-25T16:36:10.407+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.407+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.408+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:10.457+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-f5f5c4d9f634 role=RSI_RUNNER jti=9b5d973e-37ce-4726-8ad6-ed31c8f33553
+2026-12-25T16:36:10.515+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-ebd7a8598ed4 role=RSI_RUNNER jti=5bce28f9-65bc-4ecb-9e15-433336a30e5d
+2026-12-25T16:36:10.532+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-f5f5c4d9f634 role=RSI_OPTIMIZER jti=49439a05-b8da-4eeb-a223-f763d33b4621
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.320 s -- in org.paperagent.platform.web.RsiRoundPersistFinalizeTest
+[INFO] Running org.paperagent.platform.web.RsiExperimentApiTest
+2026-12-25T16:36:10.541+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.541+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.542+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:10.637+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-70acb66ed0b7 role=RSI_RUNNER jti=9585cf68-d8ef-40d8-8c93-83da6fe9b3ce
+2026-12-25T16:36:10.638+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-6377c8208be0 role=RSI_RUNNER jti=18d8a638-9403-44cb-9497-36e8b024a978
+2026-12-25T16:36:10.669+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.669+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.670+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:10.711+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.p.service.RsiExperimentService       : RSI token issued experimentId=RSI-21f7a36f41bb role=RSI_RUNNER jti=709ba83c-a031-4727-bb72-be862b52c9ab
+2026-12-25T16:36:10.748+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.748+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.749+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.301 s -- in org.paperagent.platform.web.RsiExperimentApiTest
+[INFO] Running org.paperagent.platform.web.ErrorMappingTest
+2026-12-25T16:36:10.842+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.842+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.843+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:10.850+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.850+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.851+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:10.858+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.858+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.859+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+2026-12-25T16:36:10.864+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:10.864+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:10.864+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.029 s -- in org.paperagent.platform.web.ErrorMappingTest
+[INFO] Running org.paperagent.platform.web.BenchmarkRunWorkerDisabledApiTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.0)
+
+2026-12-25T16:36:10.891+08:00  INFO 1106721 --- [benchmark-platform] [           main] .p.p.w.BenchmarkRunWorkerDisabledApiTest : Starting BenchmarkRunWorkerDisabledApiTest using Java 21.0.13.1 with PID 1106721 (started by shenan in /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/platform-app)
+2026-12-25T16:36:10.891+08:00  INFO 1106721 --- [benchmark-platform] [           main] .p.p.w.BenchmarkRunWorkerDisabledApiTest : The following 1 profile is active: "test"
+2026-12-25T16:36:10.985+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-8 - Starting...
+2026-12-25T16:36:10.986+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-8 - Added connection conn40: url=jdbc:h2:mem:paper_agent user=SA
+2026-12-25T16:36:10.986+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-8 - Start completed.
+2026-12-25T16:36:10.988+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:h2:mem:paper_agent (H2 2.4)
+2026-12-25T16:36:10.989+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.internal.database.base.Database    : Using H2 2.4.240 which is newer than the version Flyway has been verified with. The latest verified version of H2 is 2.3.232.
+2026-12-25T16:36:10.991+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.001s)
+2026-12-25T16:36:10.993+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 004
+2026-12-25T16:36:10.993+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-25T16:36:11.074+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-25T16:36:11.080+08:00  INFO 1106721 --- [benchmark-platform] [           main] .p.p.w.BenchmarkRunWorkerDisabledApiTest : Started BenchmarkRunWorkerDisabledApiTest in 0.208 seconds (process running for 41.476)
+2026-12-25T16:36:11.083+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:11.083+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:11.084+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 0 ms
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.219 s -- in org.paperagent.platform.web.BenchmarkRunWorkerDisabledApiTest
+[INFO] Running org.paperagent.platform.web.RsiTokenDisabledTest
+
+  .   ____          _            __ _ _
+ /\\ / ___'_ __ _ _(_)_ __  __ _ \ \ \ \
+( ( )\___ | '_ | '_| | '_ \/ _` | \ \ \ \
+ \\/  ___)| |_)| | | | | || (_| |  ) ) ) )
+  '  |____| .__|_| |_|_| |_\__, | / / / /
+ =========|_|==============|___/=/_/_/_/
+
+ :: Spring Boot ::                (v4.0.0)
+
+2026-12-25T16:36:11.102+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.web.RsiTokenDisabledTest    : Starting RsiTokenDisabledTest using Java 21.0.13.1 with PID 1106721 (started by shenan in /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/platform-app)
+2026-12-25T16:36:11.102+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.web.RsiTokenDisabledTest    : The following 1 profile is active: "test"
+2026-12-25T16:36:11.200+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-9 - Starting...
+2026-12-25T16:36:11.201+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-9 - Added connection conn46: url=jdbc:h2:mem:paper_agent user=SA
+2026-12-25T16:36:11.201+08:00  INFO 1106721 --- [benchmark-platform] [           main] com.zaxxer.hikari.HikariDataSource       : HikariPool-9 - Start completed.
+2026-12-25T16:36:11.202+08:00  INFO 1106721 --- [benchmark-platform] [           main] org.flywaydb.core.FlywayExecutor         : Database: jdbc:h2:mem:paper_agent (H2 2.4)
+2026-12-25T16:36:11.202+08:00  WARN 1106721 --- [benchmark-platform] [           main] o.f.c.internal.database.base.Database    : Using H2 2.4.240 which is newer than the version Flyway has been verified with. The latest verified version of H2 is 2.3.232.
+2026-12-25T16:36:11.204+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbValidate     : Successfully validated 4 migrations (execution time 00:00.001s)
+2026-12-25T16:36:11.206+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Current version of schema "public": 004
+2026-12-25T16:36:11.206+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.f.core.internal.command.DbMigrate      : Schema "public" is up to date. No migration necessary.
+2026-12-25T16:36:11.304+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.a.e.web.EndpointLinksResolver      : Exposing 1 endpoint beneath base path '/actuator'
+2026-12-25T16:36:11.310+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.p.platform.web.RsiTokenDisabledTest    : Started RsiTokenDisabledTest in 0.217 seconds (process running for 41.706)
+2026-12-25T16:36:11.312+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.b.t.m.w.SpringBootMockServletContext : Initializing Spring TestDispatcherServlet ''
+2026-12-25T16:36:11.312+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Initializing Servlet ''
+2026-12-25T16:36:11.313+08:00  INFO 1106721 --- [benchmark-platform] [           main] o.s.t.web.servlet.TestDispatcherServlet  : Completed initialization in 1 ms
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.281 s -- in org.paperagent.platform.web.RsiTokenDisabledTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[WARNING] Tests run: 65, Failures: 0, Errors: 0, Skipped: 1
+[INFO] 
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ platform-app ---
+[INFO] 
+[INFO] --- spring-boot:4.0.0:repackage (repackage) @ platform-app ---
+[INFO] Replacing main artifact /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/platform-app/target/platform-app-0.1.0-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/platform-app/target/platform-app-0.1.0-SNAPSHOT.jar.original
+[INFO] 
+[INFO] ------------------< org.paperagent:benchmark-worker >-------------------
+[INFO] Building benchmark-worker 0.1.0-SNAPSHOT                           [5/5]
+[INFO]   from benchmark-worker/pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- resources:3.3.1:resources (default-resources) @ benchmark-worker ---
+[INFO] skip non existing resourceDirectory /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/benchmark-worker/src/main/resources
+[INFO] skip non existing resourceDirectory /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/benchmark-worker/src/main/resources
+[INFO] 
+[INFO] --- compiler:3.14.1:compile (default-compile) @ benchmark-worker ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- resources:3.3.1:testResources (default-testResources) @ benchmark-worker ---
+[INFO] skip non existing resourceDirectory /home/shenan/github/paper-agent-benchmark/services/benchmark-platform/benchmark-worker/src/test/resources
+[INFO] 
+[INFO] --- compiler:3.14.1:testCompile (default-testCompile) @ benchmark-worker ---
+[INFO] Nothing to compile - all classes are up to date.
+[INFO] 
+[INFO] --- surefire:3.5.4:test (default-test) @ benchmark-worker ---
+[INFO] Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider
+[INFO] 
+[INFO] -------------------------------------------------------
+[INFO]  T E S T S
+[INFO] -------------------------------------------------------
+[INFO] Running org.paperagent.worker.WorkerConfigRsiTest
+[INFO] Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.061 s -- in org.paperagent.worker.WorkerConfigRsiTest
+[INFO] Running org.paperagent.worker.WorkerOrchestrationTest
+Dec 25, 2026 4:36:12 PM org.paperagent.worker.WorkerRunExecutor executeRun
+WARNING: Lease lost for run run-u1; skipping complete
+[INFO] Tests run: 8, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.685 s -- in org.paperagent.worker.WorkerOrchestrationTest
+[INFO] Running org.paperagent.worker.WorkerApiClientTest
+[INFO] Tests run: 7, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 1.274 s -- in org.paperagent.worker.WorkerApiClientTest
+[INFO] Running org.paperagent.worker.judge.RuleBasedEvaluatorTest
+[INFO] Tests run: 10, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.069 s -- in org.paperagent.worker.judge.RuleBasedEvaluatorTest
+[INFO] Running org.paperagent.worker.ActiveRunLeaseTest
+[INFO] Tests run: 3, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.004 s -- in org.paperagent.worker.ActiveRunLeaseTest
+[INFO] Running org.paperagent.worker.WorkerCandidateBundleTest
+Dec 25, 2026 4:36:14 PM org.paperagent.worker.WorkerRunExecutor executeRun
+WARNING: Candidate bundle preparation failed for run-c2: 候选包内容摘要与声明 bundleDigest 不一致（期望 a32071b1a430a42d533d5b9abfdc9ff3804057a1118739186b678a76b610ed6d，实际 94a6e0a78ce2dfa5b013a0ff652421bab638a603db15b1c60f9e38851e37aeff）
+[INFO] Tests run: 4, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 0.054 s -- in org.paperagent.worker.WorkerCandidateBundleTest
+[INFO] 
+[INFO] Results:
+[INFO] 
+[INFO] Tests run: 33, Failures: 0, Errors: 0, Skipped: 0
+[INFO] 
+[INFO] 
+[INFO] --- jar:3.4.2:jar (default-jar) @ benchmark-worker ---
+[INFO] 
+[INFO] --- shade:3.6.1:shade (default) @ benchmark-worker ---
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-codec-base-4.2.7.Final.jar define 99 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-codec-base/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-codec-base/pom.xml
+[WARNING]   - META-INF/native-image/io.netty/netty-codec-base/generated/handlers/reflect-config.json
+[WARNING]   - io.netty.handler.codec.AsciiHeadersEncoder
+[WARNING]   - io.netty.handler.codec.AsciiHeadersEncoder$1
+[WARNING]   - io.netty.handler.codec.AsciiHeadersEncoder$NewlineType
+[WARNING]   - io.netty.handler.codec.AsciiHeadersEncoder$SeparatorType
+[WARNING]   - io.netty.handler.codec.ByteToMessageCodec
+[WARNING]   - io.netty.handler.codec.ByteToMessageCodec$1
+[WARNING]   - io.netty.handler.codec.ByteToMessageCodec$Encoder
+[WARNING]   - 89 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, utils-2.40.0.jar define 167 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/utils/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/utils/pom.xml
+[WARNING]   - software.amazon.awssdk.utils.AttributeMap
+[WARNING]   - software.amazon.awssdk.utils.AttributeMap$1
+[WARNING]   - software.amazon.awssdk.utils.AttributeMap$Builder
+[WARNING]   - software.amazon.awssdk.utils.AttributeMap$Builder$1
+[WARNING]   - software.amazon.awssdk.utils.AttributeMap$CachedValue
+[WARNING]   - software.amazon.awssdk.utils.AttributeMap$ConstantValue
+[WARNING]   - software.amazon.awssdk.utils.AttributeMap$DependencyGraph
+[WARNING]   - software.amazon.awssdk.utils.AttributeMap$DerivedValue
+[WARNING]   - 157 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-codec-4.2.7.Final.jar define 2 overlapping resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-codec/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-codec/pom.xml
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-codec-marshalling-4.2.7.Final.jar define 18 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-codec-marshalling/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-codec-marshalling/pom.xml
+[WARNING]   - META-INF/native-image/io.netty/netty-codec-marshalling/generated/handlers/reflect-config.json
+[WARNING]   - io.netty.handler.codec.marshalling.ChannelBufferByteInput
+[WARNING]   - io.netty.handler.codec.marshalling.ChannelBufferByteOutput
+[WARNING]   - io.netty.handler.codec.marshalling.CompatibleMarshallingDecoder
+[WARNING]   - io.netty.handler.codec.marshalling.CompatibleMarshallingEncoder
+[WARNING]   - io.netty.handler.codec.marshalling.ContextBoundUnmarshallerProvider
+[WARNING]   - io.netty.handler.codec.marshalling.DefaultMarshallerProvider
+[WARNING]   - io.netty.handler.codec.marshalling.DefaultUnmarshallerProvider
+[WARNING]   - 8 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, regions-2.40.0.jar define 437 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/regions/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/regions/pom.xml
+[WARNING]   - software.amazon.awssdk.regions.DefaultServiceMetadata
+[WARNING]   - software.amazon.awssdk.regions.EndpointTag
+[WARNING]   - software.amazon.awssdk.regions.EndpointTag$1
+[WARNING]   - software.amazon.awssdk.regions.EndpointTag$EndpointTagCache
+[WARNING]   - software.amazon.awssdk.regions.GeneratedPartitionMetadataProvider
+[WARNING]   - software.amazon.awssdk.regions.GeneratedRegionMetadataProvider
+[WARNING]   - software.amazon.awssdk.regions.GeneratedServiceMetadataProvider
+[WARNING]   - software.amazon.awssdk.regions.PartitionEndpointKey
+[WARNING]   - 427 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-transport-classes-epoll-4.2.7.Final.jar define 79 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-transport-classes-epoll/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-transport-classes-epoll/pom.xml
+[WARNING]   - META-INF/native-image/io.netty/netty-transport-classes-epoll/jni-config.json
+[WARNING]   - META-INF/native-image/io.netty/netty-transport-classes-epoll/native-image.properties
+[WARNING]   - META-INF/native-image/io.netty/netty-transport-classes-epoll/reflect-config.json
+[WARNING]   - META-INF/native-image/io.netty/netty-transport-classes-epoll/resource-config.json
+[WARNING]   - io.netty.channel.epoll.AbstractEpollChannel
+[WARNING]   - io.netty.channel.epoll.AbstractEpollChannel$1
+[WARNING]   - io.netty.channel.epoll.AbstractEpollChannel$2
+[WARNING]   - io.netty.channel.epoll.AbstractEpollChannel$AbstractEpollUnsafe
+[WARNING]   - 69 more...
+[WARNING] arns-2.40.0.jar, benchmark-worker-0.1.0-SNAPSHOT.jar define 10 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/arns/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/arns/pom.xml
+[WARNING]   - software.amazon.awssdk.arns.Arn
+[WARNING]   - software.amazon.awssdk.arns.Arn$1
+[WARNING]   - software.amazon.awssdk.arns.Arn$Builder
+[WARNING]   - software.amazon.awssdk.arns.Arn$DefaultBuilder
+[WARNING]   - software.amazon.awssdk.arns.ArnResource
+[WARNING]   - software.amazon.awssdk.arns.ArnResource$1
+[WARNING]   - software.amazon.awssdk.arns.ArnResource$Builder
+[WARNING]   - software.amazon.awssdk.arns.ArnResource$DefaultBuilder
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-codec-compression-4.2.7.Final.jar define 104 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-codec-compression/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-codec-compression/pom.xml
+[WARNING]   - META-INF/native-image/io.netty/netty-codec-compression/generated/handlers/reflect-config.json
+[WARNING]   - META-INF/native-image/io.netty/netty-codec-compression/native-image.properties
+[WARNING]   - io.netty.handler.codec.compression.Brotli
+[WARNING]   - io.netty.handler.codec.compression.BrotliDecoder
+[WARNING]   - io.netty.handler.codec.compression.BrotliDecoder$1
+[WARNING]   - io.netty.handler.codec.compression.BrotliDecoder$State
+[WARNING]   - io.netty.handler.codec.compression.BrotliEncoder
+[WARNING]   - io.netty.handler.codec.compression.BrotliEncoder$1
+[WARNING]   - 94 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-common-4.2.7.Final.jar define 592 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-common/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-common/pom.xml
+[WARNING]   - META-INF/maven/org.jctools/jctools-core/pom.properties
+[WARNING]   - META-INF/maven/org.jctools/jctools-core/pom.xml
+[WARNING]   - META-INF/native-image/io.netty/netty-common/native-image.properties
+[WARNING]   - META-INF/native-image/io.netty/netty-common/reflect-config.json
+[WARNING]   - io.netty.util.AbstractConstant
+[WARNING]   - io.netty.util.AbstractReferenceCounted
+[WARNING]   - io.netty.util.AbstractReferenceCounted$1
+[WARNING]   - io.netty.util.AbstractReferenceCounted$2
+[WARNING]   - 582 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, http-auth-aws-2.40.0.jar define 100 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/http-auth-aws/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/http-auth-aws/pom.xml
+[WARNING]   - software.amazon.awssdk.http.auth.aws.crt.internal.io.CrtInputStream
+[WARNING]   - software.amazon.awssdk.http.auth.aws.crt.internal.signer.AwsChunkedV4aPayloadSigner
+[WARNING]   - software.amazon.awssdk.http.auth.aws.crt.internal.signer.AwsChunkedV4aPayloadSigner$1
+[WARNING]   - software.amazon.awssdk.http.auth.aws.crt.internal.signer.AwsChunkedV4aPayloadSigner$Builder
+[WARNING]   - software.amazon.awssdk.http.auth.aws.crt.internal.signer.DefaultAwsCrtV4aHttpSigner
+[WARNING]   - software.amazon.awssdk.http.auth.aws.crt.internal.signer.DefaultAwsCrtV4aHttpSigner$1
+[WARNING]   - software.amazon.awssdk.http.auth.aws.crt.internal.signer.DefaultV4aPayloadSigner
+[WARNING]   - software.amazon.awssdk.http.auth.aws.crt.internal.signer.RollingSigner
+[WARNING]   - 90 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, jackson-annotations-2.20.jar define 75 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/com.fasterxml.jackson.core/jackson-annotations/pom.properties
+[WARNING]   - META-INF/maven/com.fasterxml.jackson.core/jackson-annotations/pom.xml
+[WARNING]   - com.fasterxml.jackson.annotation.JacksonAnnotation
+[WARNING]   - com.fasterxml.jackson.annotation.JacksonAnnotationValue
+[WARNING]   - com.fasterxml.jackson.annotation.JacksonAnnotationsInside
+[WARNING]   - com.fasterxml.jackson.annotation.JacksonInject
+[WARNING]   - com.fasterxml.jackson.annotation.JacksonInject$Value
+[WARNING]   - com.fasterxml.jackson.annotation.JsonAlias
+[WARNING]   - com.fasterxml.jackson.annotation.JsonAnyGetter
+[WARNING]   - com.fasterxml.jackson.annotation.JsonAnySetter
+[WARNING]   - 65 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, utils-lite-2.40.0.jar define 3 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/utils-lite/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/utils-lite/pom.xml
+[WARNING]   - software.amazon.awssdk.utilslite.SdkInternalThreadLocal
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, http-client-spi-2.40.0.jar define 78 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/http-client-spi/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/http-client-spi/pom.xml
+[WARNING]   - software.amazon.awssdk.http.Abortable
+[WARNING]   - software.amazon.awssdk.http.AbortableInputStream
+[WARNING]   - software.amazon.awssdk.http.ContentStreamProvider
+[WARNING]   - software.amazon.awssdk.http.ContentStreamProvider$1
+[WARNING]   - software.amazon.awssdk.http.ContentStreamProvider$2
+[WARNING]   - software.amazon.awssdk.http.ContentStreamProvider$3
+[WARNING]   - software.amazon.awssdk.http.ContentStreamProvider$4
+[WARNING]   - software.amazon.awssdk.http.ContentStreamProvider$ProviderType
+[WARNING]   - 68 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, http-auth-spi-2.40.0.jar define 45 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/http-auth-spi/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/http-auth-spi/pom.xml
+[WARNING]   - software.amazon.awssdk.http.auth.spi.internal.scheme.DefaultAuthSchemeOption
+[WARNING]   - software.amazon.awssdk.http.auth.spi.internal.scheme.DefaultAuthSchemeOption$1
+[WARNING]   - software.amazon.awssdk.http.auth.spi.internal.scheme.DefaultAuthSchemeOption$BuilderImpl
+[WARNING]   - software.amazon.awssdk.http.auth.spi.internal.signer.DefaultAsyncSignRequest
+[WARNING]   - software.amazon.awssdk.http.auth.spi.internal.signer.DefaultAsyncSignRequest$1
+[WARNING]   - software.amazon.awssdk.http.auth.spi.internal.signer.DefaultAsyncSignRequest$BuilderImpl
+[WARNING]   - software.amazon.awssdk.http.auth.spi.internal.signer.DefaultAsyncSignedRequest
+[WARNING]   - software.amazon.awssdk.http.auth.spi.internal.signer.DefaultAsyncSignedRequest$1
+[WARNING]   - 35 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, jackson-databind-3.0.2.jar define 876 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/tools.jackson.core/jackson-databind/pom.properties
+[WARNING]   - META-INF/maven/tools.jackson.core/jackson-databind/pom.xml
+[WARNING]   - tools.jackson.databind.AbstractTypeResolver
+[WARNING]   - tools.jackson.databind.AnnotationIntrospector
+[WARNING]   - tools.jackson.databind.AnnotationIntrospector$ReferenceProperty
+[WARNING]   - tools.jackson.databind.AnnotationIntrospector$ReferenceProperty$Type
+[WARNING]   - tools.jackson.databind.AnnotationIntrospector$XmlExtensions
+[WARNING]   - tools.jackson.databind.BeanDescription
+[WARNING]   - tools.jackson.databind.BeanDescription$EagerSupplier
+[WARNING]   - tools.jackson.databind.BeanDescription$LazySupplier
+[WARNING]   - 866 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, http-auth-2.40.0.jar define 12 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/http-auth/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/http-auth/pom.xml
+[WARNING]   - software.amazon.awssdk.http.auth.internal.scheme.DefaultBearerAuthScheme
+[WARNING]   - software.amazon.awssdk.http.auth.internal.scheme.DefaultNoAuthAuthScheme
+[WARNING]   - software.amazon.awssdk.http.auth.internal.scheme.DefaultNoAuthAuthScheme$1
+[WARNING]   - software.amazon.awssdk.http.auth.internal.scheme.DefaultNoAuthAuthScheme$2
+[WARNING]   - software.amazon.awssdk.http.auth.internal.scheme.DefaultNoAuthAuthScheme$3
+[WARNING]   - software.amazon.awssdk.http.auth.internal.signer.DefaultBearerHttpSigner
+[WARNING]   - software.amazon.awssdk.http.auth.scheme.BearerAuthScheme
+[WARNING]   - software.amazon.awssdk.http.auth.scheme.NoAuthAuthScheme
+[WARNING]   - 2 more...
+[WARNING] annotations-2.40.0.jar, benchmark-worker-0.1.0-SNAPSHOT.jar define 14 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/annotations/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/annotations/pom.xml
+[WARNING]   - software.amazon.awssdk.annotations.Generated
+[WARNING]   - software.amazon.awssdk.annotations.Immutable
+[WARNING]   - software.amazon.awssdk.annotations.Mutable
+[WARNING]   - software.amazon.awssdk.annotations.NotNull
+[WARNING]   - software.amazon.awssdk.annotations.NotThreadSafe
+[WARNING]   - software.amazon.awssdk.annotations.SdkInternalApi
+[WARNING]   - software.amazon.awssdk.annotations.SdkPreviewApi
+[WARNING]   - software.amazon.awssdk.annotations.SdkProtectedApi
+[WARNING]   - 4 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, json-utils-2.40.0.jar define 21 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/json-utils/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/json-utils/pom.xml
+[WARNING]   - software.amazon.awssdk.protocols.jsoncore.JsonNode
+[WARNING]   - software.amazon.awssdk.protocols.jsoncore.JsonNodeParser
+[WARNING]   - software.amazon.awssdk.protocols.jsoncore.JsonNodeParser$1
+[WARNING]   - software.amazon.awssdk.protocols.jsoncore.JsonNodeParser$Builder
+[WARNING]   - software.amazon.awssdk.protocols.jsoncore.JsonNodeVisitor
+[WARNING]   - software.amazon.awssdk.protocols.jsoncore.JsonValueNodeFactory
+[WARNING]   - software.amazon.awssdk.protocols.jsoncore.JsonValueNodeFactory$1
+[WARNING]   - software.amazon.awssdk.protocols.jsoncore.JsonWriter
+[WARNING]   - 11 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, commons-codec-1.19.0.jar define 245 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/commons-codec/commons-codec/pom.properties
+[WARNING]   - META-INF/maven/commons-codec/commons-codec/pom.xml
+[WARNING]   - org.apache.commons.codec.BinaryDecoder
+[WARNING]   - org.apache.commons.codec.BinaryEncoder
+[WARNING]   - org.apache.commons.codec.CharEncoding
+[WARNING]   - org.apache.commons.codec.Charsets
+[WARNING]   - org.apache.commons.codec.CodecPolicy
+[WARNING]   - org.apache.commons.codec.Decoder
+[WARNING]   - org.apache.commons.codec.DecoderException
+[WARNING]   - org.apache.commons.codec.Encoder
+[WARNING]   - 235 more...
+[WARNING] auth-2.40.0.jar, benchmark-worker-0.1.0-SNAPSHOT.jar define 154 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/auth/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/auth/pom.xml
+[WARNING]   - software.amazon.awssdk.auth.credentials.AnonymousCredentialsProvider
+[WARNING]   - software.amazon.awssdk.auth.credentials.AwsBasicCredentials
+[WARNING]   - software.amazon.awssdk.auth.credentials.AwsBasicCredentials$1
+[WARNING]   - software.amazon.awssdk.auth.credentials.AwsBasicCredentials$Builder
+[WARNING]   - software.amazon.awssdk.auth.credentials.AwsCredentials
+[WARNING]   - software.amazon.awssdk.auth.credentials.AwsCredentialsProvider
+[WARNING]   - software.amazon.awssdk.auth.credentials.AwsCredentialsProviderChain
+[WARNING]   - software.amazon.awssdk.auth.credentials.AwsCredentialsProviderChain$1
+[WARNING]   - 144 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, httpclient-4.5.13.jar, httpcore-4.4.16.jar define 1 overlapping resource: 
+[WARNING]   - META-INF/DEPENDENCIES
+[WARNING] aws-xml-protocol-2.40.0.jar, benchmark-worker-0.1.0-SNAPSHOT.jar define 65 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/aws-xml-protocol/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/aws-xml-protocol/pom.xml
+[WARNING]   - software.amazon.awssdk.protocols.xml.AwsS3ProtocolFactory
+[WARNING]   - software.amazon.awssdk.protocols.xml.AwsS3ProtocolFactory$1
+[WARNING]   - software.amazon.awssdk.protocols.xml.AwsS3ProtocolFactory$Builder
+[WARNING]   - software.amazon.awssdk.protocols.xml.AwsXmlProtocolFactory
+[WARNING]   - software.amazon.awssdk.protocols.xml.AwsXmlProtocolFactory$Builder
+[WARNING]   - software.amazon.awssdk.protocols.xml.XmlOperationMetadata
+[WARNING]   - software.amazon.awssdk.protocols.xml.XmlOperationMetadata$1
+[WARNING]   - software.amazon.awssdk.protocols.xml.XmlOperationMetadata$Builder
+[WARNING]   - 55 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, sandbox-runner-0.1.0-SNAPSHOT.jar define 29 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/org.paperagent/sandbox-runner/pom.properties
+[WARNING]   - META-INF/maven/org.paperagent/sandbox-runner/pom.xml
+[WARNING]   - org.paperagent.sandbox.BundleDigests
+[WARNING]   - org.paperagent.sandbox.BundleDigests$1
+[WARNING]   - org.paperagent.sandbox.SandboxErrorCode
+[WARNING]   - org.paperagent.sandbox.SandboxExecutionRequest
+[WARNING]   - org.paperagent.sandbox.SandboxExecutionRequest$AgentBundle
+[WARNING]   - org.paperagent.sandbox.SandboxExecutionRequest$InputSpec
+[WARNING]   - org.paperagent.sandbox.SandboxExecutionRequest$ModelSpec
+[WARNING]   - org.paperagent.sandbox.SandboxExecutionRequest$RuntimeSpec
+[WARNING]   - 19 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, s3-2.40.0.jar define 2307 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/s3/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/s3/pom.xml
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/s3/reflect-config.json
+[WARNING]   - software.amazon.awssdk.services.s3.DefaultS3AsyncClient
+[WARNING]   - software.amazon.awssdk.services.s3.DefaultS3AsyncClientBuilder
+[WARNING]   - software.amazon.awssdk.services.s3.DefaultS3BaseClientBuilder
+[WARNING]   - software.amazon.awssdk.services.s3.DefaultS3Client
+[WARNING]   - software.amazon.awssdk.services.s3.DefaultS3ClientBuilder
+[WARNING]   - software.amazon.awssdk.services.s3.DelegatingS3AsyncClient
+[WARNING]   - software.amazon.awssdk.services.s3.DelegatingS3Client
+[WARNING]   - 2297 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, jackson-core-3.0.2.jar define 221 overlapping classes and resources: 
+[WARNING]   - META-INF.versions.17.module-info
+[WARNING]   - META-INF.versions.17.tools.jackson.core.internal.shaded.fdp.FastDoubleSwar
+[WARNING]   - META-INF.versions.17.tools.jackson.core.internal.shaded.fdp.FastIntegerMath
+[WARNING]   - META-INF.versions.21.tools.jackson.core.internal.shaded.fdp.FastDoubleSwar
+[WARNING]   - META-INF.versions.21.tools.jackson.core.internal.shaded.fdp.FastIntegerMath
+[WARNING]   - META-INF.versions.23.tools.jackson.core.internal.shaded.fdp.FastDoubleSwar
+[WARNING]   - META-INF.versions.23.tools.jackson.core.internal.shaded.fdp.FastIntegerMath
+[WARNING]   - META-INF/maven/tools.jackson.core/jackson-core/pom.properties
+[WARNING]   - META-INF/maven/tools.jackson.core/jackson-core/pom.xml
+[WARNING]   - tools.jackson.core.Base64Variant
+[WARNING]   - 211 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-nio-client-2.40.0.jar define 170 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/netty-nio-client/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/netty-nio-client/pom.xml
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/netty-nio-client/native-image.properties
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/netty-nio-client/reflect-config.json
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/netty-nio-client/resource-config.json
+[WARNING]   - software.amazon.awssdk.http.nio.netty.Http2Configuration
+[WARNING]   - software.amazon.awssdk.http.nio.netty.Http2Configuration$1
+[WARNING]   - software.amazon.awssdk.http.nio.netty.Http2Configuration$Builder
+[WARNING]   - software.amazon.awssdk.http.nio.netty.Http2Configuration$DefaultBuilder
+[WARNING]   - software.amazon.awssdk.http.nio.netty.NettyNioAsyncHttpClient
+[WARNING]   - 160 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, checksums-spi-2.40.0.jar define 3 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/checksums-spi/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/checksums-spi/pom.xml
+[WARNING]   - software.amazon.awssdk.checksums.spi.ChecksumAlgorithm
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-codec-protobuf-4.2.7.Final.jar define 9 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-codec-protobuf/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-codec-protobuf/pom.xml
+[WARNING]   - META-INF/native-image/io.netty/netty-codec-protobuf/generated/handlers/reflect-config.json
+[WARNING]   - io.netty.handler.codec.protobuf.ProtobufDecoder
+[WARNING]   - io.netty.handler.codec.protobuf.ProtobufDecoderNano
+[WARNING]   - io.netty.handler.codec.protobuf.ProtobufEncoder
+[WARNING]   - io.netty.handler.codec.protobuf.ProtobufEncoderNano
+[WARNING]   - io.netty.handler.codec.protobuf.ProtobufVarint32FrameDecoder
+[WARNING]   - io.netty.handler.codec.protobuf.ProtobufVarint32LengthFieldPrepender
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, crt-core-2.40.0.jar define 10 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/crt-core/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/crt-core/pom.xml
+[WARNING]   - software.amazon.awssdk.crtcore.CrtConfigurationUtils
+[WARNING]   - software.amazon.awssdk.crtcore.CrtConnectionHealthConfiguration
+[WARNING]   - software.amazon.awssdk.crtcore.CrtConnectionHealthConfiguration$Builder
+[WARNING]   - software.amazon.awssdk.crtcore.CrtConnectionHealthConfiguration$DefaultBuilder
+[WARNING]   - software.amazon.awssdk.crtcore.CrtProxyConfiguration
+[WARNING]   - software.amazon.awssdk.crtcore.CrtProxyConfiguration$Builder
+[WARNING]   - software.amazon.awssdk.crtcore.CrtProxyConfiguration$DefaultBuilder
+[WARNING]   - software.amazon.awssdk.crtcore.CrtRequestBodyAdapter
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, reactive-streams-1.0.4.jar define 13 overlapping classes: 
+[WARNING]   - org.reactivestreams.FlowAdapters
+[WARNING]   - org.reactivestreams.FlowAdapters$FlowPublisherFromReactive
+[WARNING]   - org.reactivestreams.FlowAdapters$FlowToReactiveProcessor
+[WARNING]   - org.reactivestreams.FlowAdapters$FlowToReactiveSubscriber
+[WARNING]   - org.reactivestreams.FlowAdapters$FlowToReactiveSubscription
+[WARNING]   - org.reactivestreams.FlowAdapters$ReactivePublisherFromFlow
+[WARNING]   - org.reactivestreams.FlowAdapters$ReactiveToFlowProcessor
+[WARNING]   - org.reactivestreams.FlowAdapters$ReactiveToFlowSubscriber
+[WARNING]   - org.reactivestreams.FlowAdapters$ReactiveToFlowSubscription
+[WARNING]   - org.reactivestreams.Processor
+[WARNING]   - 3 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, retries-2.40.0.jar define 52 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/retries/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/retries/pom.xml
+[WARNING]   - software.amazon.awssdk.retries.AdaptiveRetryStrategy
+[WARNING]   - software.amazon.awssdk.retries.AdaptiveRetryStrategy$Builder
+[WARNING]   - software.amazon.awssdk.retries.DefaultRetryStrategy
+[WARNING]   - software.amazon.awssdk.retries.DefaultRetryStrategy$Adaptive
+[WARNING]   - software.amazon.awssdk.retries.DefaultRetryStrategy$Legacy
+[WARNING]   - software.amazon.awssdk.retries.DefaultRetryStrategy$Standard
+[WARNING]   - software.amazon.awssdk.retries.LegacyRetryStrategy
+[WARNING]   - software.amazon.awssdk.retries.LegacyRetryStrategy$Builder
+[WARNING]   - 42 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-handler-4.2.7.Final.jar define 353 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-handler/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-handler/pom.xml
+[WARNING]   - META-INF/native-image/io.netty/netty-handler/generated/handlers/reflect-config.json
+[WARNING]   - META-INF/native-image/io.netty/netty-handler/native-image.properties
+[WARNING]   - META-INF/native-image/io.netty/netty-handler/reflect-config.json
+[WARNING]   - io.netty.handler.address.DynamicAddressConnectHandler
+[WARNING]   - io.netty.handler.address.DynamicAddressConnectHandler$1
+[WARNING]   - io.netty.handler.address.ResolveAddressHandler
+[WARNING]   - io.netty.handler.address.ResolveAddressHandler$1
+[WARNING]   - io.netty.handler.flow.FlowControlHandler
+[WARNING]   - 343 more...
+[WARNING] apache-client-2.40.0.jar, benchmark-worker-0.1.0-SNAPSHOT.jar define 47 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/apache-client/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/apache-client/pom.xml
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/apache-client/proxy-config.json
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/apache-client/reflect-config.json
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/apache-client/resource-config.json
+[WARNING]   - software.amazon.awssdk.http.apache.ApacheHttpClient
+[WARNING]   - software.amazon.awssdk.http.apache.ApacheHttpClient$1
+[WARNING]   - software.amazon.awssdk.http.apache.ApacheHttpClient$ApacheConnectionManagerFactory
+[WARNING]   - software.amazon.awssdk.http.apache.ApacheHttpClient$ApacheConnectionManagerFactory$1
+[WARNING]   - software.amazon.awssdk.http.apache.ApacheHttpClient$Builder
+[WARNING]   - 37 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, eventstream-1.0.1.jar define 21 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.eventstream/eventstream/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.eventstream/eventstream/pom.xml
+[WARNING]   - software.amazon.eventstream.Checksums
+[WARNING]   - software.amazon.eventstream.Header
+[WARNING]   - software.amazon.eventstream.HeaderType
+[WARNING]   - software.amazon.eventstream.HeaderValue
+[WARNING]   - software.amazon.eventstream.HeaderValue$1
+[WARNING]   - software.amazon.eventstream.HeaderValue$BooleanValue
+[WARNING]   - software.amazon.eventstream.HeaderValue$ByteArrayValue
+[WARNING]   - software.amazon.eventstream.HeaderValue$ByteValue
+[WARNING]   - 11 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, commons-codec-1.19.0.jar, commons-logging-1.3.5.jar, slf4j-api-2.0.17.jar define 1 overlapping classes: 
+[WARNING]   - META-INF.versions.9.module-info
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, retries-spi-2.40.0.jar define 29 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/retries-spi/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/retries-spi/pom.xml
+[WARNING]   - software.amazon.awssdk.retries.api.AcquireInitialTokenRequest
+[WARNING]   - software.amazon.awssdk.retries.api.AcquireInitialTokenResponse
+[WARNING]   - software.amazon.awssdk.retries.api.BackoffStrategy
+[WARNING]   - software.amazon.awssdk.retries.api.RecordSuccessRequest
+[WARNING]   - software.amazon.awssdk.retries.api.RecordSuccessResponse
+[WARNING]   - software.amazon.awssdk.retries.api.RefreshRetryTokenRequest
+[WARNING]   - software.amazon.awssdk.retries.api.RefreshRetryTokenRequest$Builder
+[WARNING]   - software.amazon.awssdk.retries.api.RefreshRetryTokenResponse
+[WARNING]   - 19 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, model-channel-0.1.0-SNAPSHOT.jar define 22 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/org.paperagent/model-channel/pom.properties
+[WARNING]   - META-INF/maven/org.paperagent/model-channel/pom.xml
+[WARNING]   - org.paperagent.model.CanonicalJson
+[WARNING]   - org.paperagent.model.ChannelGrant
+[WARNING]   - org.paperagent.model.ChannelGrantSpec
+[WARNING]   - org.paperagent.model.ChannelTokenRegistry
+[WARNING]   - org.paperagent.model.ChannelUsage
+[WARNING]   - org.paperagent.model.ComparisonScope
+[WARNING]   - org.paperagent.model.ComparisonScopeSupport
+[WARNING]   - org.paperagent.model.LocalEndpointModelPort
+[WARNING]   - 12 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, slf4j-api-2.0.17.jar define 57 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/org.slf4j/slf4j-api/pom.properties
+[WARNING]   - META-INF/maven/org.slf4j/slf4j-api/pom.xml
+[WARNING]   - org.slf4j.ILoggerFactory
+[WARNING]   - org.slf4j.IMarkerFactory
+[WARNING]   - org.slf4j.Logger
+[WARNING]   - org.slf4j.LoggerFactory
+[WARNING]   - org.slf4j.LoggerFactoryFriend
+[WARNING]   - org.slf4j.MDC
+[WARNING]   - org.slf4j.MDC$1
+[WARNING]   - org.slf4j.MDC$MDCCloseable
+[WARNING]   - 47 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, checksums-2.40.0.jar define 21 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/checksums/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/checksums/pom.xml
+[WARNING]   - software.amazon.awssdk.checksums.DefaultChecksumAlgorithm
+[WARNING]   - software.amazon.awssdk.checksums.DefaultChecksumAlgorithm$ChecksumAlgorithmsCache
+[WARNING]   - software.amazon.awssdk.checksums.DefaultChecksumAlgorithm$ChecksumAlgorithmsCache$1
+[WARNING]   - software.amazon.awssdk.checksums.SdkChecksum
+[WARNING]   - software.amazon.awssdk.checksums.internal.BaseCrcChecksum
+[WARNING]   - software.amazon.awssdk.checksums.internal.ConstructorCache
+[WARNING]   - software.amazon.awssdk.checksums.internal.Crc32Checksum
+[WARNING]   - software.amazon.awssdk.checksums.internal.Crc64NvmeChecksum
+[WARNING]   - 11 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-transport-native-unix-common-4.2.7.Final.jar define 34 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-transport-native-unix-common/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-transport-native-unix-common/pom.xml
+[WARNING]   - io.netty.channel.unix.Buffer
+[WARNING]   - io.netty.channel.unix.DatagramSocketAddress
+[WARNING]   - io.netty.channel.unix.DomainDatagramChannel
+[WARNING]   - io.netty.channel.unix.DomainDatagramChannelConfig
+[WARNING]   - io.netty.channel.unix.DomainDatagramPacket
+[WARNING]   - io.netty.channel.unix.DomainDatagramSocketAddress
+[WARNING]   - io.netty.channel.unix.DomainSocketAddress
+[WARNING]   - io.netty.channel.unix.DomainSocketChannel
+[WARNING]   - 24 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, url-connection-client-2.40.0.jar define 17 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/url-connection-client/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/url-connection-client/pom.xml
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/url-connection-client/reflect-config.json
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/url-connection-client/resource-config.json
+[WARNING]   - software.amazon.awssdk.http.urlconnection.ProxyConfiguration
+[WARNING]   - software.amazon.awssdk.http.urlconnection.ProxyConfiguration$1
+[WARNING]   - software.amazon.awssdk.http.urlconnection.ProxyConfiguration$Builder
+[WARNING]   - software.amazon.awssdk.http.urlconnection.ProxyConfiguration$DefaultClientProxyConfigurationBuilder
+[WARNING]   - software.amazon.awssdk.http.urlconnection.UrlConnectionFactory
+[WARNING]   - software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient
+[WARNING]   - 7 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, protocol-core-2.40.0.jar define 36 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/protocol-core/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/protocol-core/pom.xml
+[WARNING]   - software.amazon.awssdk.protocols.core.AbstractMarshallingRegistry
+[WARNING]   - software.amazon.awssdk.protocols.core.AbstractMarshallingRegistry$1
+[WARNING]   - software.amazon.awssdk.protocols.core.AbstractMarshallingRegistry$Builder
+[WARNING]   - software.amazon.awssdk.protocols.core.AbstractMarshallingRegistry$MarshallingLocationRegistry
+[WARNING]   - software.amazon.awssdk.protocols.core.AbstractMarshallingRegistry$MarshallingLocationRegistry$Builder
+[WARNING]   - software.amazon.awssdk.protocols.core.AbstractMarshallingRegistry$MarshallingTypeRegistry
+[WARNING]   - software.amazon.awssdk.protocols.core.AbstractMarshallingRegistry$MarshallingTypeRegistry$Builder
+[WARNING]   - software.amazon.awssdk.protocols.core.ExceptionMetadata
+[WARNING]   - 26 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, identity-spi-2.40.0.jar define 27 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/identity-spi/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/identity-spi/pom.xml
+[WARNING]   - software.amazon.awssdk.identity.spi.AwsCredentialsIdentity
+[WARNING]   - software.amazon.awssdk.identity.spi.AwsCredentialsIdentity$Builder
+[WARNING]   - software.amazon.awssdk.identity.spi.AwsSessionCredentialsIdentity
+[WARNING]   - software.amazon.awssdk.identity.spi.AwsSessionCredentialsIdentity$Builder
+[WARNING]   - software.amazon.awssdk.identity.spi.Identity
+[WARNING]   - software.amazon.awssdk.identity.spi.IdentityProperty
+[WARNING]   - software.amazon.awssdk.identity.spi.IdentityProvider
+[WARNING]   - software.amazon.awssdk.identity.spi.IdentityProviders
+[WARNING]   - 17 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, metrics-spi-2.40.0.jar define 18 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/metrics-spi/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/metrics-spi/pom.xml
+[WARNING]   - software.amazon.awssdk.metrics.LoggingMetricPublisher
+[WARNING]   - software.amazon.awssdk.metrics.LoggingMetricPublisher$1
+[WARNING]   - software.amazon.awssdk.metrics.LoggingMetricPublisher$Format
+[WARNING]   - software.amazon.awssdk.metrics.MetricCategory
+[WARNING]   - software.amazon.awssdk.metrics.MetricCollection
+[WARNING]   - software.amazon.awssdk.metrics.MetricCollector
+[WARNING]   - software.amazon.awssdk.metrics.MetricLevel
+[WARNING]   - software.amazon.awssdk.metrics.MetricPublisher
+[WARNING]   - 8 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-codec-http2-4.2.7.Final.jar define 290 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-codec-http2/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-codec-http2/pom.xml
+[WARNING]   - META-INF/native-image/io.netty/netty-codec-http2/generated/handlers/reflect-config.json
+[WARNING]   - META-INF/native-image/io.netty/netty-codec-http2/native-image.properties
+[WARNING]   - io.netty.handler.codec.http2.AbstractHttp2ConnectionHandlerBuilder
+[WARNING]   - io.netty.handler.codec.http2.AbstractHttp2StreamChannel
+[WARNING]   - io.netty.handler.codec.http2.AbstractHttp2StreamChannel$1
+[WARNING]   - io.netty.handler.codec.http2.AbstractHttp2StreamChannel$2
+[WARNING]   - io.netty.handler.codec.http2.AbstractHttp2StreamChannel$3
+[WARNING]   - io.netty.handler.codec.http2.AbstractHttp2StreamChannel$4
+[WARNING]   - 280 more...
+[WARNING] annotations-2.40.0.jar, apache-client-2.40.0.jar, arns-2.40.0.jar, auth-2.40.0.jar, aws-core-2.40.0.jar, aws-query-protocol-2.40.0.jar, aws-xml-protocol-2.40.0.jar, benchmark-worker-0.1.0-SNAPSHOT.jar, checksums-2.40.0.jar, checksums-spi-2.40.0.jar, commons-codec-1.19.0.jar, commons-logging-1.3.5.jar, crt-core-2.40.0.jar, endpoints-spi-2.40.0.jar, http-auth-2.40.0.jar, http-auth-aws-2.40.0.jar, http-auth-aws-eventstream-2.40.0.jar, http-auth-spi-2.40.0.jar, http-client-spi-2.40.0.jar, identity-spi-2.40.0.jar, json-utils-2.40.0.jar, metrics-spi-2.40.0.jar, netty-nio-client-2.40.0.jar, profiles-2.40.0.jar, protocol-core-2.40.0.jar, regions-2.40.0.jar, retries-2.40.0.jar, retries-spi-2.40.0.jar, s3-2.40.0.jar, sdk-core-2.40.0.jar, slf4j-api-2.0.17.jar, third-party-jackson-core-2.40.0.jar, url-connection-client-2.40.0.jar, utils-2.40.0.jar, utils-lite-2.40.0.jar define 1 overlapping resource: 
+[WARNING]   - META-INF/LICENSE.txt
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, httpclient-4.5.13.jar, httpcore-4.4.16.jar, jackson-annotations-2.20.jar, jackson-core-3.0.2.jar, jackson-databind-3.0.2.jar, third-party-jackson-core-2.40.0.jar define 2 overlapping resources: 
+[WARNING]   - META-INF/LICENSE
+[WARNING]   - META-INF/NOTICE
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-buffer-4.2.7.Final.jar define 185 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-buffer/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-buffer/pom.xml
+[WARNING]   - META-INF/native-image/io.netty/netty-buffer/native-image.properties
+[WARNING]   - META-INF/native-image/io.netty/netty-buffer/reflect-config.json
+[WARNING]   - io.netty.buffer.AbstractAllocatorEvent
+[WARNING]   - io.netty.buffer.AbstractBufferEvent
+[WARNING]   - io.netty.buffer.AbstractByteBuf
+[WARNING]   - io.netty.buffer.AbstractByteBufAllocator
+[WARNING]   - io.netty.buffer.AbstractChunkEvent
+[WARNING]   - io.netty.buffer.AbstractDerivedByteBuf
+[WARNING]   - 175 more...
+[WARNING] annotations-2.40.0.jar, apache-client-2.40.0.jar, arns-2.40.0.jar, auth-2.40.0.jar, aws-core-2.40.0.jar, aws-query-protocol-2.40.0.jar, aws-xml-protocol-2.40.0.jar, benchmark-worker-0.1.0-SNAPSHOT.jar, checksums-2.40.0.jar, checksums-spi-2.40.0.jar, commons-codec-1.19.0.jar, commons-logging-1.3.5.jar, crt-core-2.40.0.jar, endpoints-spi-2.40.0.jar, http-auth-2.40.0.jar, http-auth-aws-2.40.0.jar, http-auth-aws-eventstream-2.40.0.jar, http-auth-spi-2.40.0.jar, http-client-spi-2.40.0.jar, identity-spi-2.40.0.jar, json-utils-2.40.0.jar, metrics-spi-2.40.0.jar, netty-nio-client-2.40.0.jar, profiles-2.40.0.jar, protocol-core-2.40.0.jar, regions-2.40.0.jar, retries-2.40.0.jar, retries-spi-2.40.0.jar, s3-2.40.0.jar, sdk-core-2.40.0.jar, third-party-jackson-core-2.40.0.jar, url-connection-client-2.40.0.jar, utils-2.40.0.jar, utils-lite-2.40.0.jar define 1 overlapping resource: 
+[WARNING]   - META-INF/NOTICE.txt
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, third-party-jackson-core-2.40.0.jar define 211 overlapping classes: 
+[WARNING]   - software.amazon.awssdk.thirdparty.jackson.core.Base64Variant
+[WARNING]   - software.amazon.awssdk.thirdparty.jackson.core.Base64Variant$PaddingReadBehaviour
+[WARNING]   - software.amazon.awssdk.thirdparty.jackson.core.Base64Variants
+[WARNING]   - software.amazon.awssdk.thirdparty.jackson.core.ErrorReportConfiguration
+[WARNING]   - software.amazon.awssdk.thirdparty.jackson.core.ErrorReportConfiguration$Builder
+[WARNING]   - software.amazon.awssdk.thirdparty.jackson.core.FormatFeature
+[WARNING]   - software.amazon.awssdk.thirdparty.jackson.core.FormatSchema
+[WARNING]   - software.amazon.awssdk.thirdparty.jackson.core.JacksonException
+[WARNING]   - software.amazon.awssdk.thirdparty.jackson.core.JsonEncoding
+[WARNING]   - software.amazon.awssdk.thirdparty.jackson.core.JsonFactory
+[WARNING]   - 201 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-codec-http-4.2.7.Final.jar define 404 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-codec-http/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-codec-http/pom.xml
+[WARNING]   - META-INF/native-image/io.netty/netty-codec-http/generated/handlers/reflect-config.json
+[WARNING]   - META-INF/native-image/io.netty/netty-codec-http/native-image.properties
+[WARNING]   - io.netty.handler.codec.http.ClientCookieEncoder
+[WARNING]   - io.netty.handler.codec.http.CombinedHttpHeaders
+[WARNING]   - io.netty.handler.codec.http.CombinedHttpHeaders$CombinedHttpHeadersImpl
+[WARNING]   - io.netty.handler.codec.http.CombinedHttpHeaders$CombinedHttpHeadersImpl$1
+[WARNING]   - io.netty.handler.codec.http.CombinedHttpHeaders$CombinedHttpHeadersImpl$2
+[WARNING]   - io.netty.handler.codec.http.CombinedHttpHeaders$CombinedHttpHeadersImpl$CsvValueEscaper
+[WARNING]   - 394 more...
+[WARNING] aws-query-protocol-2.40.0.jar, benchmark-worker-0.1.0-SNAPSHOT.jar define 47 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/aws-query-protocol/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/aws-query-protocol/pom.xml
+[WARNING]   - software.amazon.awssdk.protocols.query.AwsEc2ProtocolFactory
+[WARNING]   - software.amazon.awssdk.protocols.query.AwsEc2ProtocolFactory$1
+[WARNING]   - software.amazon.awssdk.protocols.query.AwsEc2ProtocolFactory$Builder
+[WARNING]   - software.amazon.awssdk.protocols.query.AwsQueryProtocolFactory
+[WARNING]   - software.amazon.awssdk.protocols.query.AwsQueryProtocolFactory$Builder
+[WARNING]   - software.amazon.awssdk.protocols.query.internal.marshall.ListQueryMarshaller
+[WARNING]   - software.amazon.awssdk.protocols.query.internal.marshall.ListQueryMarshaller$EmptyListMarshaller
+[WARNING]   - software.amazon.awssdk.protocols.query.internal.marshall.ListQueryMarshaller$PathResolver
+[WARNING]   - 37 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-transport-4.2.7.Final.jar define 411 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-transport/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-transport/pom.xml
+[WARNING]   - META-INF/native-image/io.netty/netty-transport/generated/handlers/reflect-config.json
+[WARNING]   - META-INF/native-image/io.netty/netty-transport/reflect-config.json
+[WARNING]   - io.netty.bootstrap.AbstractBootstrap
+[WARNING]   - io.netty.bootstrap.AbstractBootstrap$1
+[WARNING]   - io.netty.bootstrap.AbstractBootstrap$2
+[WARNING]   - io.netty.bootstrap.AbstractBootstrap$PendingRegistrationPromise
+[WARNING]   - io.netty.bootstrap.AbstractBootstrapConfig
+[WARNING]   - io.netty.bootstrap.Bootstrap
+[WARNING]   - 401 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, jackson-core-3.0.2.jar, third-party-jackson-core-2.40.0.jar define 3 overlapping resources: 
+[WARNING]   - META-INF/FastDoubleParser-LICENSE
+[WARNING]   - META-INF/FastDoubleParser-NOTICE
+[WARNING]   - META-INF/thirdparty-LICENSE
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, endpoints-spi-2.40.0.jar define 8 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/endpoints-spi/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/endpoints-spi/pom.xml
+[WARNING]   - software.amazon.awssdk.endpoints.Endpoint
+[WARNING]   - software.amazon.awssdk.endpoints.Endpoint$1
+[WARNING]   - software.amazon.awssdk.endpoints.Endpoint$Builder
+[WARNING]   - software.amazon.awssdk.endpoints.Endpoint$BuilderImpl
+[WARNING]   - software.amazon.awssdk.endpoints.EndpointAttributeKey
+[WARNING]   - software.amazon.awssdk.endpoints.EndpointProvider
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, httpclient-4.5.13.jar define 474 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/org.apache.httpcomponents/httpclient/pom.properties
+[WARNING]   - META-INF/maven/org.apache.httpcomponents/httpclient/pom.xml
+[WARNING]   - mozilla/public-suffix-list.txt
+[WARNING]   - org.apache.http.auth.AUTH
+[WARNING]   - org.apache.http.auth.AuthOption
+[WARNING]   - org.apache.http.auth.AuthProtocolState
+[WARNING]   - org.apache.http.auth.AuthScheme
+[WARNING]   - org.apache.http.auth.AuthSchemeFactory
+[WARNING]   - org.apache.http.auth.AuthSchemeProvider
+[WARNING]   - org.apache.http.auth.AuthSchemeRegistry
+[WARNING]   - 464 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, http-auth-aws-eventstream-2.40.0.jar define 3 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/http-auth-aws-eventstream/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/http-auth-aws-eventstream/pom.xml
+[WARNING]   - software.amazon.awssdk.http.auth.aws.eventstream.HttpAuthAwsEventStream
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, profiles-2.40.0.jar define 29 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/profiles/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/profiles/pom.xml
+[WARNING]   - software.amazon.awssdk.profiles.Profile
+[WARNING]   - software.amazon.awssdk.profiles.Profile$1
+[WARNING]   - software.amazon.awssdk.profiles.Profile$Builder
+[WARNING]   - software.amazon.awssdk.profiles.Profile$BuilderImpl
+[WARNING]   - software.amazon.awssdk.profiles.ProfileFile
+[WARNING]   - software.amazon.awssdk.profiles.ProfileFile$1
+[WARNING]   - software.amazon.awssdk.profiles.ProfileFile$Aggregator
+[WARNING]   - software.amazon.awssdk.profiles.ProfileFile$Builder
+[WARNING]   - 19 more...
+[WARNING] aws-core-2.40.0.jar, benchmark-worker-0.1.0-SNAPSHOT.jar define 133 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/aws-core/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/aws-core/pom.xml
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/aws-core/reflect-config.json
+[WARNING]   - software.amazon.awssdk.awscore.AwsClient
+[WARNING]   - software.amazon.awssdk.awscore.AwsExecutionAttribute
+[WARNING]   - software.amazon.awssdk.awscore.AwsRequest
+[WARNING]   - software.amazon.awssdk.awscore.AwsRequest$Builder
+[WARNING]   - software.amazon.awssdk.awscore.AwsRequest$BuilderImpl
+[WARNING]   - software.amazon.awssdk.awscore.AwsRequestOverrideConfiguration
+[WARNING]   - software.amazon.awssdk.awscore.AwsRequestOverrideConfiguration$1
+[WARNING]   - 123 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-buffer-4.2.7.Final.jar, netty-codec-4.2.7.Final.jar, netty-codec-base-4.2.7.Final.jar, netty-codec-compression-4.2.7.Final.jar, netty-codec-http-4.2.7.Final.jar, netty-codec-http2-4.2.7.Final.jar, netty-codec-marshalling-4.2.7.Final.jar, netty-codec-protobuf-4.2.7.Final.jar, netty-common-4.2.7.Final.jar, netty-handler-4.2.7.Final.jar, netty-resolver-4.2.7.Final.jar, netty-transport-4.2.7.Final.jar, netty-transport-classes-epoll-4.2.7.Final.jar, netty-transport-native-unix-common-4.2.7.Final.jar define 2 overlapping class and resource: 
+[WARNING]   - META-INF.versions.11.module-info
+[WARNING]   - META-INF/io.netty.versions.properties
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, httpcore-4.4.16.jar define 256 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/org.apache.httpcomponents/httpcore/pom.properties
+[WARNING]   - META-INF/maven/org.apache.httpcomponents/httpcore/pom.xml
+[WARNING]   - org.apache.http.ConnectionClosedException
+[WARNING]   - org.apache.http.ConnectionReuseStrategy
+[WARNING]   - org.apache.http.Consts
+[WARNING]   - org.apache.http.ContentTooLongException
+[WARNING]   - org.apache.http.ExceptionLogger
+[WARNING]   - org.apache.http.ExceptionLogger$1
+[WARNING]   - org.apache.http.ExceptionLogger$2
+[WARNING]   - org.apache.http.FormattedHeader
+[WARNING]   - 246 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, sdk-core-2.40.0.jar define 727 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/software.amazon.awssdk/sdk-core/pom.properties
+[WARNING]   - META-INF/maven/software.amazon.awssdk/sdk-core/pom.xml
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/sdk-core/native-image.properties
+[WARNING]   - META-INF/native-image/software.amazon.awssdk/sdk-core/resource-config.json
+[WARNING]   - VersionInfo.java
+[WARNING]   - mime.types
+[WARNING]   - software.amazon.awssdk.core.ApiName
+[WARNING]   - software.amazon.awssdk.core.ApiName$1
+[WARNING]   - software.amazon.awssdk.core.ApiName$Builder
+[WARNING]   - software.amazon.awssdk.core.ApiName$BuilderImpl
+[WARNING]   - 717 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, netty-resolver-4.2.7.Final.jar define 31 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/io.netty/netty-resolver/pom.properties
+[WARNING]   - META-INF/maven/io.netty/netty-resolver/pom.xml
+[WARNING]   - io.netty.resolver.AbstractAddressResolver
+[WARNING]   - io.netty.resolver.AddressResolver
+[WARNING]   - io.netty.resolver.AddressResolverGroup
+[WARNING]   - io.netty.resolver.AddressResolverGroup$1
+[WARNING]   - io.netty.resolver.CompositeNameResolver
+[WARNING]   - io.netty.resolver.CompositeNameResolver$1
+[WARNING]   - io.netty.resolver.CompositeNameResolver$2
+[WARNING]   - io.netty.resolver.DefaultAddressResolverGroup
+[WARNING]   - 21 more...
+[WARNING] benchmark-worker-0.1.0-SNAPSHOT.jar, commons-logging-1.3.5.jar define 29 overlapping classes and resources: 
+[WARNING]   - META-INF/maven/commons-logging/commons-logging/pom.properties
+[WARNING]   - META-INF/maven/commons-logging/commons-logging/pom.xml
+[WARNING]   - org.apache.commons.logging.Log
+[WARNING]   - org.apache.commons.logging.LogConfigurationException
+[WARNING]   - org.apache.commons.logging.LogFactory
+[WARNING]   - org.apache.commons.logging.LogSource
+[WARNING]   - org.apache.commons.logging.impl.AvalonLogger
+[WARNING]   - org.apache.commons.logging.impl.Jdk13LumberjackLogger
+[WARNING]   - org.apache.commons.logging.impl.Jdk14Logger
+[WARNING]   - org.apache.commons.logging.impl.Log4JLogger
+[WARNING]   - 19 more...
+[WARNING] maven-shade-plugin has detected that some files are
+[WARNING] present in two or more JARs. When this happens, only one
+[WARNING] single version of the file is copied to the uber jar.
+[WARNING] Usually this is not harmful and you can skip these warnings,
+[WARNING] otherwise try to manually exclude artifacts based on
+[WARNING] mvn dependency:tree -Ddetail=true and the above output.
+[WARNING] See https://maven.apache.org/plugins/maven-shade-plugin/
+[INFO] Replacing original artifact with shaded artifact.
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for benchmark-platform 0.1.0-SNAPSHOT:
+[INFO] 
+[INFO] benchmark-platform ................................. SUCCESS [  0.004 s]
+[INFO] model-channel ...................................... SUCCESS [  7.228 s]
+[INFO] paper-agent-sandbox-runner ......................... SUCCESS [01:56 min]
+[INFO] platform-app ....................................... SUCCESS [ 42.828 s]
+[INFO] benchmark-worker ................................... SUCCESS [  3.757 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  02:51 min
+[INFO] Finished at: 2026-12-25T16:36:15+08:00
+[INFO] ------------------------------------------------------------------------

@@ -17,6 +17,8 @@ public final class SandboxRunnerConfig {
     public static final String DEFAULT_CORPUS_STORE_DIR = "/home/shenan/paper-agent-corpora";
     public static final String DEFAULT_ARTIFACT_COLLECT_DIR = "/home/shenan/.local/share/pa-sandbox-artifacts";
     public static final String DEFAULT_BUNDLE_STORE_DIR = "/opt/paper-agent-bundle";
+    /** Host-Docker-side directory holding candidate bundle directories ({@code <bundleStoreHostDir>/<digest>}). */
+    public static final String DEFAULT_BUNDLE_STORE_HOST_DIR = "/var/lib/paper-agent-bundles";
     public static final double DEFAULT_CPUS = 4.0;
     public static final long DEFAULT_MEMORY_MB = 4096L;
     public static final long HARD_MAX_MEMORY_MB = 8192L;
@@ -44,6 +46,7 @@ public final class SandboxRunnerConfig {
     private final int tmpfsSizeMb;
     private final String artifactCollectDir;
     private final String bundleStoreDir;
+    private final String bundleStoreHostDir;
     private final String dockerBinary;
     private final Map<String, String> extraSandboxLabels;
     private final String containerNamePrefix;
@@ -84,6 +87,7 @@ public final class SandboxRunnerConfig {
             throw new IllegalArgumentException("bundleStoreDir must be a safe absolute container path");
         }
         this.bundleStoreDir = bundleDir.endsWith("/") ? bundleDir.substring(0, bundleDir.length() - 1) : bundleDir;
+        this.bundleStoreHostDir = requireText("bundleStoreHostDir", b.bundleStoreHostDir);
         this.dockerBinary = b.dockerBinary == null || b.dockerBinary.isBlank() ? null : b.dockerBinary.trim();
         if (!PREFIX.matcher(b.containerNamePrefix).matches()) {
             throw new IllegalArgumentException("containerNamePrefix must match " + PREFIX.pattern());
@@ -137,6 +141,8 @@ public final class SandboxRunnerConfig {
     public int tmpfsSizeMb() { return tmpfsSizeMb; }
     public String artifactCollectDir() { return artifactCollectDir; }
     public String bundleStoreDir() { return bundleStoreDir; }
+    /** Host-Docker-side root that must contain any candidate {@code hostBindSource} digest directory. */
+    public String bundleStoreHostDir() { return bundleStoreHostDir; }
     public String dockerBinary() { return dockerBinary; }
     public Map<String, String> extraSandboxLabels() { return extraSandboxLabels; }
     public String containerNamePrefix() { return containerNamePrefix; }
@@ -157,6 +163,7 @@ public final class SandboxRunnerConfig {
         private int tmpfsSizeMb = DEFAULT_TMPFS_SIZE_MB;
         private String artifactCollectDir = DEFAULT_ARTIFACT_COLLECT_DIR;
         private String bundleStoreDir = DEFAULT_BUNDLE_STORE_DIR;
+        private String bundleStoreHostDir = defaultBundleStoreHostDir();
         private String dockerBinary;
         private Map<String, String> extraSandboxLabels = Map.of();
         private String containerNamePrefix = "pa-sbx-";
@@ -178,6 +185,7 @@ public final class SandboxRunnerConfig {
         public Builder tmpfsSizeMb(int v) { this.tmpfsSizeMb = v; return this; }
         public Builder artifactCollectDir(String v) { this.artifactCollectDir = v; return this; }
         public Builder bundleStoreDir(String v) { this.bundleStoreDir = v; return this; }
+        public Builder bundleStoreHostDir(String v) { this.bundleStoreHostDir = v; return this; }
         public Builder dockerBinary(String v) { this.dockerBinary = v; return this; }
         public Builder extraSandboxLabels(Map<String, String> v) { this.extraSandboxLabels = v == null ? Map.of() : Map.copyOf(v); return this; }
         public Builder containerNamePrefix(String v) { this.containerNamePrefix = v; return this; }
@@ -188,6 +196,11 @@ public final class SandboxRunnerConfig {
 
         public SandboxRunnerConfig build() {
             return new SandboxRunnerConfig(this);
+        }
+
+        private static String defaultBundleStoreHostDir() {
+            String env = System.getenv("BUNDLE_STORE_HOST_DIR");
+            return env == null || env.isBlank() ? DEFAULT_BUNDLE_STORE_HOST_DIR : env.trim();
         }
     }
 }

@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.selector-output",
+  "title": "selector.paper-dec05 output_schema (contract.selector-metrics)",
+  "description": "与上游 src/contracts/plugin-types/selector-metrics.ts:37-88 完全一致，additionalProperties: false，全部 10 键必填",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "accepted": { "type": "boolean" },
+    "candidateFeasible": { "type": "boolean" },
+    "candidateValue": { "type": ["number", "null"] },
+    "decisionRef": { "type": "string", "minLength": 1 },
+    "incumbentValue": { "type": "number" },
+    "measurementRef": { "type": "string", "minLength": 1, "description": "填 candidateMeasurementRef（Selector 返回值，不进入 Memory/Reflection 证据）" },
+    "metric": { "type": "string", "minLength": 1, "description": "固定 valSuccessRate" },
+    "reason": { "type": "string", "minLength": 1 },
+    "selectedCandidateRef": { "type": "string", "minLength": 1 },
+    "selectedValue": { "type": "number" }
+  },
+  "required": ["accepted", "candidateFeasible", "selectedCandidateRef", "reason", "decisionRef", "measurementRef", "metric", "incumbentValue", "candidateValue", "selectedValue"]
+}

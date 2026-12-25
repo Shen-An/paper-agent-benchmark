@@ -3,6 +3,10 @@ server:
   port: "${SERVER_PORT:8080}"
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 32MB
+      max-request-size: 32MB
   application:
     name: benchmark-platform
   datasource:
@@ -52,6 +56,11 @@ paper-agent:
     cancel-fallback-scan-ms: "${PAPER_AGENT_RUN_CANCEL_FALLBACK_SCAN_MS:5000}"
   corpus:
     store-dir: "${PAPER_AGENT_CORPUS_STORE_DIR:/home/shenan/paper-agent-corpora}"
+  rsi:
+    token-secret: "${PAPER_AGENT_RSI_TOKEN_SECRET:}"
+    max-active-experiments: "${PAPER_AGENT_RSI_MAX_ACTIVE_EXPERIMENTS:1}"
+    cancel-fallback-seconds: "${PAPER_AGENT_RSI_CANCEL_FALLBACK_SECONDS:30}"
+    local-bundle-store-dir: "${PAPER_AGENT_RSI_LOCAL_BUNDLE_STORE_DIR:}"
 
 platform:
   storage:

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paper-agent.local/schemas/010/evaluator-paper-benchmark.schema.json",
+  "title": "evaluator.paper-benchmark (contract.agentbench)",
+  "description": "R05 ARSI evaluator bridge configuration and I/O schemas. inputSchema/outputSchema are byte-for-byte equivalent to upstream agentbenchContract from ARSI 791be8e7 (dist/src/contracts/plugin-types/agentbench.js).",
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "platformBaseUrl",
+      "experimentId"
+    ],
+    "properties": {
+      "platformBaseUrl": {
+        "type": "string",
+        "minLength": 1
+      },
+      "experimentId": {
+        "type": "string",
+        "minLength": 1
+      },
+      "runnerTokenEnv": {
+        "type": "string",
+        "default": "PAPER_AGENT_RSI_RUNNER_TOKEN"
+      },
+      "pollIntervalMs": {
+        "type": "integer",
+        "minimum": 200,
+        "default": 3000
+      },
+      "runTimeoutMs": {
+        "type": "integer",
+        "minimum": 1000,
+        "default": 3600000
+      }
+    }
+  },
+  "inputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "candidateRef": {
+        "minLength": 1,
+        "type": "string"
+      },
+      "taskIds": {
+        "items": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "type": "array",
+        "uniqueItems": true
+      }
+    },
+    "required": [
+      "candidateRef",
+      "taskIds"
+    ],
+    "type": "object"
+  },
+  "outputSchema": {
+    "additionalProperties": false,
+    "properties": {
+      "measurementRef": {
+        "minLength": 1,
+        "type": "string"
+      }
+    },
+    "required": [
+      "measurementRef"
+    ],
+    "type": "object"
+  },
+  "runtimeErrors": {
+    "thrown": [
+      "RUNNER_TOKEN_MISSING",
+      "TASK_SET_MISMATCH",
+      "BUNDLE_DIGEST_MISMATCH",
+      "PLATFORM_RUN_TIMEOUT",
+      "RUN_CANCELLED",
+      "ROUND_EXCEEDS_MAX"
+    ],
+    "recordedAsMeasurement": [
+      "candidate FAILED",
+      "case-level INFRA_ERROR",
+      "PENDING_REVIEW",
+      "TARGET guard rejection"
+    ]
+  }
+}

@@ -57,10 +57,16 @@ public final class WorkerApiClient {
     }
 
     public ClaimResponse claim(String workerId, int maxRuns, int leaseSeconds) {
+        return claim(workerId, maxRuns, leaseSeconds, null);
+    }
+
+    /** claimPurposes == null omits the field so the platform defaults to ["REGRESSION"]. */
+    public ClaimResponse claim(String workerId, int maxRuns, int leaseSeconds, List<String> claimPurposes) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("workerId", workerId);
         body.put("maxRuns", maxRuns);
         body.put("leaseSeconds", leaseSeconds);
+        if (claimPurposes != null) body.put("claimPurposes", claimPurposes);
         JsonNode node = exchange("POST", EXECUTOR_PREFIX + "/runs/claim", body);
         List<ClaimedRun> items = new ArrayList<>();
         if (node != null && node.has("items") && node.get("items").isArray()) {
