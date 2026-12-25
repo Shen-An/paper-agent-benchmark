@@ -14,6 +14,14 @@ const DEFAULT_BEHAVIOR = Object.freeze({
   defaultStatus: 200,
 })
 
+// Built-in deterministic probe rule for RSI behavior-directive verification (UC-03).
+// Only applies to modelId 'rsi-behavior-probe' when no custom routes are configured;
+// frozen-model and all 008 default behaviors remain byte-for-byte unchanged.
+const PROBE_MODEL_ID = 'rsi-behavior-probe'
+const PROBE_MARKER = 'BEHAVIOR_DIRECTIVE_ALPHA_9'
+const DEFAULT_PROBE_APPLIED_REPLY = '[ALPHA_9_APPLIED] 已按要求核对表号与实验条件。'
+const DEFAULT_PROBE_BASELINE_REPLY = '基线回答：尚未应用行为约束。'
+
 let behavior = structuredClone(DEFAULT_BEHAVIOR)
 let requests = []
 let completionSeq = 0
@@ -65,16 +73,62 @@ function estimateTokens(text) {
   return Math.max(1, Math.ceil(String(text || '').length / 2))
 }
 
+function systemPrompt(body) {
+  return Array.isArray(body?.messages)
+    ? body.messages.filter((m) => m && m.role === 'system').map((m) => extractText(m.content)).join('\n')
+    : ''
+}
+
+function hasSystemMatch(route) {
+  return route.matchSystemPromptContains !== undefined && route.matchSystemPromptContains !== null
+}
+
+function routeMatches(body, route, prompt) {
+  if (typeof route.matchModelId === 'string' && route.matchModelId.length > 0 && body?.model !== route.matchModelId) {
+    return false
+  }
+  const needle = route.matchPromptContains
+  const hasUserNeedle = typeof needle === 'string' && needle.length > 0
+  if (!hasSystemMatch(route)) {
+    // Ordinary route: preserve the original matchPromptContains-only semantics exactly.
+    return hasUserNeedle && prompt.includes(needle)
+  }
+  const markers = Array.isArray(route.matchSystemPromptContains)
+    ? route.matchSystemPromptContains
+    : [route.matchSystemPromptContains]
+  const system = systemPrompt(body)
+  for (const marker of markers) {
+    if (typeof marker !== 'string' || marker.length === 0) continue
+    if (!system.includes(marker)) return false
+  }
+  // If the specialized route also declares a user prompt needle, keep that constraint too.
+  return !hasUserNeedle || prompt.includes(needle)
+}
+
 function chooseRoute(body) {
   const prompt = combinedUserPrompt(body)
+  // Specialized routes (with matchSystemPromptContains) are tried first, in original order.
   for (let i = 0; i < behavior.routes.length; i += 1) {
     const route = behavior.routes[i]
-    const needle = route.matchPromptContains
-    if (typeof needle === 'string' && needle.length > 0 && prompt.includes(needle)) {
-      return { index: i, route }
+    if (hasSystemMatch(route) && routeMatches(body, route, prompt)) {
+      return { index: i, route, builtinReply: null }
     }
   }
-  return { index: -1, route: null }
+  // All other routes keep their original order and original matching condition.
+  for (let i = 0; i < behavior.routes.length; i += 1) {
+    const route = behavior.routes[i]
+    if (hasSystemMatch(route)) continue
+    if (routeMatches(body, route, prompt)) {
+      return { index: i, route, builtinReply: null }
+    }
+  }
+  if (behavior.routes.length === 0 && body?.model === PROBE_MODEL_ID) {
+    const reply = systemPrompt(body).includes(PROBE_MARKER)
+      ? DEFAULT_PROBE_APPLIED_REPLY
+      : DEFAULT_PROBE_BASELINE_REPLY
+    return { index: -1, route: null, builtinReply: reply }
+  }
+  return { index: -1, route: null, builtinReply: null }
 }
 
 function recordRequest(body, matchedRoute) {
@@ -215,6 +269,12 @@ function validateBehavior(patch) {
     for (const route of patch.routes) {
       if (!route || typeof route !== 'object' || Array.isArray(route)) return false
       if ('matchPromptContains' in route && typeof route.matchPromptContains !== 'string') return false
+      if ('matchModelId' in route && typeof route.matchModelId !== 'string') return false
+      if ('matchSystemPromptContains' in route) {
+        const markers = route.matchSystemPromptContains
+        if (!(typeof markers === 'string'
+          || (Array.isArray(markers) && markers.every((m) => typeof m === 'string')))) return false
+      }
       if ('reply' in route && typeof route.reply !== 'string') return false
       if ('delayMs' in route && (typeof route.delayMs !== 'number' || !Number.isFinite(route.delayMs) || route.delayMs < 0)) return false
       if ('status' in route && (!Number.isInteger(route.status) || route.status < 100 || route.status > 599)) return false
@@ -233,6 +293,10 @@ function normalizeRoutes(routes) {
     reply: route.reply ?? '',
     delayMs: route.delayMs ?? 0,
     status: route.status ?? 200,
+    ...(typeof route.matchModelId === 'string' && route.matchModelId.length > 0
+      ? { matchModelId: route.matchModelId } : {}),
+    ...(route.matchSystemPromptContains !== undefined && route.matchSystemPromptContains !== null
+      ? { matchSystemPromptContains: route.matchSystemPromptContains } : {}),
     ...(route.echoPrompt === true ? { echoPrompt: true } : {}),
   }))
 }
@@ -253,7 +317,7 @@ const server = http.createServer(async (request, response) => {
 
     if (method === 'POST' && path === '/v1/chat/completions') {
       const body = await readJsonBody(request)
-      const { index, route } = chooseRoute(body)
+      const { index, route, builtinReply } = chooseRoute(body)
       recordRequest(body, index)
       const delayMs = route ? (route.delayMs ?? 0) : (behavior.defaultDelayMs ?? 0)
       const status = route ? (route.status ?? 200) : (behavior.defaultStatus ?? 200)
@@ -268,7 +332,7 @@ const server = http.createServer(async (request, response) => {
           fakeAnswer: '这段假文本绝不应被判成模型回答',
         })
       }
-      const reply = resolveReply(body, route)
+      const reply = builtinReply !== null ? builtinReply : resolveReply(body, route)
       if (body?.stream === true) return sendSse(response, body, reply)
       return json(response, 200, openAiCompletion(body, reply))
     }

@@ -1,0 +1,283 @@
+{
+  "requirement": "R04 / 009",
+  "startedAt": "2026-12-25T06:33:16Z",
+  "checks": [
+    {
+      "name": "platform-health-up",
+      "ok": true,
+      "detail": {
+        "groups": [
+          "liveness",
+          "readiness"
+        ],
+        "status": "UP"
+      }
+    },
+    {
+      "name": "mysql84-flyway-v004-online-preserved",
+      "ok": true,
+      "detail": {
+        "latestFlyway": "004:1",
+        "suiteCountPreserved": 93,
+        "tableCountInclHistory": 13,
+        "foreignKeys": 0
+      }
+    },
+    {
+      "name": "create-experiment-202-QUEUED",
+      "ok": true,
+      "detail": {
+        "status": 202,
+        "experimentId": "RSI-8c9751b87e4f",
+        "executionStatus": "QUEUED"
+      }
+    },
+    {
+      "name": "create-idempotency-on-mysql",
+      "ok": true,
+      "detail": {
+        "repeatStatus": 200,
+        "conflictStatus": 409
+      }
+    },
+    {
+      "name": "mint-rsitok-tokens",
+      "ok": true,
+      "detail": {
+        "runnerPrefix": "rsitok",
+        "optimizerPrefix": "rsitok"
+      }
+    },
+    {
+      "name": "internal-rejects-worker-token-and-dev-headers",
+      "ok": true,
+      "detail": {
+        "workerTokenStatus": 401,
+        "devHeaderStatus": 401
+      }
+    },
+    {
+      "name": "queue-returns-queued-experiments-only",
+      "ok": true,
+      "detail": {
+        "queueSize": 1
+      }
+    },
+    {
+      "name": "runner-transitions-QUEUED-to-RUNNING",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "internal-intake-derives-runPurpose-server-side",
+      "ok": true,
+      "detail": "RUN-b5eda5342f2b:RSI_TRAIN:1, RUN-f666f6a22a74:RSI_VAL:0"
+    },
+    {
+      "name": "public-rerun-rejects-rsi-run",
+      "ok": true,
+      "detail": {
+        "status": 422,
+        "code": "AGENT_SUITE_INCOMPATIBLE"
+      }
+    },
+    {
+      "name": "sandbox-execution-terminal-reg",
+      "ok": true,
+      "detail": {
+        "status": "COMPLETED",
+        "total": 2,
+        "outcomeCounts": {
+          "PASSED": 2,
+          "FAILED": 0,
+          "PENDING_REVIEW": 0,
+          "INFRA_ERROR": 0,
+          "NOT_RUN": 0
+        },
+        "passRate": 1.0
+      }
+    },
+    {
+      "name": "sandbox-execution-terminal-rsi-train",
+      "ok": true,
+      "detail": {
+        "status": "COMPLETED",
+        "total": 2,
+        "outcomeCounts": {
+          "PASSED": 2,
+          "FAILED": 0,
+          "PENDING_REVIEW": 0,
+          "INFRA_ERROR": 0,
+          "NOT_RUN": 0
+        },
+        "passRate": 1.0
+      }
+    },
+    {
+      "name": "sandbox-execution-terminal-rsi-val",
+      "ok": true,
+      "detail": {
+        "status": "COMPLETED",
+        "total": 4,
+        "outcomeCounts": {
+          "PASSED": 4,
+          "FAILED": 0,
+          "PENDING_REVIEW": 0,
+          "INFRA_ERROR": 0,
+          "NOT_RUN": 0
+        },
+        "passRate": 1.0
+      }
+    },
+    {
+      "name": "dual-worker-queue-isolation",
+      "ok": true,
+      "detail": {
+        "regularWorkerId": "44d4cade9f55",
+        "rsiWorkerId": "604994a27245",
+        "regSeenByRegular": true,
+        "trainSeenByRegular": false,
+        "valSeenByRegular": false,
+        "trainSeenByRsi": true,
+        "valSeenByRsi": true,
+        "regSeenByRsi": false
+      }
+    },
+    {
+      "name": "optimizer-reads-own-RSI_TRAIN-detail",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "runs-have-evidence-entries",
+      "ok": true,
+      "detail": {
+        "trEv": "ev-32ecc6453076",
+        "vaEv": "ev-856d520ab1aa"
+      }
+    },
+    {
+      "name": "optimizer-reads-own-train-evidence-200",
+      "ok": true,
+      "detail": {
+        "status": 200,
+        "bytes": 18
+      }
+    },
+    {
+      "name": "optimizer-denied-val-evidence-403",
+      "ok": true,
+      "detail": {
+        "status": 403
+      }
+    },
+    {
+      "name": "optimizer-denied-val-run-and-comparison-403",
+      "ok": true,
+      "detail": {
+        "valRunStatus": 403,
+        "valCode": "FORBIDDEN",
+        "compStatus": 403,
+        "compCode": "FORBIDDEN"
+      }
+    },
+    {
+      "name": "forged-admin-headers-with-rsitok-all-403",
+      "ok": true,
+      "detail": [
+        [
+          403,
+          "FORBIDDEN"
+        ],
+        [
+          403,
+          "FORBIDDEN"
+        ],
+        [
+          403,
+          "FORBIDDEN"
+        ],
+        [
+          403,
+          "FORBIDDEN"
+        ],
+        [
+          403,
+          "FORBIDDEN"
+        ]
+      ]
+    },
+    {
+      "name": "optimizer-experiment-view-hides-suites-and-case-ids",
+      "ok": true,
+      "detail": {
+        "status": 200
+      }
+    },
+    {
+      "name": "public-run-list-runPurpose-REGRESSION-filter",
+      "ok": true,
+      "detail": {
+        "count": 45,
+        "hasReg": true,
+        "hasTrain": false
+      }
+    },
+    {
+      "name": "cancel-experiment-initial-response",
+      "ok": true,
+      "detail": {
+        "executionStatus": "CANCELLED"
+      }
+    },
+    {
+      "name": "E1-converges-to-CANCELLED-with-adoption-NONE",
+      "ok": true,
+      "detail": {
+        "executionStatus": "CANCELLED",
+        "adoptionStatus": "NONE",
+        "status": "CANCELLED"
+      }
+    },
+    {
+      "name": "E2-runner-starts-after-E1-slot-freed",
+      "ok": true,
+      "detail": {
+        "experimentId": "RSI-d0fd4947a9b5",
+        "executionStatus": "RUNNING",
+        "updatedAt": "2026-12-25T06:33:36.776591Z"
+      }
+    },
+    {
+      "name": "cross-experiment-train-run-optimizer-403",
+      "ok": true,
+      "detail": {
+        "status": 403,
+        "code": "FORBIDDEN"
+      }
+    },
+    {
+      "name": "E2-cancel-cascades-and-no-auto-resume",
+      "ok": true,
+      "detail": {
+        "expStatus": "CANCELLED",
+        "childStatusAfter": "CANCELLED",
+        "childStatusLater": "CANCELLED",
+        "restartTransitionStatus": 409
+      }
+    }
+  ],
+  "passed": true,
+  "artifacts": {
+    "baseReleaseId": "paper-agent@0.4.3-e2e-9cc495",
+    "regRun": "RUN-664d318eb470",
+    "trainRun": "RUN-b5eda5342f2b",
+    "valRun": "RUN-f666f6a22a74",
+    "crossExpTrainRun": "RUN-45c1eae13b5e"
+  },
+  "finishedAt": "2026-12-25T06:33:41Z"
+}

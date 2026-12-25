@@ -1,0 +1,29 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.contract.rsi-finalize",
+  "title": "defineContract for rsi.finalize",
+  "id": "contract.rsi-finalize",
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["incumbentCandidateRef", "testH0MeasurementRef", "testHtMeasurementRef", "stopReason"],
+    "properties": {
+      "incumbentCandidateRef": { "type": "string" },
+      "testH0MeasurementRef": { "type": "string", "description": "允许空串表示无" },
+      "testHtMeasurementRef": { "type": "string", "description": "允许空串表示无" },
+      "stopReason": { "type": "string" }
+    }
+  },
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["finalized", "executionStatus", "adoptionStatus", "testDelta", "testCompleted"],
+    "properties": {
+      "finalized": { "type": "boolean" },
+      "executionStatus": { "type": "string" },
+      "adoptionStatus": { "type": "string" },
+      "testDelta": { "type": "number", "description": "测试未完成时插件输出 0 占位，以 testCompleted: false 标明无效；平台 API 与报告真实值为 null" },
+      "testCompleted": { "type": "boolean" }
+    }
+  }
+}

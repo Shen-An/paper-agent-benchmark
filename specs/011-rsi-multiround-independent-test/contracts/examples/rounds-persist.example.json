@@ -1,0 +1,23 @@
+{
+  "roundNo": 1,
+  "parentVersion": "paper-agent@0.5.0-rsi1",
+  "candidateVersion": "cand-3f9a1c2b8e014abc",
+  "candidateDiff": [
+    {
+      "path": "plugins/paper-instructions/prompts/paper-behavior.md",
+      "change": "modify",
+      "beforeSha256": "9f2c...",
+      "afterSha256": "7a11...",
+      "beforeBytes": 120,
+      "afterBytes": 165,
+      "summary": "追加引用前核对实验条件的行为规则"
+    }
+  ],
+  "selectorReason": "{\"version\":1,\"comparable\":true,\"coverageNotDecreased\":true,\"zeroRegression\":true,\"passRateImproved\":true,\"candidateFeasible\":true,\"accepted\":true,\"reasonCode\":\"ACCEPTED\",\"executed\":true}",
+  "selectorReasonCode": "ACCEPTED",
+  "status": "COMPLETED",
+  "memoryVersion": "mem-3b7c9d1e4a20",
+  "reflectionVersion": "ref-1a2b3c4d5e6f",
+  "summary": "{\"proposeCallId\":\"call-1\",\"proposerRevisionRef\":\"rev-1\",\"memoryVersion\":\"mem-3b7c9d1e4a20\",\"reflectionVersion\":\"ref-1a2b3c4d5e6f\",\"optimizerModel\":\"optimizer-1\"}",
+  "accepted": true
+}

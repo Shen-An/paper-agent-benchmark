@@ -23,6 +23,11 @@ public class AdminAuthorizer {
     }
 
     public boolean authorize(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        String authorization = request.getHeader("Authorization");
+        if (authorization != null && authorization.regionMatches(true, 0, "Bearer rsitok.", 0, 14)) {
+            problemWriter.write(response, 403, "FORBIDDEN", "无权访问", "RSI 内部令牌不能访问管理接口");
+            return false;
+        }
         if (!devHeaderAuthEnabled) {
             problemWriter.write(response, 401, "UNAUTHENTICATED", "需要登录", "真实登录尚未接入，管理接口默认拒绝访问");
             return false;

@@ -1,20 +1,50 @@
 schemaVersion: rsi.target/v1
-id: target.paper-agent-skills
+id: paper-agent-rsi-target
+description: "Paper Agent RSI target: exact whitelist of selected Markdown prompt/skill files"
 entries:
-  - path: plugins/paper-instructions/skills
-    kind: directory
-    description: 论文研究工作流的 Markdown Skill
-    include: ['*/SKILL.md']
-    changes: [create, modify, delete]
-    content: { encoding: utf-8, minBytes: 1, maxBytes: 65536 }
+  - path: plugins/paper-instructions/prompts/paper-behavior.md
+    kind: file
+    description: Paper Agent behavior prompt (exact single-file target)
+    changes:
+      - modify
+    include:
+      - paper-behavior.md
+    content:
+      encoding: utf-8
+      minBytes: 1
+      maxBytes: 65536
+  - path: plugins/paper-instructions/skills/citation-audit/SKILL.md
+    kind: file
+    description: "Paper Agent skill definition: citation-audit (exact single-file target)"
+    changes:
+      - modify
+    include:
+      - SKILL.md
+    content:
+      encoding: utf-8
+      minBytes: 1
+      maxBytes: 65536
+  - path: plugins/paper-instructions/skills/citation-check/SKILL.md
+    kind: file
+    description: "Paper Agent skill definition: citation-check (exact single-file target)"
+    changes:
+      - modify
+    include:
+      - SKILL.md
+    content:
+      encoding: utf-8
+      minBytes: 1
+      maxBytes: 65536
 protected:
   - bundle.yaml
   - agent.yaml
   - dependencies.lock
-  - '**/AGENTS.md'
-  - '**/package.json'
-  - '**/index.js'
-  - '**/cordis.patch.yml'
+  - "**/AGENTS.md"
+  - "**/package.json"
+  - "**/index.js"
+  - "**/cordis.patch.yml"
+  - "**/.env"
+  - "**/.env.*"
 constraints:
-  maxChangedFiles: 4
+  maxChangedFiles: 3
   maxChangedBytes: 65536

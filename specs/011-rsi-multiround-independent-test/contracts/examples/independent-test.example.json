@@ -1,0 +1,45 @@
+{
+  "h0": {
+    "runId": "RUN-RSI-H0-TEST",
+    "status": "COMPLETED",
+    "passRate": 0.25,
+    "coverageRate": 1.0,
+    "outcomeCounts": { "PASSED": 1, "FAILED": 3, "PENDING_REVIEW": 0, "INFRA_ERROR": 0, "NOT_RUN": 0 },
+    "modelDeploymentId": "MD-RSI-FROZEN",
+    "corpusRev": "corpus-2026-12",
+    "evaluatorVersion": "paper-rules-v1"
+  },
+  "ht": {
+    "runId": "RUN-RSI-HT-TEST",
+    "status": "COMPLETED",
+    "passRate": 0.5,
+    "coverageRate": 1.0,
+    "outcomeCounts": { "PASSED": 2, "FAILED": 2, "PENDING_REVIEW": 0, "INFRA_ERROR": 0, "NOT_RUN": 0 },
+    "modelDeploymentId": "MD-RSI-FROZEN",
+    "corpusRev": "corpus-2026-12",
+    "evaluatorVersion": "paper-rules-v1"
+  },
+  "hTEqualsH0": false,
+  "selectedRoundNo": 1,
+  "finalCandidateVersion": "cand-3f9a1c2b8e014abc",
+  "testDelta": 25.0,
+  "valDelta": 25.0,
+  "testIncomplete": false,
+  "warning": null,
+  "cases": [
+    { "benchmarkCaseId": "C-3051@v1", "caseKey": "C-3051", "h0Verdict": "FAILED", "htVerdict": "PASSED", "change": "improved" }
+  ],
+  "snapshot": {
+    "stopReason": "MAX_ROUNDS",
+    "selectedRoundNo": 1,
+    "finalCandidateVersion": "cand-3f9a1c2b8e014abc",
+    "hTEqualsH0": false,
+    "valDelta": 25.0,
+    "testDelta": 25.0,
+    "testH0RunId": "RUN-RSI-H0-TEST",
+    "testHtRunId": "RUN-RSI-HT-TEST",
+    "testIncomplete": false,
+    "warning": null,
+    "finalizedAt": "2026-12-25T10:00:00Z"
+  }
+}

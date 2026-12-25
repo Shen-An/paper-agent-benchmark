@@ -414,6 +414,12 @@ export const PLUGIN_CSS = `
   color: var(--dsw-alias-label-caption);
 }
 
+/* Candidate diff paths are primary evidence: use the readable secondary label
+   token instead of the low-emphasis caption grey (host caption fails AA on white). */
+.pa-rsi-diff {
+  color: var(--dsw-alias-label-secondary);
+}
+
 .pa-badge {
   display: inline-flex;
   align-items: center;

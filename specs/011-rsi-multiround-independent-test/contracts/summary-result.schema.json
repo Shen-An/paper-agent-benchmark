@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.summary-result",
+  "title": "rsi_experiments.summary.result finalize snapshot",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["stopReason", "selectedRoundNo", "finalCandidateVersion", "hTEqualsH0", "valDelta", "testDelta", "testH0RunId", "testHtRunId", "testIncomplete", "warning", "finalizedAt"],
+  "properties": {
+    "stopReason": { "type": "string", "enum": ["MAX_ROUNDS", "STOP_AT_SCORE", "ITERATION_BUDGET_RESERVE", "BUDGET_HARD_CAP", "PROPOSER_ERROR_STOPPED", ""] },
+    "selectedRoundNo": { "type": ["integer", "null"], "minimum": 1 },
+    "finalCandidateVersion": { "type": ["string", "null"] },
+    "hTEqualsH0": { "type": "boolean" },
+    "valDelta": { "type": ["number", "null"], "description": "百分点，2 位小数" },
+    "testDelta": { "type": ["number", "null"], "description": "百分点；测试未完整完成时严格 null" },
+    "testH0RunId": { "type": ["string", "null"] },
+    "testHtRunId": { "type": ["string", "null"] },
+    "testIncomplete": { "type": "boolean" },
+    "warning": { "type": ["string", "null"], "description": "testIncomplete 时包含「独立测试验证未完成」" },
+    "finalizedAt": { "type": "string", "format": "date-time" }
+  }
+}

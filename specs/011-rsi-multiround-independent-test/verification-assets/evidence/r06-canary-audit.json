@@ -1,0 +1,703 @@
+{
+  "requirement": "T056/AC-M6-03",
+  "experimentId": "RSI-61527b13664f",
+  "checks": [
+    {
+      "name": "optimizer-requests-no-val-test-canaries",
+      "ok": true,
+      "detail": {
+        "VAL_SECRET_CANARY_8F21C4": 0,
+        "TEST_SECRET_CANARY_6B09D3": 0,
+        "VAL_ANS_CANARY_5A1B": 0,
+        "TEST_ANS_CANARY_9C3D": 0
+      }
+    },
+    {
+      "name": "optimizer-requests-train-positive-control",
+      "ok": true,
+      "detail": {
+        "count": 36
+      }
+    },
+    {
+      "name": "optimizer-requests-cover-all-roles",
+      "ok": true,
+      "detail": {
+        "memory-lead": 4,
+        "memory-analyzer": 12,
+        "memory-organizer": 4,
+        "recommender": 16,
+        "proposer": 4,
+        "reflection": 4
+      }
+    },
+    {
+      "name": "evidence-snapshots-exist",
+      "ok": true,
+      "detail": {
+        "count": 2
+      }
+    },
+    {
+      "name": "evidence-snapshots-no-val-test-canaries",
+      "ok": true,
+      "detail": {
+        "VAL_SECRET_CANARY_8F21C4": 0,
+        "TEST_SECRET_CANARY_6B09D3": 0,
+        "VAL_ANS_CANARY_5A1B": 0,
+        "TEST_ANS_CANARY_9C3D": 0
+      }
+    },
+    {
+      "name": "evidence-snapshots-train-positive-control",
+      "ok": true,
+      "detail": {
+        "count": 4
+      }
+    },
+    {
+      "name": "evidence-snapshots-include-reflection",
+      "ok": true,
+      "detail": {
+        "moduleKinds": [
+          "reflection"
+        ]
+      }
+    },
+    {
+      "name": "memory-evidence-covers-train-measurements",
+      "ok": true,
+      "detail": [
+        {
+          "status": "updated",
+          "callIds": [
+            "call-a5d2d63d85a348a71afc73355d9e3f56"
+          ],
+          "measurementRefs": [
+            "measurement-0da2bb0efaf8cc31e59fc23fe6e1e2dcc82665a4ce3ace470371ebcc0e2ab73c"
+          ]
+        },
+        {
+          "status": "updated",
+          "callIds": [
+            "call-ad3eb6c637d2717b58f953cc51a98399"
+          ],
+          "measurementRefs": [
+            "measurement-a0ec1a88844a9bc1e2c9d39e1861b677acea4c3eddc35f896fde58e861c3da6e"
+          ]
+        },
+        {
+          "status": "skipped",
+          "callIds": [],
+          "measurementRefs": []
+        }
+      ]
+    },
+    {
+      "name": "measurementRefs-nonempty",
+      "ok": true,
+      "detail": {
+        "refs": 2,
+        "withPlatformRun": 2
+      }
+    },
+    {
+      "name": "measurementRefs-100pct-RSI_TRAIN-this-experiment",
+      "ok": true,
+      "detail": {
+        "checked": 2,
+        "nonTrain": []
+      }
+    },
+    {
+      "name": "two-proposer-calls",
+      "ok": true,
+      "detail": {
+        "count": 2
+      }
+    },
+    {
+      "name": "reflection_version-matches-propose-revisionRef",
+      "ok": true,
+      "detail": [
+        {
+          "round": "1",
+          "db": "ref-dfaf6d442f84",
+          "revisionRef": null,
+          "expected": "ref-dfaf6d442f84"
+        },
+        {
+          "round": "2",
+          "db": "ref-1f4f28976669",
+          "revisionRef": "revision-9131367797686aba88d3700a2aec7db09bfc6392265a3f8b8126744c4ef3c502",
+          "expected": "ref-1f4f28976669"
+        }
+      ]
+    },
+    {
+      "name": "memory-runs-terminal",
+      "ok": true,
+      "detail": [
+        {
+          "status": "updated",
+          "changes": 1
+        },
+        {
+          "status": "updated",
+          "changes": 1
+        },
+        {
+          "status": "skipped",
+          "changes": null
+        }
+      ]
+    },
+    {
+      "name": "reflection-runs-terminal",
+      "ok": true,
+      "detail": [
+        {
+          "status": "activated"
+        },
+        {
+          "status": "activated"
+        }
+      ]
+    },
+    {
+      "name": "memory-version-changes-after-R1-update",
+      "ok": true,
+      "detail": {
+        "memoryVersions": [
+          "mem-b62a8f7b9568",
+          "mem-00be362d133c"
+        ]
+      }
+    },
+    {
+      "name": "memory-delivered-to-proposer",
+      "ok": true,
+      "detail": [
+        {
+          "parent": "call-1272c27a0caa228fecfec356b03a891c",
+          "memory": {
+            "status": "delivered",
+            "injected": 1,
+            "toolCalls": 2
+          }
+        },
+        {
+          "parent": "call-7fe2a894d70e7ebbd4242e6d089b8ab4",
+          "memory": {
+            "status": "delivered",
+            "injected": 1,
+            "toolCalls": 2
+          }
+        },
+        {
+          "parent": "call-bc6fdc5f1692ac1aaf70b6a52a7a4f77",
+          "memory": {
+            "status": "delivered",
+            "injected": 2,
+            "toolCalls": 2
+          }
+        },
+        {
+          "parent": "call-37621471d273031eb75b8a5cd1767821",
+          "memory": {
+            "status": "delivered",
+            "injected": 2,
+            "toolCalls": 2
+          }
+        }
+      ]
+    }
+  ],
+  "passed": true,
+  "optimizerRequests": {
+    "count": 44,
+    "canaryCounts": {
+      "VAL_SECRET_CANARY_8F21C4": 0,
+      "TEST_SECRET_CANARY_6B09D3": 0,
+      "VAL_ANS_CANARY_5A1B": 0,
+      "TEST_ANS_CANARY_9C3D": 0,
+      "TRAIN_KNOWN_FACT_MARK_2E7A": 36
+    },
+    "roleHits": {
+      "memory-lead": 4,
+      "memory-analyzer": 12,
+      "memory-organizer": 4,
+      "recommender": 16,
+      "proposer": 4,
+      "reflection": 4
+    }
+  },
+  "experimentDir": "/tmp/rsi-uc05-work/RSI-61527b13664f/.rsi-runtime/experiments/arsi-RSI-61527b13664f",
+  "evidenceSnapshots": [
+    {
+      "file": "evidence-56d82ac9c337e25801aa9afc7f8a53c1f3ff176b4472c01772dd74256f881a1f.json",
+      "moduleKind": "reflection",
+      "evidenceView": "training-summary",
+      "evidenceWindow": "cumulative",
+      "measurementRefs": [
+        "measurement-0da2bb0efaf8cc31e59fc23fe6e1e2dcc82665a4ce3ace470371ebcc0e2ab73c",
+        "measurement-a0ec1a88844a9bc1e2c9d39e1861b677acea4c3eddc35f896fde58e861c3da6e"
+      ],
+      "callCount": 6,
+      "sources": 0,
+      "files": [
+        "context/evolution/calls/call-1272c27a0caa228fecfec356b03a891c-patch.json",
+        "context/evolution/calls/call-1272c27a0caa228fecfec356b03a891c.json",
+        "context/evolution/calls/call-41442ac10e0a30b09b25093f169b1a8e.json",
+        "context/evolution/calls/call-922ddf83f163cc745cd3c6159e3f1e73.json",
+        "context/evolution/calls/call-a5d2d63d85a348a71afc73355d9e3f56.json",
+        "context/evolution/calls/call-ad3eb6c637d2717b58f953cc51a98399.json",
+        "context/evolution/calls/call-bc6fdc5f1692ac1aaf70b6a52a7a4f77-patch.json",
+        "context/evolution/calls/call-bc6fdc5f1692ac1aaf70b6a52a7a4f77.json",
+        "context/evolution/comparisons.json",
+        "context/evolution/index.json",
+        "context/evolution/training-summary.json",
+        "context/evolution/versions/revision-2710a0b7128759cb7b2c670fd81c8577a0ad8e02d9def73c099ef445ca778719/resources/proposer/prompt"
+      ]
+    },
+    {
+      "file": "evidence-c2391897f2e2f3d3580da094b61211b9286d801ef605d23e201519bd2c32c7b2.json",
+      "moduleKind": "reflection",
+      "evidenceView": "training-summary",
+      "evidenceWindow": "cumulative",
+      "measurementRefs": [
+        "measurement-0da2bb0efaf8cc31e59fc23fe6e1e2dcc82665a4ce3ace470371ebcc0e2ab73c"
+      ],
+      "callCount": 3,
+      "sources": 0,
+      "files": [
+        "context/evolution/calls/call-1272c27a0caa228fecfec356b03a891c-patch.json",
+        "context/evolution/calls/call-1272c27a0caa228fecfec356b03a891c.json",
+        "context/evolution/calls/call-41442ac10e0a30b09b25093f169b1a8e.json",
+        "context/evolution/calls/call-a5d2d63d85a348a71afc73355d9e3f56.json",
+        "context/evolution/comparisons.json",
+        "context/evolution/index.json",
+        "context/evolution/training-summary.json"
+      ]
+    }
+  ],
+  "evidenceCanaryCounts": {
+    "VAL_SECRET_CANARY_8F21C4": 0,
+    "TEST_SECRET_CANARY_6B09D3": 0,
+    "VAL_ANS_CANARY_5A1B": 0,
+    "TEST_ANS_CANARY_9C3D": 0,
+    "TRAIN_KNOWN_FACT_MARK_2E7A": 4
+  },
+  "memoryEvidence": {
+    "runs": [
+      {
+        "status": "updated",
+        "callIds": [
+          "call-a5d2d63d85a348a71afc73355d9e3f56"
+        ],
+        "measurementRefs": [
+          "measurement-0da2bb0efaf8cc31e59fc23fe6e1e2dcc82665a4ce3ace470371ebcc0e2ab73c"
+        ]
+      },
+      {
+        "status": "updated",
+        "callIds": [
+          "call-ad3eb6c637d2717b58f953cc51a98399"
+        ],
+        "measurementRefs": [
+          "measurement-a0ec1a88844a9bc1e2c9d39e1861b677acea4c3eddc35f896fde58e861c3da6e"
+        ]
+      },
+      {
+        "status": "skipped",
+        "callIds": [],
+        "measurementRefs": []
+      }
+    ],
+    "measurementRefs": [
+      "measurement-0da2bb0efaf8cc31e59fc23fe6e1e2dcc82665a4ce3ace470371ebcc0e2ab73c",
+      "measurement-a0ec1a88844a9bc1e2c9d39e1861b677acea4c3eddc35f896fde58e861c3da6e"
+    ]
+  },
+  "measurementRefChecks": [
+    {
+      "measurementRef": "measurement-0da2bb0efaf8cc31e59fc23fe6e1e2dcc82665a4ce3ace470371ebcc0e2ab73c",
+      "platformRunId": "RUN-9fbc2af2caef",
+      "profileRunPurpose": "RSI_TRAIN",
+      "db": [
+        "RSI_TRAIN",
+        "RSI-61527b13664f",
+        "COMPLETED"
+      ]
+    },
+    {
+      "measurementRef": "measurement-a0ec1a88844a9bc1e2c9d39e1861b677acea4c3eddc35f896fde58e861c3da6e",
+      "platformRunId": "RUN-179c663add97",
+      "profileRunPurpose": "RSI_TRAIN",
+      "db": [
+        "RSI_TRAIN",
+        "RSI-61527b13664f",
+        "COMPLETED"
+      ]
+    }
+  ],
+  "facts": {
+    "calls": [
+      {
+        "callId": "call-c37e848e56c2c399b9aa7cdd4143d0fc",
+        "bindingId": "evaluator",
+        "path": "steps/baselineVal",
+        "parentCallId": "root",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:21.199Z",
+        "outputRefs": {
+          "measurementRef": "measurement-48b1c3f6b19d729147d25134ea702a63b6886a24772fa5510fa46e8b93a8980e"
+        },
+        "memory": null
+      },
+      {
+        "callId": "call-a5d2d63d85a348a71afc73355d9e3f56",
+        "bindingId": "evaluator",
+        "path": "steps/search/iteration-0/train",
+        "parentCallId": "root",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:28.020Z",
+        "outputRefs": {
+          "measurementRef": "measurement-0da2bb0efaf8cc31e59fc23fe6e1e2dcc82665a4ce3ace470371ebcc0e2ab73c"
+        },
+        "memory": null
+      },
+      {
+        "callId": "call-7a0f7ef434f7b48ac4c183d9d986cb04",
+        "bindingId": "agent",
+        "path": "agent/e55bba3103b11e99ff72bec2fb7bd2fee494ea74ae6579d56d2904ad71cf145c/1",
+        "parentCallId": "call-41442ac10e0a30b09b25093f169b1a8e",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:34.111Z",
+        "outputRefs": {},
+        "memory": null
+      },
+      {
+        "callId": "call-f903021952749cfb6e5c18d218a57a79",
+        "bindingId": "agent",
+        "path": "agent/02cb474808380c0c0c6d64ea544c3c4a5af0ce1dfa682db0cc3bb06566e1cf0b/1",
+        "parentCallId": "call-41442ac10e0a30b09b25093f169b1a8e",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:34.252Z",
+        "outputRefs": {},
+        "memory": null
+      },
+      {
+        "callId": "call-601cf727f80952af8cf13628ea9cb005",
+        "bindingId": "agent",
+        "path": "agent/2c83903471b1cfc902865b84e049096ef19cf6d51ec909b2f8567fade0e9d7f7/1",
+        "parentCallId": "call-41442ac10e0a30b09b25093f169b1a8e",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:34.372Z",
+        "outputRefs": {},
+        "memory": null
+      },
+      {
+        "callId": "call-1272c27a0caa228fecfec356b03a891c",
+        "bindingId": "proposer",
+        "path": "steps/search/iteration-0/propose",
+        "parentCallId": "root",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:34.429Z",
+        "outputRefs": {
+          "candidateRef": "candidate-740e2dd3f0c24852a3368a0db120d62a",
+          "diffRef": "artifact:0395c9a3b55e49c834512d4730f16c4a96e3361f447356b13cfd583a8718842e"
+        },
+        "memory": null
+      },
+      {
+        "callId": "call-4b0f9b2dfaacac0f33dcd2942d20a583",
+        "bindingId": "agent",
+        "path": "agent/49d93b51c3588aaa9103a88a2b6d92e4094302a29eac0a06a374818b01981137/1",
+        "parentCallId": "call-1272c27a0caa228fecfec356b03a891c",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:34.624Z",
+        "outputRefs": {
+          "snapshotRef": "artifact:d4f571f9adc688f86530c41bd322e635da4c5e132ed147c7ade80d9fb00a77ed"
+        },
+        "memory": {
+          "status": "delivered",
+          "injected": 1,
+          "toolCalls": 2
+        }
+      },
+      {
+        "callId": "call-d737b7f109836d9978edb6a96b394684",
+        "bindingId": "evaluator",
+        "path": "steps/search/iteration-0/validateAndSelect/then/validate",
+        "parentCallId": "root",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:35.970Z",
+        "outputRefs": {
+          "measurementRef": "measurement-1be01d454a96843b2f2d3c475039499d9e469eeb75d9c2cce1bf3f91d559f12d"
+        },
+        "memory": null
+      },
+      {
+        "callId": "call-3f2c0438cde74358a4467ddaaa304f2f",
+        "bindingId": "agent",
+        "path": "agent/0dcfd909d7776f7014145cb28a47cdfcc3d6b0550a0937e32c934f13d81505de/1",
+        "parentCallId": "call-7fe2a894d70e7ebbd4242e6d089b8ab4",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:42.440Z",
+        "outputRefs": {
+          "snapshotRef": "artifact:a03db14cf9f355fb89f1de9b33c4a897e166815dd6283e2ecbe1f9f790722783"
+        },
+        "memory": {
+          "status": "delivered",
+          "injected": 1,
+          "toolCalls": 2
+        }
+      },
+      {
+        "callId": "call-ad3eb6c637d2717b58f953cc51a98399",
+        "bindingId": "evaluator",
+        "path": "steps/search/iteration-1/train",
+        "parentCallId": "root",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:42.560Z",
+        "outputRefs": {
+          "measurementRef": "measurement-a0ec1a88844a9bc1e2c9d39e1861b677acea4c3eddc35f896fde58e861c3da6e"
+        },
+        "memory": null
+      },
+      {
+        "callId": "call-21449b3a188cbbf826aa15c293670750",
+        "bindingId": "agent",
+        "path": "agent/3f9a5690046cf83cc683b7deac58e0a143986ee9afb9333da7c355e041d3ceb2/1",
+        "parentCallId": "call-922ddf83f163cc745cd3c6159e3f1e73",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:48.890Z",
+        "outputRefs": {},
+        "memory": null
+      },
+      {
+        "callId": "call-914692bc0138ea1e8a6253f2e7eec879",
+        "bindingId": "agent",
+        "path": "agent/296ce87008d09e1282093ac26b8e76836a96c7a953f25b9ff90f9bd8d25dc2a5/1",
+        "parentCallId": "call-922ddf83f163cc745cd3c6159e3f1e73",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:48.930Z",
+        "outputRefs": {},
+        "memory": null
+      },
+      {
+        "callId": "call-d4b7eeb66b86b101d32595634f0faee7",
+        "bindingId": "agent",
+        "path": "agent/9f70f78a4a46c0be8fe636f109be471e0f55e918fba5f3e029038682ae643280/1",
+        "parentCallId": "call-922ddf83f163cc745cd3c6159e3f1e73",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:48.997Z",
+        "outputRefs": {},
+        "memory": null
+      },
+      {
+        "callId": "call-bc6fdc5f1692ac1aaf70b6a52a7a4f77",
+        "bindingId": "proposer",
+        "path": "steps/search/iteration-1/propose",
+        "parentCallId": "root",
+        "revisionRef": "revision-9131367797686aba88d3700a2aec7db09bfc6392265a3f8b8126744c4ef3c502",
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:49.047Z",
+        "outputRefs": {
+          "candidateRef": "candidate-6df2512544872acb1ad2a26aa03034a2",
+          "diffRef": "artifact:b1948d1da170cad405c7b9866449abc90a262217be86a1ac9cf1863eea9e1d20"
+        },
+        "memory": null
+      },
+      {
+        "callId": "call-b0bf3f53e0d32e145ee013581d68142f",
+        "bindingId": "agent",
+        "path": "agent/ce139e214685469ce6661146a6759c43cb95331dc40ad1efc6b2738068db358c/1",
+        "parentCallId": "call-bc6fdc5f1692ac1aaf70b6a52a7a4f77",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:49.251Z",
+        "outputRefs": {
+          "snapshotRef": "artifact:93bc1600056bbe74efc4e5a41310873ee572c77353d4272b5bd5c4f225a6901e"
+        },
+        "memory": {
+          "status": "delivered",
+          "injected": 2,
+          "toolCalls": 2
+        }
+      },
+      {
+        "callId": "call-e697e1ca836bc14d19d6b6816ee6ab09",
+        "bindingId": "evaluator",
+        "path": "steps/search/iteration-1/validateAndSelect/then/validate",
+        "parentCallId": "root",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:07:50.887Z",
+        "outputRefs": {
+          "measurementRef": "measurement-e73fa24ec981ef989525e7dc5652d60e34684aa17a513109201b6e8c71a26847"
+        },
+        "memory": null
+      },
+      {
+        "callId": "call-ea74e15d94797f1b0a616e5ead06b71b",
+        "bindingId": "agent",
+        "path": "agent/a53bef0bd3c640163b46e8247823b1df465a60389b39313721a73e55f25b320b/1",
+        "parentCallId": "call-37621471d273031eb75b8a5cd1767821",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:08:01.084Z",
+        "outputRefs": {
+          "snapshotRef": "artifact:0871740b160c765a92b55cac347ccffe17b6e53645c7bb8b4e6b7bb875aeb0f5"
+        },
+        "memory": {
+          "status": "delivered",
+          "injected": 2,
+          "toolCalls": 2
+        }
+      },
+      {
+        "callId": "call-8cbb5b8aff1796aee2a3044a3ff9e1d9",
+        "bindingId": "evaluator",
+        "path": "steps/independentTest/then/testH0",
+        "parentCallId": "root",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:08:01.309Z",
+        "outputRefs": {
+          "measurementRef": "measurement-bbb2073a4aa06df0f77476ff0167325635241fff9434723c4da1effc88abb42e"
+        },
+        "memory": null
+      },
+      {
+        "callId": "call-c5bd2d5fa925638dd9f6b8458cf18ee5",
+        "bindingId": "evaluator",
+        "path": "steps/independentTest/then/testHt",
+        "parentCallId": "root",
+        "revisionRef": null,
+        "status": "succeeded",
+        "startedAt": "2026-12-25T12:08:07.381Z",
+        "outputRefs": {
+          "measurementRef": "measurement-62e42b1a19aef96deb50e5e354edf434999221916f92698f3fac32be1645b9a3"
+        },
+        "memory": null
+      }
+    ],
+    "runs": [
+      {
+        "kind": "memory",
+        "status": "updated",
+        "startedAt": "2026-12-25T12:07:34.088Z",
+        "memoryRef": null,
+        "revisionRefs": {},
+        "callIds": [
+          "call-a5d2d63d85a348a71afc73355d9e3f56"
+        ],
+        "changes": 1
+      },
+      {
+        "kind": "reflection",
+        "status": "activated",
+        "startedAt": "2026-12-25T12:07:42.286Z",
+        "memoryRef": null,
+        "revisionRefs": {},
+        "callIds": [
+          "call-a5d2d63d85a348a71afc73355d9e3f56",
+          "call-41442ac10e0a30b09b25093f169b1a8e",
+          "call-1272c27a0caa228fecfec356b03a891c"
+        ],
+        "changes": null
+      },
+      {
+        "kind": "memory",
+        "status": "updated",
+        "startedAt": "2026-12-25T12:07:48.874Z",
+        "memoryRef": null,
+        "revisionRefs": {},
+        "callIds": [
+          "call-ad3eb6c637d2717b58f953cc51a98399"
+        ],
+        "changes": 1
+      },
+      {
+        "kind": "reflection",
+        "status": "activated",
+        "startedAt": "2026-12-25T12:08:00.878Z",
+        "memoryRef": null,
+        "revisionRefs": {},
+        "callIds": [
+          "call-a5d2d63d85a348a71afc73355d9e3f56",
+          "call-41442ac10e0a30b09b25093f169b1a8e",
+          "call-1272c27a0caa228fecfec356b03a891c",
+          "call-ad3eb6c637d2717b58f953cc51a98399",
+          "call-922ddf83f163cc745cd3c6159e3f1e73",
+          "call-bc6fdc5f1692ac1aaf70b6a52a7a4f77"
+        ],
+        "changes": null
+      },
+      {
+        "kind": "memory",
+        "status": "skipped",
+        "startedAt": "2026-12-25T12:08:13.634Z",
+        "memoryRef": null,
+        "revisionRefs": {},
+        "callIds": [],
+        "changes": null
+      }
+    ],
+    "revisions": [
+      {
+        "ref": "revision-2710a0b7128759cb7b2c670fd81c8577a0ad8e02d9def73c099ef445ca778719",
+        "kind": "initial",
+        "changedBindings": null,
+        "parentRef": null
+      },
+      {
+        "ref": "revision-79dd354127d85e071373915aebce9ffe1d1d840321479d81cd93705cfffd1461",
+        "kind": "generated",
+        "changedBindings": [
+          "proposer"
+        ],
+        "parentRef": "revision-9131367797686aba88d3700a2aec7db09bfc6392265a3f8b8126744c4ef3c502"
+      },
+      {
+        "ref": "revision-9131367797686aba88d3700a2aec7db09bfc6392265a3f8b8126744c4ef3c502",
+        "kind": "generated",
+        "changedBindings": [
+          "proposer"
+        ],
+        "parentRef": "revision-2710a0b7128759cb7b2c670fd81c8577a0ad8e02d9def73c099ef445ca778719"
+      }
+    ]
+  },
+  "rounds": [
+    {
+      "roundNo": "1",
+      "memoryVersion": "mem-b62a8f7b9568",
+      "reflectionVersion": "ref-dfaf6d442f84",
+      "summary": "{\"proposeCallId\":\"call-1272c27a0caa228fecfec356b03a891c\",\"proposerRevisionRef\":\"\",\"outcomeKind\":\"SELECTED\",\"memoryVersion\":\"mem-b62a8f7b9568\",\"reflectionVersion\":\"ref-dfaf6d442f84\",\"optimizerModel\":\"optimizer-smart-stub\",\"memoryVersionSource\":\"memory-changes-log\",\"reflectionVersionSource\":\"initial-proposer-prompt-content\"}",
+      "code": "ACCEPTED"
+    },
+    {
+      "roundNo": "2",
+      "memoryVersion": "mem-00be362d133c",
+      "reflectionVersion": "ref-1f4f28976669",
+      "summary": "{\"proposeCallId\":\"call-bc6fdc5f1692ac1aaf70b6a52a7a4f77\",\"proposerRevisionRef\":\"revision-9131367797686aba88d3700a2aec7db09bfc6392265a3f8b8126744c4ef3c502\",\"outcomeKind\":\"SELECTED\",\"memoryVersion\":\"mem-00be362d133c\",\"reflectionVersion\":\"ref-1f4f28976669\",\"optimizerModel\":\"optimizer-smart-stub\",\"memoryVersionSource\":\"memory-changes-log\",\"reflectionVersionSource\":\"proposer-call-revisionRef\"}",
+      "code": "PASS_RATE_NOT_IMPROVED"
+    }
+  ]
+}

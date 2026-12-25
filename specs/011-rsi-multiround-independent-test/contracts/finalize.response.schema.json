@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.finalize.response",
+  "title": "POST /internal/v1/rsi/experiments/{id}/finalize response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["executionStatus", "adoptionStatus", "status", "testDelta", "valDelta", "testCompleted", "selectedRoundNo", "summary"],
+  "properties": {
+    "executionStatus": { "type": "string", "enum": ["COMPLETED", "COMPLETED_INCOMPLETE_TEST", "BUDGET_EXHAUSTED"] },
+    "adoptionStatus": { "type": "string", "enum": ["NONE", "CANDIDATE_READY"] },
+    "status": { "type": "string", "description": "adoptionStatus == NONE ? executionStatus : adoptionStatus" },
+    "testDelta": { "type": ["number", "null"], "description": "百分点；测试未完整完成时严格 null" },
+    "valDelta": { "type": ["number", "null"] },
+    "testCompleted": { "type": "boolean" },
+    "selectedRoundNo": { "type": ["integer", "null"] },
+    "summary": { "type": "object", "description": "解析后的 summary 对象，含 result 快照" }
+  }
+}

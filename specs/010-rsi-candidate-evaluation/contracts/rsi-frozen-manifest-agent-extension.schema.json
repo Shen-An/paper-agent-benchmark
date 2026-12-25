@@ -1,0 +1,149 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://paper-agent.local/schemas/010/rsi-frozen-manifest-agent-extension.schema.json",
+  "title": "RSI FrozenManifest v2 agent block (R05 extension fragment)",
+  "description": "Extension fragment for specs/009-rsi-splits-evidence-isolation/contracts/rsi-frozen-manifest.schema.json (schemaVersion: 2). R05 adds only the optional nullable agent.bundleArtifact field; all other agent fields keep the exact 009 definitions. Do NOT modify 008 frozen-manifest.schema.json (schemaVersion: 1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "agentKey",
+    "baseReleaseId",
+    "agentReleaseId",
+    "candidateVersion",
+    "version",
+    "bundleDigest",
+    "evalImageDigest",
+    "contractVersion",
+    "manifestSha256"
+  ],
+  "properties": {
+    "agentKey": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "baseReleaseId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "agentReleaseId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "candidateVersion": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "bundleDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "evalImageDigest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "contractVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "manifestSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "bundleArtifact": {
+      "description": "R05 addition. Baseline branch MUST be null; candidate branch MUST be {objectKey, sizeBytes?} with objectKey = rsi/bundles/<bundleDigest>.zip.",
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "objectKey"
+      ],
+      "properties": {
+        "objectKey": {
+          "type": "string",
+          "pattern": "^rsi/bundles/[0-9a-f]{64}\\.zip$"
+        },
+        "sizeBytes": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "candidateVersion": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "candidateVersion"
+        ]
+      },
+      "then": {
+        "properties": {
+          "agentReleaseId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "bundleArtifact": {
+            "type": "null"
+          }
+        },
+        "required": [
+          "agentReleaseId",
+          "bundleArtifact"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "candidateVersion": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidateVersion"
+        ]
+      },
+      "then": {
+        "properties": {
+          "agentReleaseId": {
+            "const": null
+          },
+          "bundleArtifact": {
+            "type": "object",
+            "required": [
+              "objectKey"
+            ]
+          }
+        },
+        "required": [
+          "agentReleaseId",
+          "bundleArtifact"
+        ]
+      }
+    }
+  ]
+}

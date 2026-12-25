@@ -1,0 +1,277 @@
+{
+  "requirement": "R06/011 UC-04 A/C + UC-06 E + T065",
+  "startedAt": "2026-12-25T14:49:46Z",
+  "checks": [
+    {
+      "name": "uc04a-budget-stops-after-two-rounds",
+      "ok": true,
+      "detail": {
+        "executionStatus": "COMPLETED",
+        "rounds": 2,
+        "dbRoundNos": [
+          "1",
+          "2"
+        ]
+      }
+    },
+    {
+      "name": "uc04a-stop-reason-ITERATION_BUDGET_RESERVE",
+      "ok": true,
+      "detail": {
+        "stopReason": "ITERATION_BUDGET_RESERVE",
+        "resultKeys": [
+          "finalCandidateVersion",
+          "finalizedAt",
+          "hTEqualsH0",
+          "selectedRoundNo",
+          "stopReason",
+          "testDelta",
+          "testH0RunId",
+          "testHtRunId",
+          "testIncomplete",
+          "valDelta",
+          "warning"
+        ]
+      }
+    },
+    {
+      "name": "uc04a-hard-reserve-preserved",
+      "ok": true,
+      "detail": {
+        "hardReserveTestCases": 8,
+        "caseExecutionLimit": 41
+      }
+    },
+    {
+      "name": "uc04a-final-CANDIDATE_READY-COMPLETED",
+      "ok": true,
+      "detail": {
+        "executionStatus": "COMPLETED",
+        "adoptionStatus": "CANDIDATE_READY",
+        "selectedRoundNo": 1
+      }
+    },
+    {
+      "name": "uc04a-independent-test-complete-both-sides",
+      "ok": true,
+      "detail": {
+        "testDelta": 75.0,
+        "testIncomplete": false,
+        "testRuns": [
+          [
+            "RUN-a21ee01753ee",
+            "RSI_TEST",
+            "0",
+            "paper-agent@0.5.0-rsi-aa83ca",
+            ""
+          ],
+          [
+            "RUN-5bf39e7c4f37",
+            "RSI_TEST",
+            "0",
+            "",
+            "cand-a846b6e5d8fee86a"
+          ]
+        ]
+      }
+    },
+    {
+      "name": "uc04c-cancelled-and-stays-cancelled",
+      "ok": true,
+      "detail": {
+        "cancelStatus": 200,
+        "status": "CANCELLED",
+        "statusAfter16s": "CANCELLED"
+      }
+    },
+    {
+      "name": "uc04c-no-resume-no-new-rounds-no-active-runs",
+      "ok": true,
+      "detail": {
+        "roundsBefore": "0",
+        "roundsAfter": "0",
+        "activeRunsAfter": "0"
+      }
+    },
+    {
+      "name": "uc04c-cancel-idempotent-200",
+      "ok": true,
+      "detail": {
+        "secondCancelStatus": 200,
+        "executionStatus": "CANCELLED"
+      }
+    },
+    {
+      "name": "uc06e-e2-queued-while-e1-runs",
+      "ok": true,
+      "detail": {
+        "e1": "RUNNING",
+        "e2": "QUEUED"
+      }
+    },
+    {
+      "name": "uc06e-e2-has-zero-runs-while-queued",
+      "ok": true,
+      "detail": {
+        "e2BenchmarkRunsWhileQueued": "0"
+      }
+    },
+    {
+      "name": "uc06e-normal-regression-run-completes",
+      "ok": true,
+      "detail": {
+        "submitStatus": 202,
+        "runId": "RUN-d150d61fbfe4"
+      }
+    },
+    {
+      "name": "uc06e-both-experiments-complete-after-queue",
+      "ok": true,
+      "detail": {
+        "e1Status": "COMPLETED",
+        "e2Status": "COMPLETED"
+      }
+    },
+    {
+      "name": "uc06e-e2-started-after-e1-finished",
+      "ok": true,
+      "detail": {
+        "e1FinishedAt": "2026-12-25T14:53:09.593057Z",
+        "e2StartedAt": "2026-12-25T14:53:10.099413Z",
+        "e2CreatedAt": "2026-12-25T14:51:53.714655Z"
+      }
+    }
+  ],
+  "artifacts": {
+    "workRoot": "/tmp/rsi-uc04-work",
+    "optimizerPid": 1930591,
+    "runnerPid": 1930592,
+    "uc04a": {
+      "experimentId": "RSI-f9a48b5a9a18",
+      "modelId": "md-r06-uc04-3562c4",
+      "trainSuite": "SV-2026-12-25-50b310-v1",
+      "valSuite": "SV-2026-12-25-452f30-v1",
+      "testSuite": "SV-2026-12-25-934b5a-v1",
+      "trainIds": [
+        "U4TRA-6ce5843f@v1",
+        "U4TRA-a335611d@v1",
+        "U4TRA-61212634@v1",
+        "U4TRA-c1cd497b@v1",
+        "U4TRA-2af48d2c@v1",
+        "U4TRA-bb14f49a@v1"
+      ],
+      "valIds": [
+        "U4VAA-0c3f6633@v1",
+        "U4VAA-f97fe834@v1",
+        "U4VAA-bcc9a09b@v1",
+        "U4VAA-d4f84893@v1"
+      ],
+      "testIds": [
+        "U4TEA-f457ab36@v1",
+        "U4TEA-cc08b0a2@v1",
+        "U4TEA-6c7f0b14@v1",
+        "U4TEA-ec15df37@v1"
+      ],
+      "executionStatus": "COMPLETED",
+      "adoptionStatus": "CANDIDATE_READY",
+      "selectedRoundNo": 1,
+      "rounds": 2,
+      "codes": [
+        "ACCEPTED",
+        "PASS_RATE_NOT_IMPROVED"
+      ],
+      "stopReason": "ITERATION_BUDGET_RESERVE",
+      "budget": {
+        "valCount": 4,
+        "maxRounds": 5,
+        "testCount": 4,
+        "trainCount": 6,
+        "elapsedWallMs": 3600000,
+        "evaluationRuns": 60,
+        "caseExecutionLimit": 41,
+        "hardReserveTestCases": 8,
+        "minRequiredCaseExecutions": 22
+      },
+      "testDelta": 75.0,
+      "testIncomplete": false,
+      "hTEqualsH0": false,
+      "seen": [
+        "COMPLETED",
+        "INDEPENDENT_TESTING",
+        "QUEUED",
+        "RUNNING"
+      ],
+      "dbRoundNos": [
+        "1",
+        "2"
+      ],
+      "testRunRows": [
+        [
+          "RUN-a21ee01753ee",
+          "RSI_TEST",
+          "0",
+          "paper-agent@0.5.0-rsi-aa83ca",
+          ""
+        ],
+        [
+          "RUN-5bf39e7c4f37",
+          "RSI_TEST",
+          "0",
+          "",
+          "cand-a846b6e5d8fee86a"
+        ]
+      ]
+    },
+    "uc04c": {
+      "experimentId": "RSI-38b986990c92",
+      "modelId": "md-r06-uc04-aa8c94",
+      "trainSuite": "SV-2026-12-25-69af2b-v1",
+      "valSuite": "SV-2026-12-25-b2e8a7-v1",
+      "testSuite": "SV-2026-12-25-fa1b2d-v1",
+      "trainIds": [
+        "U4TRC-67343ea8@v1",
+        "U4TRC-bc4b3c06@v1"
+      ],
+      "valIds": [
+        "U4VAC-f1c6ffa7@v1",
+        "U4VAC-a62db93a@v1",
+        "U4VAC-63ae188e@v1",
+        "U4VAC-0fc53975@v1"
+      ],
+      "testIds": [
+        "U4TEC-dac16521@v1",
+        "U4TEC-c830efab@v1",
+        "U4TEC-a6f0236f@v1",
+        "U4TEC-0f45180a@v1"
+      ],
+      "cancelStatus": 200,
+      "executionStatus": "CANCELLED",
+      "seen": [
+        "CANCELLED",
+        "CANCELLING"
+      ],
+      "roundsBefore": "0",
+      "roundsAfter": "0",
+      "selectedBefore": "",
+      "selectedAfter": "",
+      "activeRunsAfter": "0",
+      "secondCancelStatus": 200,
+      "statusAfterWait": "CANCELLED"
+    },
+    "uc06e": {
+      "e1": "RSI-06d23d95edc7",
+      "e2": "RSI-f9879e75c96d",
+      "regression": {
+        "status": 202,
+        "runId": "RUN-d150d61fbfe4",
+        "completed": true
+      },
+      "e1Status": "COMPLETED",
+      "e2Status": "COMPLETED",
+      "e1FinishedAt": "2026-12-25T14:53:09.593057Z",
+      "e2StartedAt": "2026-12-25T14:53:10.099413Z",
+      "e2Runs": "7"
+    }
+  },
+  "passed": true
+}

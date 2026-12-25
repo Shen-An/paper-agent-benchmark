@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.rounds-persist.response",
+  "title": "POST /internal/v1/rsi/experiments/{id}/rounds/persist response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["recorded", "accepted", "selectedRoundNo", "roundStatus"],
+  "properties": {
+    "recorded": { "const": true },
+    "accepted": { "type": "boolean" },
+    "selectedRoundNo": { "type": "integer", "minimum": 0, "description": "0 表示 DB NULL（从未晋级）" },
+    "roundStatus": { "const": "COMPLETED" }
+  }
+}

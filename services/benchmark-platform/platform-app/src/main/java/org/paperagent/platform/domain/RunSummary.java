@@ -7,7 +7,12 @@ import java.util.Map;
 public final class RunSummary {
     private RunSummary() {}
 
-    public record ClaimRequest(String workerId, Integer maxRuns, Integer leaseSeconds) {}
+    public record ClaimRequest(String workerId, Integer maxRuns, Integer leaseSeconds, List<String> claimPurposes) {
+        /** Backward-compatible constructor: omitted claimPurposes defaults to REGRESSION on the server. */
+        public ClaimRequest(String workerId, Integer maxRuns, Integer leaseSeconds) {
+            this(workerId, maxRuns, leaseSeconds, null);
+        }
+    }
 
     public record ClaimedRun(String runId, long epoch, int attempt, String leaseExpiresAt,
                              Object frozenManifest, List<String> pendingCaseIds) {}

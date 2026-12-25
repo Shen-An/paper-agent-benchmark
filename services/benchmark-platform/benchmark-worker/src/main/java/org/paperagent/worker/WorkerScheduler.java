@@ -65,7 +65,7 @@ public final class WorkerScheduler implements AutoCloseable {
             int capacity = Math.max(1, config.maxConcurrentSandboxes());
             int room = capacity - activeLeases.size();
             if (room <= 0) return;
-            WorkerApiClient.ClaimResponse resp = gateway.claim(config.workerId(), Math.min(20, room), config.leaseSeconds());
+            WorkerApiClient.ClaimResponse resp = gateway.claim(config.workerId(), Math.min(20, room), config.leaseSeconds(), config.claimPurposes());
             if (resp == null || resp.items() == null) return;
             for (WorkerApiClient.ClaimedRun item : resp.items()) {
                 if (item == null || item.runId() == null) continue;

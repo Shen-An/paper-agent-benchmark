@@ -1,0 +1,5 @@
+PASS uc05-experiment-created :: {"experimentId": "RSI-61527b13664f", "reflectionEnabled": true, "maxRounds": 2}
+PASS uc05-two-rounds-completed :: {"executionStatus": "COMPLETED", "roundCount": 2, "codes": ["ACCEPTED", "PASS_RATE_NOT_IMPROVED"]}
+PASS uc05-independent-test-real :: {"testDelta": 100.0, "testIncomplete": false}
+PASS uc05-version-labels-populated :: {"memoryVersions": ["mem-b62a8f7b9568", "mem-00be362d133c"], "reflectionVersions": ["ref-dfaf6d442f84", "ref-1f4f28976669"]}
+UC05_OVERALL_PASSED= True

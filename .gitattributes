@@ -1,0 +1,2 @@
+# Raw archived verification logs are verbatim tool output.
+specs/011-rsi-multiround-independent-test/verification-assets/evidence/*.log whitespace=-trailing-space

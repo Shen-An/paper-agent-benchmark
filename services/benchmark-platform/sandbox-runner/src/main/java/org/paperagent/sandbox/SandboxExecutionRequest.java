@@ -33,12 +33,31 @@ public record SandboxExecutionRequest(
 ) {
 
     /**
-     * Frozen agent bundle identity. In this batch only the bundle baked into the sandbox image is
-     * supported: {@code bundleDigest} must equal the image label {@code paper-agent.bundle-digest}.
-     * When {@code bundleDir} is provided it is hashed with the same deterministic algorithm and must
-     * also match; the directory is never bind-mounted into the sandbox.
+     * Frozen agent bundle identity.
+     *
+     * <p>When {@code hostBindSource} is {@code null} or blank the image-baked bundle is used:
+     * {@code bundleDigest} must equal the image label {@code paper-agent.bundle-digest}; when
+     * {@code bundleDir} is provided it is hashed with the same deterministic algorithm and must also
+     * match, and the directory is never bind-mounted into the sandbox.</p>
+     *
+     * <p>When {@code hostBindSource} is non-blank (RSI candidate branch, specs/010) the directory at
+     * {@code hostBindSource} (a digest directory directly inside
+     * {@code SandboxRunnerConfig.bundleStoreHostDir}, as seen by the host Docker daemon) is mounted
+     * read-only over {@code /opt/paper-agent-bundle}. {@code bundleDir} (the Worker-side path) must
+     * exist locally and its canonical digest must equal {@code bundleDigest}; the image label
+     * equality check is skipped for candidates.</p>
+     *
+     * @param sourceRef      free-form bundle source label (e.g. {@code baked} or {@code baked-candidate})
+     * @param bundleDir      optional Worker-local bundle directory used for digest/attribution checks
+     * @param bundleDigest   canonical bundle digest (64 lowercase hex) declared by the manifest
+     * @param hostBindSource optional host-Docker path of the candidate bundle directory to bind-mount
      */
-    public record AgentBundle(String sourceRef, String bundleDir, String bundleDigest) {}
+    public record AgentBundle(String sourceRef, String bundleDir, String bundleDigest, String hostBindSource) {
+        /** Backward-compatible constructor for baked (non-candidate) bundles. */
+        public AgentBundle(String sourceRef, String bundleDir, String bundleDigest) {
+            this(sourceRef, bundleDir, bundleDigest, null);
+        }
+    }
 
     /**
      * Controlled model channel. {@code channelToken} is passed to the container only as an

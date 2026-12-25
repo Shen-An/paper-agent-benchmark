@@ -9,6 +9,7 @@ COPY services/benchmark-platform/pom.xml services/benchmark-platform/pom.xml
 COPY db/schema db/schema
 COPY services/benchmark-platform/model-channel/pom.xml services/benchmark-platform/model-channel/pom.xml
 COPY services/benchmark-platform/platform-app/pom.xml services/benchmark-platform/platform-app/pom.xml
+COPY services/benchmark-platform/sandbox-runner/pom.xml services/benchmark-platform/sandbox-runner/pom.xml
 COPY deploy/compose/maven-settings.xml /tmp/maven-settings.xml
 RUN --mount=type=cache,target=/root/.m2 mvn -B -N -s /tmp/maven-settings.xml -f services/benchmark-platform/pom.xml install
 RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f services/benchmark-platform/model-channel/pom.xml dependency:go-offline -DskipTests
@@ -16,6 +17,8 @@ COPY services/benchmark-platform/model-channel/src services/benchmark-platform/m
 RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f services/benchmark-platform/model-channel/pom.xml install -DskipTests
 RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f services/benchmark-platform/platform-app/pom.xml dependency:go-offline -DskipTests
 
+COPY services/benchmark-platform/sandbox-runner/src services/benchmark-platform/sandbox-runner/src
+RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f services/benchmark-platform/sandbox-runner/pom.xml install -DskipTests
 COPY services/benchmark-platform/platform-app/src services/benchmark-platform/platform-app/src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f services/benchmark-platform/platform-app/pom.xml package -DskipTests
 

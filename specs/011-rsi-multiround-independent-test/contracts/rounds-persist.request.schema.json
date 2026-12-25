@@ -1,0 +1,120 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.rounds-persist.request",
+  "title": "POST /internal/v1/rsi/experiments/{id}/rounds/persist request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "roundNo",
+    "parentVersion",
+    "candidateVersion",
+    "candidateDiff",
+    "selectorReason",
+    "selectorReasonCode",
+    "status",
+    "accepted"
+  ],
+  "properties": {
+    "roundNo": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "1..budget.maxRounds；no-change/被拒轮也占轮次号"
+    },
+    "parentVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "candidateVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "NO_CHANGE 时等于 parentVersion；GUARD_REJECTED 为被拒候选标签"
+    },
+    "candidateDiff": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "path",
+          "change",
+          "beforeSha256",
+          "afterSha256",
+          "beforeBytes",
+          "afterBytes"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "modify",
+              "create",
+              "add",
+              "delete"
+            ]
+          },
+          "beforeSha256": {
+            "type": "string"
+          },
+          "afterSha256": {
+            "type": "string"
+          },
+          "beforeBytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "afterBytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "summary": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "selectorReason": {
+      "type": "string",
+      "minLength": 2,
+      "description": "规范紧凑 JSON 字符串；解析后必须是对象且含布尔 accepted，与 body.accepted 一致"
+    },
+    "selectorReasonCode": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "必须等于 selectorReason 解析后的 reasonCode"
+    },
+    "status": {
+      "const": "COMPLETED"
+    },
+    "memoryVersion": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 64
+    },
+    "reflectionVersion": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 64
+    },
+    "summary": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "JSON 文本对象 { proposeCallId, proposerRevisionRef, memoryVersion, reflectionVersion, optimizerModel }"
+    },
+    "accepted": {
+      "type": "boolean"
+    }
+  }
+}

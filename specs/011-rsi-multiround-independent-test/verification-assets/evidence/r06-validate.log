@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "recipeId": "paper-agent-wikiskill-validate",
+  "applicationPlugin": "application.harness",
+  "policyId": "policy.paper-wikiskill",
+  "bundleDigest": "e7d396ba61f1335fbf1202e2fcc7d9dce2066651c25887a4d69e9412e45e79f3",
+  "workspace": "/home/shenan/github/paper-agent-benchmark/workers/rsi/.work/validate-2026-12-25T12-30-50-881Z-1MJP7p"
+}

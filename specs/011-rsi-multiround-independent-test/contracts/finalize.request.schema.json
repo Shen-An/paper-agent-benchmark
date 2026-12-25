@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.finalize.request",
+  "title": "POST /internal/v1/rsi/experiments/{id}/finalize request",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["stopReason"],
+  "properties": {
+    "incumbentCandidateRef": { "type": "string", "minLength": 1 },
+    "testH0MeasurementRef": { "type": "string", "description": "空字符串表示无" },
+    "testHtMeasurementRef": { "type": "string", "description": "空字符串表示无" },
+    "stopReason": { "type": "string", "minLength": 1, "description": "MAX_ROUNDS / STOP_AT_SCORE / ITERATION_BUDGET_RESERVE / BUDGET_HARD_CAP / PROPOSER_ERROR_STOPPED 等" },
+    "testH0RunId": { "type": "string", "description": "从 Measurement profile.platformRunId 提取；空字符串按未传处理" },
+    "testHtRunId": { "type": "string", "description": "同上" },
+    "allowFromRunning": { "type": "boolean", "description": "仅 RSI_RUNNER 补救路径可用：RUNNING 时同事务先迁 INDEPENDENT_TESTING 再收尾" }
+  }
+}

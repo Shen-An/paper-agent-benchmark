@@ -16,6 +16,10 @@ paper-agent:
   run:
     cancel-fallback-seconds: 30
     cancel-fallback-scan-ms: 5000
+  rsi:
+    token-secret: "test-rsi-token-secret-for-junit-009"
+    max-active-experiments: 1
+    cancel-fallback-seconds: 30
   redis:
     probe-enabled: false
 platform:

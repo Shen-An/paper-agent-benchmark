@@ -1,0 +1,302 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "r06.independent-test",
+  "title": "GET /api/v1/admin/rsi-experiments/{id} independentTest (live derived)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "h0",
+    "ht",
+    "hTEqualsH0",
+    "selectedRoundNo",
+    "finalCandidateVersion",
+    "testDelta",
+    "valDelta",
+    "testIncomplete",
+    "warning",
+    "cases",
+    "snapshot"
+  ],
+  "properties": {
+    "h0": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/runSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "未跑时 null"
+    },
+    "ht": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/runSummary"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "H_T=H_0 时 runId 与 h0 相同；未跑时 null"
+    },
+    "hTEqualsH0": {
+      "type": "boolean",
+      "description": "selectedRoundNo == null 时 true"
+    },
+    "selectedRoundNo": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "finalCandidateVersion": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "testDelta": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "百分点实时值；测试未完整完成时严格 null；H_T=H_0 时精确 0.0"
+    },
+    "valDelta": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "testIncomplete": {
+      "type": "boolean",
+      "description": "executionStatus == COMPLETED_INCOMPLETE_TEST 或测试未完成时 true"
+    },
+    "warning": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "testIncomplete 时固定含「独立测试验证未完成」"
+    },
+    "cases": {
+      "type": "array",
+      "description": "h0/ht 均有结果行时按 benchmarkCaseId 对齐；不返回回答全文",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "benchmarkCaseId",
+          "caseKey",
+          "h0Verdict",
+          "htVerdict",
+          "change"
+        ],
+        "properties": {
+          "benchmarkCaseId": {
+            "type": "string"
+          },
+          "caseKey": {
+            "type": "string"
+          },
+          "h0Verdict": {
+            "type": "string",
+            "enum": [
+              "PASSED",
+              "FAILED",
+              "PENDING_REVIEW",
+              "INFRA_ERROR",
+              "NOT_RUN"
+            ]
+          },
+          "htVerdict": {
+            "type": "string",
+            "enum": [
+              "PASSED",
+              "FAILED",
+              "PENDING_REVIEW",
+              "INFRA_ERROR",
+              "NOT_RUN"
+            ]
+          },
+          "change": {
+            "type": "string",
+            "enum": [
+              "improved",
+              "regressed",
+              "unchanged"
+            ]
+          }
+        }
+      }
+    },
+    "snapshot": {
+      "anyOf": [
+        {
+          "$ref": "#/definitions/summaryResult"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "summary.result 审计快照，页面不用于展示数值"
+    }
+  },
+  "definitions": {
+    "runSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runId",
+        "status",
+        "passRate",
+        "coverageRate",
+        "outcomeCounts",
+        "modelDeploymentId",
+        "corpusRev",
+        "evaluatorVersion"
+      ],
+      "properties": {
+        "runId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "passRate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "coverageRate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "outcomeCounts": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "PASSED",
+            "FAILED",
+            "PENDING_REVIEW",
+            "INFRA_ERROR",
+            "NOT_RUN"
+          ],
+          "properties": {
+            "PASSED": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "FAILED": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "PENDING_REVIEW": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "INFRA_ERROR": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "NOT_RUN": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "modelDeploymentId": {
+          "type": "string"
+        },
+        "corpusRev": {
+          "type": "string"
+        },
+        "evaluatorVersion": {
+          "type": "string"
+        }
+      }
+    },
+    "summaryResult": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stopReason",
+        "selectedRoundNo",
+        "finalCandidateVersion",
+        "hTEqualsH0",
+        "valDelta",
+        "testDelta",
+        "testH0RunId",
+        "testHtRunId",
+        "testIncomplete",
+        "warning",
+        "finalizedAt"
+      ],
+      "properties": {
+        "stopReason": {
+          "type": "string"
+        },
+        "selectedRoundNo": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "finalCandidateVersion": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hTEqualsH0": {
+          "type": "boolean"
+        },
+        "valDelta": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "百分点，2 位小数"
+        },
+        "testDelta": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "百分点；测试未完整完成时严格 null"
+        },
+        "testH0RunId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "testHtRunId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "testIncomplete": {
+          "type": "boolean"
+        },
+        "warning": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "testIncomplete 时包含「独立测试验证未完成」"
+        },
+        "finalizedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  }
+}

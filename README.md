@@ -2,7 +2,7 @@
 
 Paper Agent Benchmark 是一个 **给 Agent 出题、找出缺陷、自动提出改动，再用评测决定是否采用新版本** 的平台。首个被测对象是运行在 DeepSeek Harness（DSH）上的论文 Agent。它能辅助读论文、核对引用、整理资料和写草稿，这些任务也提供了判断 Agent 有没有进步的具体场景。
 
-**项目状态**　已有 Spring Boot 平台骨架、DSH 插件预览、ARSI 接入骨架和本机知识库。下面描述的是首期目标，完整评测与 RSI 闭环仍待实现和联调。[骨架与本地验证](workers/rsi/README.md)
+**项目状态**　Spring Boot 平台、DSH 维护台插件、Docker 沙箱评测链与 ARSI RSI 执行器已打通：R04（009）三集与证据隔离、R05（010）候选评测接入已验收；R06（011）多轮循环、`rsi-runner` 与独立测试对照已通过真实栈多轮 E2E（9/9）、DSH Web 浏览器 E2E（16/16）、UC-05 两轮真实 Memory/Reflection 全开与零泄漏哨兵审计（18/18，`AC-M6-03` 以工具调用桩代替真实 LLM 优化器）及 UC-04 A/C、UC-06 E 真实栈复跑（13/13）；人工采用/回退归 R21。[执行器说明](workers/rsi/README.md) · [R06 验证报告](specs/011-rsi-multiround-independent-test/verification-report.md)
 
 ## Agent 引错表格，之后会发生什么
 
@@ -10,7 +10,7 @@ Paper Agent Benchmark 是一个 **给 Agent 出题、找出缺陷、自动提出
 
 1. **从知识库出题。** 管理员审核反馈，核对论文原文，把这次失败整理成一道可复跑的题。题目记录问题、参考要点、引用位置和通过条件。首个题库来源是 TransferAttack Wiki 的固定修订。其他题也可以要求 Agent 交付阅读卡或文献对照表，再按产物要求判分。[本机知识库](wiki/README.md)
 2. **让当前版本做题。** Benchmark 用固定的语料、题目和评分规则运行 Agent，记录答案、引用、任务结果和可核查的执行证据。逐题报告会指出哪项没达标，例如表号对了，实验条件却对不上。环境故障单独记录。
-3. **根据失败改 Prompt 或 Skill。** RSI（Recursive Self-Improvement，递归自我改进）参考 ARSI 的 WikiSkill 流程。优化 Agent 在候选版本里调整论文 Agent 的行为 Prompt 或 Skill，例如在 Prompt 里要求交代缺失证据，或在引用核对 Skill 里加入“先匹配实验条件，再引用表格”。这可以调整已有工具怎么用。工具代码由团队评审和发布。[首期优化范围](openspec/changes/paper-agent-benchmark-platform/design.md#首期优化范围)
+3. **根据失败改 Prompt 或 Skill。** RSI（Recursive Self-Improvement，递归自我改进）以 ARSI 的 WikiSkill 为第一个落地方法；平台按「底座方法无关 + 策略可插拔」构造，后续可扩展 Harness²、GEPA 及第三方方法。优化 Agent 在候选版本里调整论文 Agent 的行为 Prompt 或 Skill，例如在 Prompt 里要求交代缺失证据，或在引用核对 Skill 里加入“先匹配实验条件，再引用表格”。这可以调整已有工具怎么用。工具代码由团队评审和发布。[首期优化范围](openspec/changes/paper-agent-benchmark-platform/design.md#首期优化范围)
 4. **拿固定验证集挑版本。** 每轮让当前版本和候选在同一组验证题上比较。达到改进条件的候选成为下一轮起点。持平、退化或结果不可比时，沿用当前版本。
 5. **用独立测试集验收。** 实验最后让初始基线和最终候选做另一批题，检查改进能否延伸到新问题。管理员根据逐题报告决定是否为新会话启用候选，也可以回退版本。
 
@@ -40,7 +40,7 @@ $$
 \Delta_{\mathrm{test}} = S_{\mathrm{test}}(H_T) - S_{\mathrm{test}}(H_0)
 $$
 
-以上是本项目对 ARSI WikiSkill 流程的简化表达。[ARSI WikiSkill 策略](https://github.com/ARSI-LAB/ARSI/blob/25905ecc6af69b17549a7cf0f6956fc380d621fd/src/policies/wikiskill/policy.yaml) · [项目设计](openspec/changes/paper-agent-benchmark-platform/design.md#arsi-rsi-实现与项目映射)
+以上是本项目对 ARSI WikiSkill 流程的简化表达。[ARSI WikiSkill 策略](https://github.com/ARSI-LAB/ARSI/blob/791be8e7fb9c537e9bf19796a1db289028b24141/src/policies/wikiskill/policy.yaml) · [项目设计](openspec/changes/paper-agent-benchmark-platform/design.md#arsi-rsi-实现与项目映射)
 
 ## 题目怎么判分
 
@@ -194,6 +194,7 @@ GitHub 不能内嵌交互 HTML，所以上面是静态预览、点击进入 HTML
 - [本机与云端 API、开发端口](openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md)
 - [本机知识库与语料版本](wiki/README.md)
 - [骨架启动与 ARSI 验证](workers/rsi/README.md)
+- [03 RSI 策略可插拔详细设计](docs/design/03-rsi-strategy-pluggable-detailed-design.md)
 - [DSH 子模块初始化、升级与镜像维护](vendor/README.md)
 
 ### 项目开发规范

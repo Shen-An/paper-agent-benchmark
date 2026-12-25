@@ -282,16 +282,26 @@ public class BenchmarkRunService {
 
     public Map<String, Object> list(String agentKey, String benchmarkSuiteId, String modelDeploymentId,
                                     String status, Integer limit, String cursor) {
+        return list(agentKey, benchmarkSuiteId, modelDeploymentId, status, null, limit, cursor);
+    }
+
+    public Map<String, Object> list(String agentKey, String benchmarkSuiteId, String modelDeploymentId,
+                                    String status, String runPurpose, Integer limit, String cursor) {
         int size = limit == null ? 50 : limit;
         if (size < 1 || size > 200) throw new ApiException(422, "INVALID_LIMIT", "limit 必须在 1 到 200 之间");
         String statusFilter = blank(status) ? null : status.trim();
         if (statusFilter != null && !BenchmarkRunMetrics.RUN_STATUSES.contains(statusFilter)) {
             throw new ApiException(422, "INVALID_RUN_FILTER", "status 必须为七态之一: " + statusFilter);
         }
+        String purposeFilter = blank(runPurpose) ? null : runPurpose.trim();
+        if (purposeFilter != null && !BenchmarkRunRepository.RUN_PURPOSES.contains(purposeFilter)) {
+            throw new ApiException(422, "INVALID_RUN_PURPOSE", "runPurpose 必须为 REGRESSION/RSI_TRAIN/RSI_VAL/RSI_TEST 之一");
+        }
         Cursor decoded = decodeCursor(cursor);
         sweepCancelFallbacks();
         List<RunRecord> rows = runs.listPage(agentKey, benchmarkSuiteId, modelDeploymentId, statusFilter,
-                decoded == null ? null : decoded.createdAt(), decoded == null ? null : decoded.id(), size + 1);
+                purposeFilter, decoded == null ? null : decoded.createdAt(), decoded == null ? null : decoded.id(),
+                size + 1);
         boolean hasMore = rows.size() > size;
         List<RunRecord> page = hasMore ? rows.subList(0, size) : rows;
         Map<String, Map<String, Integer>> counts = results.countByRunIds(page.stream().map(RunRecord::id).toList());
@@ -320,7 +330,7 @@ public class BenchmarkRunService {
     }
 
     @SuppressWarnings("unchecked")
-    private Map<String, Object> detailView(RunRecord row, boolean includeResults) {
+    Map<String, Object> detailView(RunRecord row, boolean includeResults) {
         Map<String, Object> manifest = parseManifest(row.frozenManifestJson());
         Map<String, Map<String, Integer>> counts = new HashMap<>();
         counts.put(row.id(), results.countByRunId(row.id()));
@@ -416,7 +426,7 @@ public class BenchmarkRunService {
     }
 
     /** Null when the corpus snapshot is present with a non-empty index.md; otherwise a reason string. */
-    private String corpusSnapshotProblem(String corpusRev) {
+    String corpusSnapshotProblem(String corpusRev) {
         if (corpusRev == null || !CORPUS_REV.matcher(corpusRev).matches()
                 || corpusRev.equals(".") || corpusRev.equals("..") || corpusRev.contains("..")) {
             return "语料修订标识非法: " + corpusRev;
@@ -439,7 +449,7 @@ public class BenchmarkRunService {
     }
 
     /** Cases ordered exactly by suite.caseIds; null when any member is missing. */
-    private List<BenchmarkCase> loadOrderedCases(BenchmarkSuite suite) {
+    List<BenchmarkCase> loadOrderedCases(BenchmarkSuite suite) {
         List<String> ids = suite.caseIds();
         if (ids == null || ids.isEmpty()) return null;
         List<BenchmarkCase> ordered = cases.findAllByIds(ids);
@@ -448,7 +458,7 @@ public class BenchmarkRunService {
         return actual.equals(ids) ? ordered : null;
     }
 
-    private static String capabilityProblem(AgentRelease release, List<BenchmarkCase> orderedCases) {
+    static String capabilityProblem(AgentRelease release, List<BenchmarkCase> orderedCases) {
         if (release.contractVersion() == null || release.contractVersion().isBlank()) {
             return "Agent 发布缺少 contractVersion";
         }
@@ -579,7 +589,14 @@ public class BenchmarkRunService {
         v.put("unpinnedWarning", unpinned);
         v.put("unpinnedWarningMessage", unpinned ? UNPINNED_WARNING_MESSAGE : null);
         v.put("status", row.status());
-        v.put("runPurpose", "REGRESSION");
+        v.put("runPurpose", row.runPurpose() == null ? "REGRESSION" : row.runPurpose());
+        v.put("rsiExperimentId", row.rsiExperimentId());
+        v.put("rsiRoundNo", row.rsiRoundNo());
+        v.put("candidateVersion", row.candidateVersion());
+        v.put("bundleDigest", text(agent.get("bundleDigest")));
+        v.put("evalImageDigest", text(agent.get("evalImageDigest")));
+        v.put("suiteId", row.suiteId());
+        v.put("evaluatorVersion", row.evaluatorVersion());
         v.put("corpusRev", row.corpusRev());
         v.put("comparisonScopeKey", text(manifest.get("comparisonScopeKey")));
         v.put("evaluatorVersionId", row.evaluatorVersion());
@@ -701,6 +718,10 @@ public class BenchmarkRunService {
         }
         RunRecord source = runs.findById(id);
         if (source == null) throw new ApiException(404, "BENCHMARK_RUN_NOT_FOUND", "评测运行不存在: " + id);
+        if (!"REGRESSION".equals(source.runPurpose()) || source.rsiExperimentId() != null) {
+            throw new ApiException(422, "AGENT_SUITE_INCOMPATIBLE",
+                    "RSI 运行不可通过公开复跑接口复制，请走 POST /internal/v1/rsi/runs");
+        }
         Map<String, Object> manifest = parseManifest(source.frozenManifestJson());
         Map<String, Object> model = subMap(manifest, "model");
         Map<String, Object> agent = subMap(manifest, "agent");
@@ -880,11 +901,12 @@ public class BenchmarkRunService {
         if (leaseSeconds < 10 || leaseSeconds > 300) {
             throw new ApiException(422, "INVALID_CLAIM_REQUEST", "leaseSeconds 必须在 10 到 300 之间");
         }
+        List<String> claimPurposes = normalizeClaimPurposes(req.claimPurposes());
         TransactionTemplate tx = new TransactionTemplate(txManager);
         RuntimeException lastConflict = null;
         for (int attemptNo = 0; attemptNo < 3; attemptNo++) {
             try {
-                return tx.execute(status -> doClaimInTransaction(req, maxRuns, leaseSeconds));
+                return tx.execute(status -> doClaimInTransaction(req, maxRuns, leaseSeconds, claimPurposes));
             } catch (org.springframework.dao.ConcurrencyFailureException ex) {
                 lastConflict = ex; // deadlock victim or lock-wait timeout -> rollback complete, retry cleanly
             }
@@ -892,13 +914,31 @@ public class BenchmarkRunService {
         throw new ApiException(409, "CLAIM_CONTENTION_RETRY", "领取运行存在并发争用，请稍后重试（" + (lastConflict != null ? lastConflict.getClass().getSimpleName() : "") + "）");
     }
 
-    private RunSummary.ClaimResponse doClaimInTransaction(RunSummary.ClaimRequest req, int maxRuns, int leaseSeconds) {
+    /** null -> REGRESSION; [] or unknown/blank entries -> 422 INVALID_RUN_PURPOSE; dedupe preserving order. */
+    static List<String> normalizeClaimPurposes(List<String> raw) {
+        if (raw == null) return List.of("REGRESSION");
+        if (raw.isEmpty()) {
+            throw new ApiException(422, "INVALID_RUN_PURPOSE", "claimPurposes 不能为空数组（不表示领取全部）");
+        }
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        for (String value : raw) {
+            if (value == null || value.isBlank() || !BenchmarkRunRepository.RUN_PURPOSES.contains(value.trim())) {
+                throw new ApiException(422, "INVALID_RUN_PURPOSE",
+                        "claimPurposes 仅允许 REGRESSION/RSI_TRAIN/RSI_VAL/RSI_TEST: " + value);
+            }
+            out.add(value.trim());
+        }
+        return List.copyOf(out);
+    }
+
+    private RunSummary.ClaimResponse doClaimInTransaction(RunSummary.ClaimRequest req, int maxRuns,
+                                                          int leaseSeconds, List<String> claimPurposes) {
         String workerId = req.workerId().trim();
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         Instant leaseUntil = now.plusSeconds(leaseSeconds);
 
-        List<String> exhaustedIds = runs.findExhaustedCandidateIds(now, maxAttempts, 100);
-        List<String> candidateIds = runs.findClaimCandidateIds(now, maxAttempts, maxRuns);
+        List<String> exhaustedIds = runs.findExhaustedCandidateIds(now, maxAttempts, 100, claimPurposes);
+        List<String> candidateIds = runs.findClaimCandidateIds(now, maxAttempts, maxRuns, claimPurposes);
         java.util.Set<String> allIds = new java.util.TreeSet<>();
         allIds.addAll(exhaustedIds);
         allIds.addAll(candidateIds);
@@ -907,10 +947,11 @@ public class BenchmarkRunService {
 
         for (String id : exhaustedIds) {
             RunRecord row = locked.get(id);
-            if (row == null || !"RUNNING".equals(row.status())
+            if (row == null || !claimPurposes.contains(row.runPurpose())
+                    || !"RUNNING".equals(row.status())
                     || row.leaseExpiresAt() == null || !row.leaseExpiresAt().isBefore(now)
                     || row.attempt() < maxAttempts) {
-                continue; // state changed since candidate scan -> skip safely
+                continue; // state/purpose changed since candidate scan -> skip safely
             }
             results.markRemainingNotRunAsInfra(row.id(), "WORKER_LEASE_TIMEOUT_MAX_ATTEMPTS",
                     "WORKER_LEASE_TIMEOUT_MAX_ATTEMPTS: 租约过期且已达到最大尝试次数 " + maxAttempts, now);
@@ -922,7 +963,7 @@ public class BenchmarkRunService {
         for (String id : candidateIds) {
             if (items.size() >= maxRuns) break;
             RunRecord row = locked.get(id);
-            if (row == null) continue;
+            if (row == null || !claimPurposes.contains(row.runPurpose())) continue;
             boolean stillClaimable = "QUEUED".equals(row.status())
                     || ("RUNNING".equals(row.status()) && row.leaseExpiresAt() != null
                         && row.leaseExpiresAt().isBefore(now) && row.attempt() < maxAttempts);
@@ -930,7 +971,8 @@ public class BenchmarkRunService {
             boolean firstClaim = "QUEUED".equals(row.status());
             long epoch = firstClaim ? row.epoch() : row.epoch() + 1;
             int attempt = row.attempt() + 1;
-            runs.markClaimed(row.id(), workerId, epoch, attempt, now, leaseUntil);
+            int claimed = runs.markClaimed(row.id(), workerId, epoch, attempt, now, leaseUntil, claimPurposes);
+            if (claimed != 1) continue; // purpose/state guard rejected the update
             Map<String, Object> manifest = parseManifest(row.frozenManifestJson());
             List<String> order = manifestCaseIds(manifest);
             Map<String, RunCaseRow> byCase = new LinkedHashMap<>();

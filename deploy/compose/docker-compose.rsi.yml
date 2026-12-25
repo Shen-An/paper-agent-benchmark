@@ -1,0 +1,39 @@
+# R06 / 011: rsi-runner supervisor overlay.
+# Prerequisites:
+#   node workers/rsi/runner/prepare-baseline-bundle.mjs
+#   docker compose -p paper-agent-bench --env-file deploy/compose/.env \
+#     -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.local.yml \
+#     -f deploy/compose/docker-compose.eval.yml -f deploy/compose/docker-compose.rsi.yml \
+#     up -d --build rsi-runner
+services:
+  rsi-runner:
+    build:
+      context: ${RSI_RUNNER_BUILD_CONTEXT:-../../workers/rsi}
+      dockerfile: Dockerfile
+    image: paper-agent-bench/rsi-runner:0.1.0-SNAPSHOT
+    restart: unless-stopped
+    depends_on:
+      platform-app:
+        condition: service_healthy
+    environment:
+      PAPER_AGENT_PLATFORM_URL: "http://platform-app:8080"
+      PAPER_AGENT_RSI_TOKEN_SECRET: "${PAPER_AGENT_RSI_TOKEN_SECRET:?PAPER_AGENT_RSI_TOKEN_SECRET required}"
+      OPTIMIZER_MODEL: "${OPTIMIZER_MODEL:-local-optimizer-stub}"
+      OPTIMIZER_ENDPOINT: "${OPTIMIZER_ENDPOINT:-http://model-stub:18099/v1}"
+      OPTIMIZER_API_KEY: "${OPTIMIZER_API_KEY:-local-dev-optimizer-key}"
+      RSI_RUNNER_POLL_INTERVAL_MS: "${RSI_RUNNER_POLL_INTERVAL_MS:-5000}"
+      RSI_RUNNER_CONCURRENCY: "${RSI_RUNNER_CONCURRENCY:-1}"
+      RSI_WORK_ROOT: "/var/lib/paper-rsi/work"
+      RSI_BASELINE_SEED_DIR: "/opt/paper-rsi/baseline-seed"
+    volumes:
+      - "rsi-runner-work:/var/lib/paper-rsi/work"
+    networks:
+      - platform-net
+    mem_limit: 1g
+
+networks:
+  platform-net:
+    name: paper-agent-platform-net
+
+volumes:
+  rsi-runner-work:

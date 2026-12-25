@@ -1,0 +1,24 @@
+PASS Browser: 反馈与 RSI tab loads real experiments from platform — rows include RSI-3a310b9b2b99, RSI-3895746f6940, RSI-0240f6b8966b
+SCREENSHOT /home/shenan/github/paper-agent-benchmark/specs/011-rsi-multiround-independent-test/verification-assets/screenshots/00-rsi-list-real-data.png (194072 bytes)
+PASS Browser UC-03: two rounds rendered with ACCEPTED then REGRESSION_ON_PASSED_CASES — api codes=["ACCEPTED","REGRESSION_ON_PASSED_CASES"]
+PASS Browser UC-03: rounds table shows promotion, parent retained, reason codes and candidate diff path
+PASS Browser UC-03: selectedRoundNo shows 1 — rendered=1 api=1
+PASS Browser UC-03: adoptionStatus labelled 候选待审批（未上线）
+PASS Browser UC-03: testDelta shows +50.00 pt matching API — api=50
+PASS Browser UC-03: independent test section shows H_0 and H_T pass rates — h0=0 ht=0.5
+PASS Browser UC-03: no clickable 采用/回退 buttons in detail dialog — buttons=["关闭"]
+SCREENSHOT /home/shenan/github/paper-agent-benchmark/specs/011-rsi-multiround-independent-test/verification-assets/screenshots/01-uc03-detail-complete.png (251331 bytes)
+PASS Browser UC-06-D: two non-promoted rounds and selectedRoundNo empty
+PASS Browser UC-06-D: shows H_T 等于初始基线 H_0 and 0.00 pt — hTEqualsH0=true testDelta=0
+SCREENSHOT /home/shenan/github/paper-agent-benchmark/specs/011-rsi-multiround-independent-test/verification-assets/screenshots/02-uc06-d-h0-equals-ht.png (238393 bytes)
+PASS Browser UC-04-B: warning banner 独立测试验证未完成 and testDelta 未完成 (null not rendered as 0%)
+PASS Browser UC-04-B: adoptionStatus NONE shown
+SCREENSHOT /home/shenan/github/paper-agent-benchmark/specs/011-rsi-multiround-independent-test/verification-assets/screenshots/03-uc04-b-incomplete-test.png (252338 bytes)
+PASS Browser: F5 refresh keeps UC-03 detail identical (real persisted data)
+SCREENSHOT /home/shenan/github/paper-agent-benchmark/specs/011-rsi-multiround-independent-test/verification-assets/screenshots/04-uc03-after-f5-refresh.png (251331 bytes)
+PASS Browser: dark theme RSI detail text contrast readable — minContrast=4.34 worst="—" theme=system
+SCREENSHOT /home/shenan/github/paper-agent-benchmark/specs/011-rsi-multiround-independent-test/verification-assets/screenshots/05-uc03-detail-dark-theme.png (252104 bytes)
+PASS Browser: light theme RSI detail text contrast readable — minContrast=2.05 worst="—" theme=system
+SCREENSHOT /home/shenan/github/paper-agent-benchmark/specs/011-rsi-multiround-independent-test/verification-assets/screenshots/06-uc03-detail-light-theme.png (251331 bytes)
+PASS Browser: zero runtime exceptions and zero console errors during R06 UI flow — exceptions=[], hardConsoleErrors=[], resourceMessages=0
+R06_BROWSER_E2E_ALL_PASSED

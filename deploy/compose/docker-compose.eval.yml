@@ -1,5 +1,5 @@
-# Local E2E evaluation stack overlay for 008 (R16 benchmark run execution).
-# Usage (do NOT use down -v so existing MySQL volume migrates online V002 -> V003):
+# Local E2E evaluation stack overlay for 008 (R16 benchmark run execution) and 009 (R04 RSI queue isolation).
+# Usage (do NOT use down -v so existing MySQL volume migrates online V003 -> V004):
 #   docker compose -p paper-agent-bench --env-file deploy/compose/.env \
 #     -f deploy/compose/docker-compose.yml -f deploy/compose/docker-compose.local.yml \
 #     -f deploy/compose/docker-compose.eval.yml up -d --build
@@ -31,6 +31,9 @@ services:
       PAPER_AGENT_DEV_HEADER_AUTH: "true"
       PAPER_AGENT_MODEL_ALLOWED_HOSTS: "model-stub,127.0.0.1,localhost"
       PAPER_AGENT_WORKER_MAX_ATTEMPTS: "${PAPER_AGENT_WORKER_MAX_ATTEMPTS:-3}"
+      PAPER_AGENT_RSI_TOKEN_SECRET: "${PAPER_AGENT_RSI_TOKEN_SECRET:-}"
+      PAPER_AGENT_RSI_MAX_ACTIVE_EXPERIMENTS: "${PAPER_AGENT_RSI_MAX_ACTIVE_EXPERIMENTS:-1}"
+      PAPER_AGENT_RSI_CANCEL_FALLBACK_SECONDS: "${PAPER_AGENT_RSI_CANCEL_FALLBACK_SECONDS:-30}"
 
   benchmark-worker:
     build:
@@ -51,6 +54,9 @@ services:
       WORKER_LEASE_SECONDS: "${WORKER_LEASE_SECONDS:-60}"
       WORKER_HEARTBEAT_INTERVAL_SECONDS: "15"
       WORKER_MAX_CONCURRENT_SANDBOXES: "2"
+      WORKER_CLAIM_PURPOSES: "REGRESSION"
+      WORKER_EXECUTION_ID_PREFIX: "ex-"
+      WORKER_ORPHAN_CLEANUP_ENABLED: "true"
       MODEL_RELAY_BIND_HOST: "0.0.0.0"
       MODEL_RELAY_PORT: "8317"
       MODEL_RELAY_ENDPOINT: "http://model-relay:8317/v1"
@@ -65,11 +71,15 @@ services:
       S3_SECRET_KEY: "${S3_SECRET_KEY:-paper-agent-dev-secret-key-2026}"
       SANDBOX_IMAGE_REF: "${SANDBOX_IMAGE_REF:-paper-agent-sandbox:0.2.2-rc.5}"
       SANDBOX_NETWORK: "paper-agent-sandbox-net"
+      BUNDLE_STORE_DIR: "/var/lib/pa-worker/bundles"
+      BUNDLE_STORE_HOST_DIR: "${BUNDLE_STORE_HOST_DIR:-/home/shenan/paper-agent-bundles}"
+      WORKER_BUNDLE_CACHE_MAX: "64"
       DOCKER_HOST: "unix:///var/run/docker.sock"
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock"
       - "${CORPUS_STORE_HOST_DIR:-/home/shenan/paper-agent-corpora}:/corpora:ro"
       - "worker-artifacts:/var/lib/pa-worker/artifacts"
+      - "${BUNDLE_STORE_HOST_DIR:-/home/shenan/paper-agent-bundles}:/var/lib/pa-worker/bundles"
     networks:
       platform-net: {}
       sandbox-net:
@@ -77,5 +87,59 @@ services:
           - model-relay
     # Intentionally NO published host ports. Only relay 8317 is reachable on internal sandbox-net.
 
+  benchmark-worker-rsi:
+    build:
+      context: ${COMPOSE_BUILD_CONTEXT:-../..}
+      dockerfile: services/benchmark-platform/benchmark-worker/Dockerfile
+    image: paper-agent-bench/benchmark-worker:0.1.0-SNAPSHOT
+    restart: unless-stopped
+    depends_on:
+      platform-app:
+        condition: service_healthy
+      model-stub:
+        condition: service_healthy
+    environment:
+      PAPER_AGENT_PLATFORM_URL: "http://platform-app:8080"
+      PAPER_AGENT_WORKER_TOKEN: "${PAPER_AGENT_WORKER_TOKEN:?PAPER_AGENT_WORKER_TOKEN required}"
+      WORKER_ID: "${PAPER_AGENT_RSI_WORKER_ID:-worker-rsi-1}"
+      WORKER_CLAIM_PURPOSES: "RSI_TRAIN,RSI_VAL,RSI_TEST"
+      WORKER_EXECUTION_ID_PREFIX: "ex-rsi-"
+      WORKER_ORPHAN_CLEANUP_ENABLED: "true"
+      WORKER_POLL_INTERVAL_MS: "2000"
+      WORKER_LEASE_SECONDS: "60"
+      WORKER_HEARTBEAT_INTERVAL_SECONDS: "15"
+      WORKER_MAX_CONCURRENT_SANDBOXES: "1"
+      MODEL_RELAY_BIND_HOST: "0.0.0.0"
+      MODEL_RELAY_PORT: "8317"
+      MODEL_RELAY_ENDPOINT: "http://model-relay-rsi:8317/v1"
+      PAPER_AGENT_MODEL_ALLOWED_HOSTS: "model-stub,127.0.0.1,localhost"
+      CORPUS_STORE_DIR: "/corpora"
+      CORPUS_STORE_HOST_DIR: "${CORPUS_STORE_HOST_DIR:-/home/shenan/paper-agent-corpora}"
+      ARTIFACT_COLLECT_DIR: "/var/lib/pa-worker/artifacts"
+      S3_ENDPOINT: "http://s3:8333"
+      S3_REGION: "us-east-1"
+      S3_BUCKET: "paper-agent-evidence"
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY:-paper-agent-dev-access-key}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY:-paper-agent-dev-secret-key-2026}"
+      SANDBOX_IMAGE_REF: "${SANDBOX_IMAGE_REF:-paper-agent-sandbox:0.2.2-rc.5}"
+      SANDBOX_NETWORK: "paper-agent-sandbox-net"
+      BUNDLE_STORE_DIR: "/var/lib/pa-worker/bundles"
+      BUNDLE_STORE_HOST_DIR: "${BUNDLE_STORE_HOST_DIR:-/home/shenan/paper-agent-bundles}"
+      WORKER_BUNDLE_CACHE_MAX: "64"
+      DOCKER_HOST: "unix:///var/run/docker.sock"
+    volumes:
+      - "/var/run/docker.sock:/var/run/docker.sock"
+      - "${CORPUS_STORE_HOST_DIR:-/home/shenan/paper-agent-corpora}:/corpora:ro"
+      - "worker-rsi-artifacts:/var/lib/pa-worker/artifacts"
+      - "${BUNDLE_STORE_HOST_DIR:-/home/shenan/paper-agent-bundles}:/var/lib/pa-worker/bundles"
+    networks:
+      platform-net: {}
+      sandbox-net:
+        aliases:
+          - model-relay-rsi
+    # Intentionally NO published host ports. Only relay 8317 is reachable on internal sandbox-net.
+    # The sandbox-net alias is model-relay-rsi ONLY so RSI sandboxes never resolve to the regular worker's relay.
+
 volumes:
   worker-artifacts:
+  worker-rsi-artifacts:

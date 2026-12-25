@@ -1,6 +1,9 @@
 package org.paperagent.sandbox;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Result of one sandbox execution. Lists are immutable copies.
@@ -31,6 +34,10 @@ import java.util.List;
  * @param archiveDir        local archive directory ({@code artifactCollectDir/<executionId>})
  * @param errorCode         error code for START_FAILED (null otherwise)
  * @param errorMessage      diagnostic message for START_FAILED (null otherwise)
+ * @param bundleAttribution bundle mount/attribution evidence (never null): {@code bundleDigest},
+ *                          {@code evalImageDigest}, {@code bundleMountMode} ({@code baked} or
+ *                          {@code bind-readonly}), {@code paperBehaviorSha256}, {@code indexJsSha256}
+ *                          and {@code containerPaperBehaviorSha256}
  */
 public record SandboxExecutionResult(
         String executionId,
@@ -58,8 +65,53 @@ public record SandboxExecutionResult(
         boolean volumeRemoved,
         String archiveDir,
         String errorCode,
-        String errorMessage
+        String errorMessage,
+        Map<String, Object> bundleAttribution
 ) {
+    public SandboxExecutionResult {
+        bundleAttribution = bundleAttribution == null
+                ? Map.of()
+                : Collections.unmodifiableMap(new LinkedHashMap<>(bundleAttribution));
+    }
+
+    /**
+     * Backward-compatible constructor for callers compiled against the pre-R05 26-field shape.
+     * {@code bundleAttribution} defaults to an empty map.
+     */
+    public SandboxExecutionResult(
+            String executionId,
+            long epoch,
+            SandboxStatus status,
+            Integer exitCode,
+            long durationMs,
+            String answerText,
+            String stdout,
+            String stderr,
+            List<SandboxArtifact> artifacts,
+            String dshVersion,
+            String imageDigest,
+            String bundleDigest,
+            String corpusRev,
+            String modelDeploymentId,
+            String sessionId,
+            boolean skillToolCalled,
+            List<String> skillsLoaded,
+            List<SandboxToolCall> toolCalls,
+            boolean oomKilled,
+            boolean timedOut,
+            boolean cancelled,
+            boolean containerRemoved,
+            boolean volumeRemoved,
+            String archiveDir,
+            String errorCode,
+            String errorMessage
+    ) {
+        this(executionId, epoch, status, exitCode, durationMs, answerText, stdout, stderr, artifacts, dshVersion,
+                imageDigest, bundleDigest, corpusRev, modelDeploymentId, sessionId, skillToolCalled, skillsLoaded,
+                toolCalls, oomKilled, timedOut, cancelled, containerRemoved, volumeRemoved, archiveDir,
+                errorCode, errorMessage, Map.of());
+    }
+
     /** True only for {@link SandboxStatus#SUCCEEDED}. */
     public boolean isCompletedNormally() {
         return status == SandboxStatus.SUCCEEDED;
