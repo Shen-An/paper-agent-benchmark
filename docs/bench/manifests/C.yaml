@@ -1,0 +1,41 @@
+# C 集（引用核验）评测集清单
+# 生成: node scripts/build_c_cases.js
+suiteId: C
+corpusRevision: fa008af2e4d0ed9961fd573883426a4a8b62e766
+caseCount: 60
+subtypes:
+  C1: 15
+  C2: 15
+  C3: 10
+  C4: 10
+  C5: 10
+usage:
+  train: 36
+  val: 12
+  test: 12
+verdicts:
+  supported: 15
+  not_supported: 39
+  abstain: 6
+retrieval:
+  tool: mcp-memory-search
+  snapshotScoped: true
+allowedExternalBib: []
+gateVersion: 1
+judge:
+  model: "<固定模型与版本，待锁定>"
+  temperature: 0
+  repeats: 3
+  trim: max
+computeDefaults:
+  gpuCount: 0
+  maxVramMb: 6144
+  cpu: 4
+  memoryMb: 8192
+  wallClockSec: 300
+gate:
+  minCaseCount: 60
+  maxPendingReviewRatio: 0.15
+  requireUsageCoverage: [train, val, test]
+  requireAbstainRatio: [0.10, 0.15]
+  abstainRatio: 0.1000

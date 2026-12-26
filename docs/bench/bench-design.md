@@ -985,7 +985,25 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 | 7  | I 诊断轨     | 40 | 五个视角各 8 题                 | 素材最散               |
 | 8  | I-T 时间外推轨 | 24 | 6 档 cutoff 快照 + 后发论文机制表 | 年份表已核对完（26/28），按 T1→T6 出 |
 
-先做 C 集：50 题可脚本生成，gate 判定零歧义。跑通后再把同一套 gate 执行器用于 W、I 诊断轨。
+先做 C 集：60 题按子类批量生成，gate 判定零歧义。跑通后再把同一套 gate 执行器用于 W、I 诊断轨。
+
+**C 集已落盘**（60 题，语料修订 `fa008af2`）：题目在 [cases/C.jsonl](cases/C.jsonl)，评测集清单在 [manifests/C.yaml](manifests/C.yaml)，论文索引在 [paper-index.yaml](paper-index.yaml)（28 篇的标题 / arXiv 编号 / DOI / 年份，是 G4 与 C5 的唯一核验依据）。实际构成：
+
+| 子类 | 题量 | 构成 |
+| --- | --- | --- |
+| C1 定位核验 | 15 | 6 成立 + 3 引用有效性（把待核/未报告当定论）+ 3 证据性质（把局限或单一代理当实验证明）+ 3 应弃权（材料未报告） |
+| C2 数值核验 | 15 | 9 成立 + 3 内容歪曲（数值被改）+ 3 条件错配（T=10/20、默认档、每步反传数） |
+| C3 条件完整性 | 10 | 10 范围外推（结论对但缺 ε/T/代理/口径） |
+| C4 幽灵引用 | 10 | 7 归属错误（跨论文张冠李戴）+ 3 库外引用应弃权（AutoAttack / Mixup / RandAugment 不在索引） |
+| C5 参考文献 | 10 | 5 伪造 arXiv 编号 + 5 编号真实但标题错配 |
+
+合计 supported 15 / not_supported 39 / abstain 6（弃权 10%），usage 切 train 36 / val 12 / test 12。生成脚本 [scripts/build_c_cases.js](scripts/build_c_cases.js)（题目定义在 `scripts/c-defs/`），自检脚本 [scripts/check_c_cases.js](scripts/check_c_cases.js) 校验结构、锚点路径与关键词、gate 参数与语料一致、verdict/errorCode 一致、bib 索引可核验、用途覆盖与弃权比例；当前 60 题全通过：
+
+```bash
+node scripts/check_c_cases.js cases/C.jsonl --corpus <28 篇语料检出目录>
+```
+
+注意：C 集数据集的语料修订是 `fa008af2`（28 篇），而仓库 `wiki/sources.json` 目前仍固定 `706a2d47`（5 篇），冻结前需把平台语料快照对齐到 28 篇版本，见 §10 第 11 条。
 
 I-T 轨的前置年份表已完成，剩下的出题工作量集中在两处：**做 6 个隔离快照**（按 §3.4 的 T1–T6 切分，每档一个 manifest），以及**写 24 题的 `targetMechanisms`**。机制描述按档分批写更稳——先写 T1 的 Admix 与 FIA 两题，用 §3.4 的完整样例做模板，自检通过后按同一格式扩到其余档位。
 
@@ -1005,3 +1023,4 @@ T1 档 4 题已落盘为 [it-cases-t1.jsonl](it-cases-t1.jsonl)：IT-0001（Admi
 8. **参考要点 `expectedPoints` 的人工成本**：28 篇 × 8 节 = 224 个要点集。建议首批只做 8 篇论文，覆盖 W 集 40 题中的 16 题，其余题用 gate 判不靠要点。
 9. **gate 实现的归属**：gate 执行器在 bench 侧独立实现，不 import 任何 skill 的代码。若后续需要跟知识库的校验器对齐，只对齐"事实来源"（同一份冻结语料、同一个论文索引），不对齐"规则实现"。
 10. **时间衰减系数要校准**：λ=0.5、下限 0.05 是初始口径，不是实测结论。用 T1 的 4 题做标定——分别构造"只命中 2025 机制""命中 2021 主目标一半""两者都命中"三种产物，确认 Δ=6 的得分足够低（不与主目标命中混淆）又明确大于 0；若 Agent 稳定只写远期目标，说明 decay 太陡，要调 λ 而不是改题。
+11. **语料修订要对齐**：C 集按 28 篇语料修订 `fa008af2` 出题（`paper-index.yaml` 与全部用例的 `corpus.revision` 都是它），而仓库 `wiki/sources.json` 仍固定 `706a2d47`（只含 5 篇论文，平台代码与部署脚本多处引用该常量）。冻结评测集前二选一：把平台语料快照与 `sources.json` 升到 `fa008af2`（并同步部署脚本与测试常量），或把 C 集重建到 `706a2d47` 的快照上（但那样只有 5 篇论文，28 篇题库无法成立）。建议前者。
