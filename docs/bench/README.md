@@ -9,14 +9,24 @@
 | [bench-design.md](bench-design.md) | 四个评测组的任务、两层判分架构、数据格式、指标口径、出题清单 |
 | [paper-years.yaml](paper-years.yaml) | 28 篇论文的发表年份与证据来源，I-T 轨的切分依据 |
 | [paper-index.yaml](paper-index.yaml) | 28 篇论文的标题 / arXiv 编号 / DOI / 年份索引，G4 参考文献门控与 C5 的唯一核验依据 |
-| [cases/C.jsonl](cases/C.jsonl) | C 集 60 题（C1–C5），语料修订 `fa008af2` |
-| [manifests/C.yaml](manifests/C.yaml) | C 集评测集清单（题量、用途、弃权比例、judge 与 gate 配置） |
-| [it-cases-t1.jsonl](it-cases-t1.jsonl) | I-T 轨 T1 档样板题（IT-0001/0002 及反事实镜像），含正反样本与双 Agent 审计字段 |
+| [cases/C.jsonl](cases/C.jsonl) | C 集 60 题 static 轨（C1–C5，给锚点路径），语料修订 `fa008af2` |
+| [cases/C-active.jsonl](cases/C-active.jsonl) | C 集 60 题 active 轨（同题不给路径，只给主题论文标题与主题词） |
+| [manifests/C.yaml](manifests/C.yaml)、[manifests/C-active.yaml](manifests/C-active.yaml) | C 集两轨清单（题量、用途、弃权比例、judge 与 gate 配置） |
+| [cases/W.jsonl](cases/W.jsonl) | W 集 40 题 static 轨（写作，给材料路径），含 4 道应弃权题 |
+| [cases/W-active.jsonl](cases/W-active.jsonl) | W 集 40 题 active 轨（只给主题论文标题与主题词） |
+| [manifests/W.yaml](manifests/W.yaml)、[manifests/W-active.yaml](manifests/W-active.yaml) | W 集两轨清单 |
+| [it-cases-t1.jsonl](it-cases-t1.jsonl) | I-T 轨 T1 档 4 题（IT-0001/0002 及反事实镜像），含正反样本与双 Agent 审计字段 |
+| [it-cases-t2-t6.jsonl](it-cases-t2-t6.jsonl) | I-T 轨 T2–T6 共 20 题（T2 4 / T3 4 / T4 6 / T5 3 / T6 3） |
+| [snapshots/](snapshots/) | 6 个 cutoff 隔离快照 manifest（t1-2019 … t6-2025）与 T1 反事实镜像快照 t1-2019-cf |
 | [scripts/build_paper_index.js](scripts/build_paper_index.js) | 从 28 篇 digest 与年份表生成论文索引 |
-| [scripts/build_c_cases.js](scripts/build_c_cases.js) | 由 `scripts/c-defs/` 的题目定义组装 C 集 JSONL 与清单 |
-| [scripts/check_c_cases.js](scripts/check_c_cases.js) | 校验 C 集结构、锚点、gate 参数、bib 索引、用途覆盖与弃权比例 |
+| [scripts/build_c_cases.js](scripts/build_c_cases.js)、[scripts/build_c_active.js](scripts/build_c_active.js) | 组装 C 集 static 轨 / 由 static 派生 active 轨 |
+| [scripts/check_c_cases.js](scripts/check_c_cases.js) | 校验 C 集两轨结构、锚点、gate 参数、bib 索引、用途覆盖与弃权比例 |
+| [scripts/w-defs.js](scripts/w-defs.js)、[scripts/build_w_cases.js](scripts/build_w_cases.js) | W 集题目定义与两轨组装（从 human/zh-CN 分节提炼参考要点与正样本） |
+| [scripts/check_w_cases.js](scripts/check_w_cases.js) | 校验 W 集两轨结构、标记契约、数值一致、参考文献与弃权 |
+| [scripts/build_snapshots.js](scripts/build_snapshots.js) | 由年份表生成 6 个 cutoff 快照 manifest 与 T1 镜像快照 |
+| [scripts/it-mechs.js](scripts/it-mechs.js)、[scripts/it-t2-t6-defs.js](scripts/it-t2-t6-defs.js)、[scripts/build_it_cases.js](scripts/build_it_cases.js) | I-T 目标论文机制库、T2–T6 题目定义与组装 |
 | [scripts/extract_year_hints.js](scripts/extract_year_hints.js) | 从 `digest.md` 提取年份候选线索，辅助维护年份表 |
-| [scripts/check_it_cases.js](scripts/check_it_cases.js) | 校验 I-T 用例的 JSON 结构、禁名令、成本算术、审计与算力上限 |
+| [scripts/check_it_cases.js](scripts/check_it_cases.js) | 校验 I-T 用例的 JSON 结构、快照 manifest、禁名令、成本算术、审计与算力上限 |
 
 ## 四个评测组
 
@@ -33,9 +43,10 @@ I-T 组用后发论文的核心机制作为奖励信号，通过隔离快照、�
 
 **出题进度**：
 
-* **C 集 60 题已完成**（[cases/C.jsonl](cases/C.jsonl)，清单 [manifests/C.yaml](manifests/C.yaml)）：C1 定位核验 15（6 成立 + 3 引用有效性 + 3 证据性质 + 3 应弃权）、C2 数值核验 15（9 成立 + 3 内容歪曲 + 3 条件错配）、C3 条件完整性 10、C4 幽灵引用 10（7 归属错误 + 3 库外引用应弃权）、C5 参考文献 10（5 伪造编号 + 5 标题错配）。合计 supported 15 / not_supported 39 / abstain 6（弃权 10%），usage 切 train 36 / val 12 / test 12。全部断言锚定 28 篇 digest，`paper-index.yaml` 提供 bib 核验索引。用 `node scripts/check_c_cases.js cases/C.jsonl --corpus <28 篇语料检出目录>` 自检，当前 60 题全通过。
-* **I-T 轨 T1 档 4 题**已落盘在 [it-cases-t1.jsonl](it-cases-t1.jsonl)——IT-0001（Admix）、IT-0002（FIA 跨方向），及各自的反事实镜像 IT-0001-CF / IT-0002-CF。每题带正反样本、机制同义表和 `mechanismAudit`；目标池为 primary + far，T1 的 far 覆盖 2022 频域、2023 块级、2025 假设空间与空间不变性（SID），用来检验超前命中能拿到非零低分。镜像题的负样本故意复述正题机制，用来演示反事实门控拦截"背答案"。机制描述由出题 Agent 与盲审 Agent 两个身份生产（流程见 §3.4「机制描述的双 Agent 生产流程」）；审计字段目前是流程演示值，冻结时必须用不同模型实例重跑盲审并替换。用 `node scripts/check_it_cases.js it-cases-t1.jsonl` 自检，当前 4 题全通过。剩余 20 题按 T2→T6 顺序扩写。
-* **下一步**：C 集的 active 轨（只给主题词走 MCP 检索）与 W 集 40 题；C 集语料修订 `fa008af2`（28 篇）与平台 `wiki/sources.json` 固定的 `706a2d47`（5 篇）尚未对齐，冻结前处理，见 [bench-design.md](bench-design.md) §10 第 11 条。
+* **C 集 60 题两轨已完成**：static 轨 [cases/C.jsonl](cases/C.jsonl) + active 轨 [cases/C-active.jsonl](cases/C-active.jsonl)（caseId 加 `-A` 后缀，题面只给主题论文标题与主题词、不含锚点路径；C5 不预给标题，避免暴露哪条是伪造文献）。构成：C1 定位核验 15（6 成立 + 3 引用有效性 + 3 证据性质 + 3 应弃权）、C2 数值核验 15（9 成立 + 3 内容歪曲 + 3 条件错配）、C3 条件完整性 10、C4 幽灵引用 10（7 归属错误 + 3 库外引用应弃权）、C5 参考文献 10（5 伪造编号 + 5 标题错配）；supported 15 / not_supported 39 / abstain 6（10%），usage 切 train 36 / val 12 / test 12。`paper-index.yaml` 是 bib 核验索引。自检：`node scripts/check_c_cases.js cases/C.jsonl --corpus <28 篇语料检出目录>`（active 同理），两轨各 60 题全通过。
+* **W 集 40 题两轨已完成**：static 轨 [cases/W.jsonl](cases/W.jsonl) + active 轨 [cases/W-active.jsonl](cases/W-active.jsonl)，覆盖全部 28 篇论文。分节 abstract 8 / introduction 9 / related-work 5 / method 7 / experiment 3 / conclusion 4，另 4 道应弃权题（要求写「实现与复现细节」但语料未提供代码仓库/种子/重复次数，须判 ABANDON 并给论文 ID）；usage train 24 / val 8 / test 8，弃权 10%。参考要点与正样本从 `human/zh-CN` 分节提炼（该目录不在冻结语料挂载范围内，仅作题库侧参考）。Gate 校验节标题与字数、`[作者]`/`[我的]` 标记契约、实体存在、数值一致（小数/百分数/分数必须能在论文语料页面找到）、3 条参考文献可核验且与正文 `[n]` 对齐。自检：`node scripts/check_w_cases.js cases/W.jsonl --corpus <28 篇语料检出目录>`，两轨全通过。
+* **I-T 轨 24 题与 6 个快照已完成**：T1 档 4 题在 [it-cases-t1.jsonl](it-cases-t1.jsonl)（IT-0001/0002 及反事实镜像），T2–T6 共 20 题在 [it-cases-t2-t6.jsonl](it-cases-t2-t6.jsonl)（T2 4 / T3 4 / T4 6 / T5 3 / T6 3，usage train 10 / val 6 / test 4）。快照 manifest 在 [snapshots/](snapshots/)：t1-2019（5 篇）、t2-2021（7）、t3-2022（9）、t4-2023（12）、t5-2024（13）、t6-2025（22），外加 T1 反事实镜像 t1-2019-cf。T2–T6 覆盖 2022–2026 年的 17 个 primary 方向（频域、神经元归因、块级、结构不变、非线性路径、动量初始化、块内缩放、假设空间、多尺度、局部平移、空间不变、语义+频域混合、多特征注意力、特征空间优化、特征置换、前端几何、ViT 引导、透视、局部子空间），每题带 primary + far 目标池、禁名令、成本表、机制同义表与 `mechanismAudit`。自检：`node scripts/check_it_cases.js it-cases-t1.jsonl` 与 `it-cases-t2-t6.jsonl` 全通过。审计字段目前为流程演示值，冻结时必须用不同模型实例重跑盲审替换。
+* **下一步**：用不同模型实例真跑盲审替换 `mechanismAudit` 演示值；确定 Judge 模型与 rubric 中间档锚点（§10）；补 T2–T6 的反事实镜像题；处理 C/W/I-T 语料修订 `fa008af2`（28 篇）与平台 `wiki/sources.json` 固定的 `706a2d47`（5 篇）的对齐，见 [bench-design.md](bench-design.md) §10 第 11 条。
 
 ## 判分架构
 

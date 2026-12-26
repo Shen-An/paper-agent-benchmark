@@ -1,6 +1,7 @@
 # C 集（引用核验）评测集清单
 # 生成: node scripts/build_c_cases.js
 suiteId: C
+track: static
 corpusRevision: fa008af2e4d0ed9961fd573883426a4a8b62e766
 caseCount: 60
 subtypes:

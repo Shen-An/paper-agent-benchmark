@@ -66,6 +66,7 @@ fs.writeFileSync(path.join(OUT_DIR, 'C.jsonl'), lines.join('\n') + '\n', 'utf8')
 const manifest = `# C 集（引用核验）评测集清单
 # 生成: node scripts/build_c_cases.js
 suiteId: C
+track: static
 corpusRevision: ${CORPUS_REV}
 caseCount: ${defs.length}
 subtypes:

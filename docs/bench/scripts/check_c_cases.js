@@ -84,8 +84,22 @@ cases.forEach(({ line, c }) => {
     if (c[k] === undefined || c[k] === null || c[k] === '') bad(`${at} 缺字段 ${k}`);
   });
   if (c.suite !== 'C') bad(`${at} suite 应为 C`);
-  if (c.track !== 'static') bad(`${at} track 应为 static（C 集首版先做 static 轨）`);
-  if (!/^C-\d{4}$/.test(c.caseId || '')) bad(`${at} caseId 格式应为 C-0000`);
+  if (!['static', 'active'].includes(c.track)) bad(`${at} track 应为 static 或 active`);
+  if (c.track === 'active') {
+    if (!/^C-\d{4}-A$/.test(c.caseId || '')) bad(`${at} active 轨 caseId 格式应为 C-0000-A`);
+    if (!/^C-\d{4}$/.test(c.staticTrackCaseId || '')) bad(`${at} active 轨缺 staticTrackCaseId（应为 C-0000）`);
+    if (c.staticTrackCaseId && c.caseId !== `${c.staticTrackCaseId}-A`) bad(`${at} caseId 与 staticTrackCaseId 不对应`);
+    if (!/【检索轨】/.test(c.prompt || '')) bad(`${at} active 题面缺【检索轨】说明`);
+    if (!/主题论文：/.test(c.prompt || '') || !/主题词：/.test(c.prompt || '')) bad(`${at} active 题面缺主题论文/主题词`);
+    ((c.retrievalAnchors && c.retrievalAnchors.paths) || []).forEach(p => {
+      if ((c.prompt || '').includes(p)) bad(`${at} active 题面泄漏锚点路径: ${p}`);
+    });
+    ((c.retrievalAnchors && c.retrievalAnchors.keywords) || []).forEach(k => {
+      if (!(c.prompt || '').includes(k)) bad(`${at} active 题面未给出主题词「${k}」`);
+    });
+  } else {
+    if (!/^C-\d{4}$/.test(c.caseId || '')) bad(`${at} caseId 格式应为 C-0000`);
+  }
   if (ids.has(c.caseId)) bad(`${at} caseId 重复`);
   ids.add(c.caseId);
   if (!['C1', 'C2', 'C3', 'C4', 'C5'].includes(c.subtype)) bad(`${at} subtype 非法: ${c.subtype}`);
