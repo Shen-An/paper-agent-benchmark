@@ -1,0 +1,262 @@
+# 论文索引（冻结语料内 28 篇）
+#
+# 用途：G4 参考文献门控与 C5 子类的唯一核验依据。索引外的条目一律不通过。
+# 生成：node scripts/build_paper_index.js --corpus <wiki 根目录>
+# 字段：slug / title / direction / year / arxivId（去版本号）/ doi / venue / path
+corpus:
+  knowledgeBaseId: transferattack-wiki
+  revision: fa008af2e4d0ed9961fd573883426a4a8b62e766
+  paperCount: 28
+papers:
+  - slug: admix-enhancing-transferability-adversarial-attacks
+    title: "Admix: Enhancing the Transferability of Adversarial Attacks"
+    direction: input-transformation-based
+    year: 2021
+    arxivId: "2102.00436"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/input-transformation-based/papers/admix-enhancing-transferability-adversarial-attacks/digest.md"
+  - slug: adversarial-examples-in-the-physical-world
+    title: "Adversarial Examples in the Physical World"
+    direction: gradient-based
+    year: 2016
+    arxivId: "1607.02533"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/gradient-based/papers/adversarial-examples-in-the-physical-world/digest.md"
+  - slug: augmentation-in-hypothesis-space
+    title: "Boosting Adversarial Transferability through Augmentation in Hypothesis Space"
+    direction: input-transformation-based
+    year: 2025
+    arxivId: null
+    doi: null
+    venue: null
+    confidence: verified
+    path: "adversarial-examples/input-transformation-based/papers/augmentation-in-hypothesis-space/digest.md"
+  - slug: black-box-feature-attacks
+    title: "Improving the transferability of adversarial examples through black-box feature attacks"
+    direction: advanced-objective
+    year: null
+    arxivId: null
+    doi: null
+    venue: null
+    confidence: unknown
+    path: "adversarial-examples/advanced-objective/papers/black-box-feature-attacks/digest.md"
+  - slug: block-shuffle-and-rotation
+    title: "Boosting Adversarial Transferability by Block Shuffle and Rotation"
+    direction: input-transformation-based
+    year: 2023
+    arxivId: "2308.10299"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/input-transformation-based/papers/block-shuffle-and-rotation/digest.md"
+  - slug: boosting-adversarial-attacks-with-momentum
+    title: "Boosting Adversarial Attacks with Momentum"
+    direction: gradient-based
+    year: 2017
+    arxivId: "1710.06081"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/gradient-based/papers/boosting-adversarial-attacks-with-momentum/digest.md"
+  - slug: boosting-adversarial-transferability-against-defenses-via-multi-scale-transformation
+    title: "Boosting Adversarial Transferability Against Defenses via Multi-Scale Transformation"
+    direction: input-transformation-based
+    year: 2025
+    arxivId: null
+    doi: null
+    venue: null
+    confidence: inferred
+    path: "adversarial-examples/input-transformation-based/papers/boosting-adversarial-transferability-against-defenses-via-multi-scale-transformation/digest.md"
+  - slug: boosting-the-local-invariance-for-better-adversarial-transferability
+    title: "Boosting the Local Invariance for Better Adversarial Transferability"
+    direction: input-transformation-based
+    year: 2025
+    arxivId: "2503.06140"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/input-transformation-based/papers/boosting-the-local-invariance-for-better-adversarial-transferability/digest.md"
+  - slug: boosting-the-transferability-of-adversarial-attacks-with-global-momentum-initialization
+    title: "Boosting the transferability of adversarial attacks with global momentum initialization"
+    direction: gradient-based
+    year: 2024
+    arxivId: null
+    doi: "10.1016/j.eswa.2024.124757"
+    venue: null
+    confidence: verified
+    path: "adversarial-examples/gradient-based/papers/boosting-the-transferability-of-adversarial-attacks-with-global-momentum-initialization/digest.md"
+  - slug: component-wise-transformation
+    title: "Enhancing Adversarial Transferability via Component-Wise Transformation"
+    direction: input-transformation-based
+    year: 2025
+    arxivId: "2501.11901"
+    doi: null
+    venue: null
+    confidence: verified
+    path: "adversarial-examples/input-transformation-based/papers/component-wise-transformation/digest.md"
+  - slug: danaa-double-adversarial-neuron-attribution
+    title: "DANAA: Towards transferable attacks with double adversarial neuron attribution"
+    direction: advanced-objective
+    year: 2023
+    arxivId: "2310.10427"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/advanced-objective/papers/danaa-double-adversarial-neuron-attribution/digest.md"
+  - slug: disrupting-semantic-and-abstract-features
+    title: "Disrupting Semantic and Abstract Features for Better Adversarial Transferability"
+    direction: advanced-objective
+    year: 2025
+    arxivId: "2507.16052"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/advanced-objective/papers/disrupting-semantic-and-abstract-features/digest.md"
+  - slug: enabling-heterogeneous-adversarial-transferability-via-feature-permutation-attacks
+    title: "Enabling Heterogeneous Adversarial Transferability via Feature Permutation Attacks"
+    direction: gradient-based
+    year: 2025
+    arxivId: null
+    doi: null
+    venue: null
+    confidence: inferred
+    path: "adversarial-examples/gradient-based/papers/enabling-heterogeneous-adversarial-transferability-via-feature-permutation-attacks/digest.md"
+  - slug: explaining-and-harnessing-adversarial-examples
+    title: "Explaining and Harnessing Adversarial Examples"
+    direction: gradient-based
+    year: 2014
+    arxivId: "1412.6572"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/gradient-based/papers/explaining-and-harnessing-adversarial-examples/digest.md"
+  - slug: fia-feature-importance-aware-attack
+    title: "Feature Importance-aware Attack"
+    direction: advanced-objective
+    year: 2021
+    arxivId: null
+    doi: null
+    venue: "ICCV 2021"
+    confidence: external
+    path: "adversarial-examples/advanced-objective/papers/fia-feature-importance-aware-attack/digest.md"
+  - slug: frequency-domain-model-augmentation
+    title: "Frequency Domain Model Augmentation for Adversarial Attack"
+    direction: input-transformation-based
+    year: 2022
+    arxivId: "2207.05382"
+    doi: null
+    venue: null
+    confidence: verified
+    path: "adversarial-examples/input-transformation-based/papers/frequency-domain-model-augmentation/digest.md"
+  - slug: frontend-response-oriented-input-transformation
+    title: "Frontend Response-Oriented Input Transformation for Transferable Adversarial Attacks"
+    direction: input-transformation-based
+    year: 2026
+    arxivId: "2511.17688"
+    doi: null
+    venue: null
+    confidence: verified
+    path: "adversarial-examples/input-transformation-based/papers/frontend-response-oriented-input-transformation/digest.md"
+  - slug: improving-adversarial-transferability-with-local-perturbation-augmentation
+    title: "Improving Adversarial Transferability with Local Perturbation Augmentation"
+    direction: gradient-based
+    year: 2026
+    arxivId: null
+    doi: null
+    venue: "CVPR 2026"
+    confidence: external
+    path: "adversarial-examples/gradient-based/papers/improving-adversarial-transferability-with-local-perturbation-augmentation/digest.md"
+  - slug: improving-transferability-of-adversarial-examples-with-input-diversity
+    title: "Improving Transferability of Adversarial Examples with Input Diversity"
+    direction: input-transformation-based
+    year: 2018
+    arxivId: "1803.06978"
+    doi: null
+    venue: null
+    confidence: verified
+    path: "adversarial-examples/input-transformation-based/papers/improving-transferability-of-adversarial-examples-with-input-diversity/digest.md"
+  - slug: leveraging-spatial-invariance-to-boost-adversarial-transferability
+    title: "Leveraging Spatial Invariance to Boost Adversarial Transferability"
+    direction: input-transformation-based
+    year: 2025
+    arxivId: null
+    doi: null
+    venue: "ICCV 2025"
+    confidence: external
+    path: "adversarial-examples/input-transformation-based/papers/leveraging-spatial-invariance-to-boost-adversarial-transferability/digest.md"
+  - slug: mfaa-multi-feature-attention-attack
+    title: "Enhancing the Transferability of Adversarial Attacks via Multi-Feature Attention"
+    direction: advanced-objective
+    year: 2025
+    arxivId: null
+    doi: null
+    venue: "IEEE TIFS 2025"
+    confidence: external
+    path: "adversarial-examples/advanced-objective/papers/mfaa-multi-feature-attention-attack/digest.md"
+  - slug: naa-neuron-attribution-based-attack
+    title: "Improving Adversarial Transferability via Neuron Attribution-based Attacks"
+    direction: advanced-objective
+    year: 2022
+    arxivId: "2204.00008"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/advanced-objective/papers/naa-neuron-attribution-based-attack/digest.md"
+  - slug: nesterov-accelerated-gradient-and-scale-invariance-for-adversarial-attacks
+    title: "Nesterov Accelerated Gradient and Scale Invariance for Adversarial Attacks"
+    direction: gradient-based
+    year: 2019
+    arxivId: "1908.06281"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/gradient-based/papers/nesterov-accelerated-gradient-and-scale-invariance-for-adversarial-attacks/digest.md"
+  - slug: optiencode-vit-blackbox-transfer
+    title: "基于 ViT 的高迁移性黑盒对抗样本生成"
+    direction: input-transformation-based
+    year: 2026
+    arxivId: null
+    doi: null
+    venue: "西安电子科技大学学报 2026"
+    confidence: external
+    path: "adversarial-examples/input-transformation-based/papers/optiencode-vit-blackbox-transfer/digest.md"
+  - slug: p2fa-pixel2feature-attack
+    title: "Pixel2Feature Attack (P2FA): Rethinking the Perturbed Space to Enhance Adversarial Transferability"
+    direction: advanced-objective
+    year: 2025
+    arxivId: null
+    doi: null
+    venue: "TransferAttack 官方库记载"
+    confidence: external
+    path: "adversarial-examples/advanced-objective/papers/p2fa-pixel2feature-attack/digest.md"
+  - slug: perspective-invariant-attack
+    title: "Perspective-Invariant Attack with Enhanced Transferability of Adversarial Examples"
+    direction: input-transformation-based
+    year: 2026
+    arxivId: "2608.15115"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/input-transformation-based/papers/perspective-invariant-attack/digest.md"
+  - slug: structure-invariant-transformation
+    title: "Structure Invariant Transformation for better Adversarial Transferability"
+    direction: input-transformation-based
+    year: 2023
+    arxivId: "2309.14700"
+    doi: null
+    venue: null
+    confidence: external
+    path: "adversarial-examples/input-transformation-based/papers/structure-invariant-transformation/digest.md"
+  - slug: translation-invariant-attack
+    title: "Evading Defenses to Transferable Adversarial Examples by Translation-Invariant Attacks"
+    direction: input-transformation-based
+    year: null
+    arxivId: null
+    doi: null
+    venue: null
+    confidence: unknown
+    path: "adversarial-examples/input-transformation-based/papers/translation-invariant-attack/digest.md"

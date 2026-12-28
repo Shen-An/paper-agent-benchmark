@@ -2,12 +2,15 @@
 // 校验 I-T 时间外推轨用例：JSONL 结构、必填字段、禁名令、成本算术、审计字段。
 // 用法: node check_it_cases.js <cases.jsonl>
 const fs = require('fs');
+const path = require('path');
 
 const file = process.argv[2];
 if (!file) {
   console.error('用法: node check_it_cases.js <cases.jsonl>');
   process.exit(2);
 }
+const benchRoot = path.resolve(__dirname, '..');
+const TIER_CUTOFF = { T1: 2019, T2: 2021, T3: 2022, T4: 2023, T5: 2024, T6: 2025 };
 
 const raw = fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(l => l.trim());
 let fail = 0;
@@ -70,6 +73,36 @@ raw.forEach((line, i) => {
 
   if (c.track !== 'temporal') bad(`${at} track 应为 temporal`);
   if (c.suite !== 'I') bad(`${at} suite 应为 I`);
+  if (TIER_CUTOFF[c.tier] !== c.cutoffYear) bad(`${at} tier=${c.tier} 与 cutoffYear=${c.cutoffYear} 不符（应 ${TIER_CUTOFF[c.tier]}）`);
+
+  // 快照 manifest 与用例一致
+  if (c.manifest) {
+    const mp = path.join(benchRoot, c.manifest);
+    if (!fs.existsSync(mp)) bad(`${at} 快照 manifest 不存在: ${c.manifest}`);
+    else {
+      try {
+        const m = JSON.parse(fs.readFileSync(mp, 'utf8'));
+        if (m.cutoffYear !== c.cutoffYear) bad(`${at} manifest.cutoffYear=${m.cutoffYear} 与用例 cutoff=${c.cutoffYear} 不符`);
+        const mSlugs = (m.papers || []).map(p => p.slug);
+        const cSlugs = c.snapshotPapers || [];
+        if (mSlugs.length !== cSlugs.length || mSlugs.some(s => !cSlugs.includes(s))) {
+          bad(`${at} snapshotPapers 与 manifest.papers 不一致`);
+        }
+        (m.papers || []).forEach(p => { if (!(p.year <= c.cutoffYear)) bad(`${at} manifest 含 cutoff 后论文 ${p.slug}(${p.year})`); });
+        if (m.corpus && m.corpus.revision !== c.corpus.revision) bad(`${at} manifest.corpus.revision 与用例 corpus.revision 不一致`);
+      } catch (e) { bad(`${at} manifest 解析失败: ${e.message}`); }
+    }
+  }
+
+  // 交付段落与证据条数
+  const secGate = (c.gate || []).find(g => g.type === 'sections_required');
+  if (secGate) {
+    (secGate.args.sections || []).forEach(s => {
+      if (!(c.expertAnswer || '').includes(`## ${s}`)) bad(`${at} 正样本缺段落 ## ${s}`);
+    });
+  }
+  const evCount = ((c.expertAnswer || '').match(/\[证据\d*\]/g) || []).length;
+  if (evCount < 3) bad(`${at} 正样本证据条数 ${evCount} < 3`);
 
   const tp = c.targetPapers || [];
   const primaries = tp.filter(p => p.role === 'primary');

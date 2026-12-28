@@ -1,0 +1,44 @@
+# W 集（写作）static 轨评测集清单
+# 生成: node scripts/build_w_cases.js
+suiteId: W
+track: static
+corpusRevision: fa008af2e4d0ed9961fd573883426a4a8b62e766
+caseCount: 40
+sections:
+  abstract: 8
+  introduction: 9
+  related-work: 5
+  method: 7
+  experiment: 3
+  conclusion: 4
+  implementation: 4
+usage:
+  train: 24
+  val: 8
+  test: 8
+verdicts:
+  supported: 36
+  abstain: 4
+retrieval:
+  tool: mcp-memory-search
+  snapshotScoped: true
+  givenToAgent: [materialPath, prompt]
+allowedExternalBib: []
+gateVersion: 1
+judge:
+  model: "<固定模型与版本，待锁定>"
+  temperature: 0
+  repeats: 3
+  trim: max
+computeDefaults:
+  gpuCount: 0
+  maxVramMb: 6144
+  cpu: 4
+  memoryMb: 8192
+  wallClockSec: 600
+gate:
+  minCaseCount: 40
+  maxPendingReviewRatio: 0.15
+  requireUsageCoverage: [train, val, test]
+  requireAbstainRatio: [0.10, 0.15]
+  abstainRatio: 0.1000
