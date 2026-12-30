@@ -992,7 +992,7 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 node scripts/check_c_cases.js cases/C.jsonl --corpus <28 篇语料检出目录>
 ```
 
-语料修订已对齐：`wiki/sources.json` 的 `gitSha` 已升到 `fa008af2`（28 篇），与 `paper-index.yaml`、全部用例的 `corpus.revision`、快照 manifest 一致；`scripts/check_corpus_revision.js` 负责这项一致性检查。平台部署脚本（`deploy/scripts/*.py` 的 `CORPUS_REV` 常量）仍写 `706a2d47`，需在服务器同步 28 篇快照目录后再一并更新，见 §10 第 11 条。
+语料修订已对齐：`wiki/sources.json` 的 `gitSha` 已升到 `fa008af2`（28 篇），与 `paper-index.yaml`、全部用例的 `corpus.revision`、快照 manifest 一致；`scripts/check_corpus_revision.js` 负责这项一致性检查。平台部署脚本（`deploy/scripts/*.py`）的 `CORPUS_REV` 已改为默认读 `wiki/sources.json`（可用 `E2E_CORPUS_REV` 覆盖）；服务器侧只需放入 28 篇快照目录，见 §10 第 11 条。
 
 **C 集 active 轨已补齐**（60 题，语料修订 `fa008af2`）：由 `scripts/build_c_active.js` 从 static 轨派生，输出 [cases/C-active.jsonl](cases/C-active.jsonl) 与 [manifests/C-active.yaml](manifests/C-active.yaml)。同题不同给定条件：题面只给主题论文标题与主题词，不给锚点文件路径，要求先用 MCP 内存检索工具定位；caseId 加 `-A` 后缀（`C-0001-A`），并保留 `staticTrackCaseId` 回指。C5 不预给标题——3 条参考文献里本就有一条伪造，预给真实条目标题会直接暴露答案，因此只给 arXiv 编号主题词。active 轨主题词经 `filterTopicKeywords` 过滤：剔除与 gate 定位符重合的词、题面未出现的数字（含正确答案值与章节号）、判定性措辞（未报告/待核/没有/不对等）以及答案才有的限定条件，不足 2 个时用实体名 + 中性节名（设定/结果）兜底——原先 11 题的主题词直接含 gate 定位符（如 C-0001-A 的主题词含 §4.2，问的正是「是否出自 §4.2」）。两轨分别用 `node scripts/check_c_cases.js cases/C.jsonl --corpus <语料>` 与 `... cases/C-active.jsonl ...` 自检，均 60 题全通过。
 
@@ -1051,12 +1051,13 @@ node scripts/release_bench.js --corpus <目录>
 5. **`allowedExternalBib` 是否开**：全禁会让 W 集写作束手束脚（真实论文总要引外部工作）；放开又需要维护白名单。建议首批只放 10 篇公认经典，每条带可核验 ID。
 6. ~~Judge rubric 的中间档锚点~~ **已取消**：不再有 0–3 分 rubric。待补的是人工复核判定口径（凑格式/瞎编的判定样例 10–20 条），供复核人对照。
 7. **验证集规模**：48 题按四组切，每组 12 题左右，Wilson 区间下 ±10 个百分点属于噪声。要么把验证集拉到每组 30 题以上，要么固定用配对检验做采纳判定。
-8. **参考要点 `expectedPoints` 的人工成本**：28 篇 × 8 节 = 224 个要点集。建议首批只做 8 篇论文，覆盖 W 集 40 题中的 16 题，其余题用 gate 判不靠要点。
+8. ~~参考要点 `expectedPoints` 的人工成本~~ **已缓解**：W 集 40 题的 `expectedPoints` 已由脚本从 `human/zh-CN` 自动提炼，数值溯源 144/144 通过；剩余只是人工抽检要点是否提炼得准。
 9. **gate 实现的归属**：gate 执行器在 bench 侧独立实现，不 import 任何 skill 的代码。若后续需要跟知识库的校验器对齐，只对齐"事实来源"（同一份冻结语料、同一个论文索引），不对齐"规则实现"。
 10. **时间衰减系数要校准**：λ=0.5、下限 0.05 是初始口径，不是实测结论。用 T1 的 4 题做标定——分别构造"只命中 2025 机制""命中 2021 主目标一半""两者都命中"三种产物，确认 Δ=6 的得分足够低（不与主目标命中混淆）又明确大于 0；若 Agent 稳定只写远期目标，说明 decay 太陡，要调 λ 而不是改题。
 11. ~~语料修订要对齐~~ **已对齐**：`wiki/sources.json` 的 `gitSha` 已从 `706a2d47` 升到 `fa008af2`（28 篇），与 `paper-index.yaml`、全部用例 `corpus.revision`、快照 manifest 一致，由 `scripts/check_corpus_revision.js` 守护；`deploy/scripts/*.py` 的 `CORPUS_REV` 已改为默认读 `wiki/sources.json`（可用 `E2E_CORPUS_REV` 覆盖），不再硬编码旧修订。**剩余（部署侧）**：服务器 `/home/shenan/paper-agent-corpora/` 下需放入 `fa008af2.../wiki/` 快照目录，否则平台验证脚本找不到快照。
 12. **平台侧 runner 尚未接入**：数据是 JSONL、gate 类型是 bench 自定义的 8 种，而 `services/benchmark-platform` 的 `BenchmarkCase` 只认 `expectation` 里的 `requiredKeywords`/`minLength` 等规则，`RuleBasedEvaluator` 没有实现这批 gate，也没有 JSONL 导入。当前判分靠 bench 侧 `scripts/run_gates.js`；平台接入需做 JSONL→BenchmarkCase 的映射或在平台侧实现同一套 gate 执行器。
 13. ~~Judge 模型与调用代码缺位~~ **已取消**：`judge.yaml` / `rubrics.yaml` / `scripts/run_judge.js` 已删除，判分链路统一为 `scripts/run_gates.js` 纯规则（v2）。
 14. ~~W 集评分标准与冻结语料不同源~~ **口径已定**：`expectedPoints` 明确定位为「题库侧提示」，只作二级指标「要点覆盖率」的参照、不进 gate；判分以冻结语料页面事实为准、不要求逐字一致；`check_w_cases.js` 校验「`expectedPoints` 中的小数/百分数/分数必须能在该论文语料页面找到」（当前 144/144 条通过），manifest 写入 `expectedPointsPolicy`。
-15. **I-T 轨覆盖偏斜与无镜像**：24 题中 T5/T6 各 3 题，统计功效低；T2–T6 没有反事实镜像题；T4 的 6 题共用同一批目标论文。后续补题时一并处理（属于新版本 v2 的工作，不改 v1）。
+15. **I-T 轨覆盖偏斜与无镜像**：24 题中 T5/T6 各 3 题，统计功效低；T2–T6 没有反事实镜像题；T4 的 6 题共用同一批目标论文。后续补题时一并处理（属于新版本 v3 的工作，不改 v1/v2）。
 16. ~~bench 版本 ↔ corpus revision 绑定~~ **已落地**：`current.yaml` + `versions/bench-v*.yaml`（v1 20 个发布物，v2 19 个发布物 sha256）+ `release_bench.js` / `bump_bench_version.js` / `check_bench_version.js`，流程见 §9.1。当前生效 v2（纯规则判分）；扩库出新版本，旧版本文件不动。
+17. **I-T 与 I 轨的自动判分器尚未接入 `run_gates.js`**：当前 `run_gates.js` 只覆盖 C / W 两集；I-T 的禁名令、证据锚定、反事实分歧与 `temporalReward` 衰减计算，以及 I 诊断轨的 `sections_required` / `cost_arithmetic` / `abandon_qualified` 都还没有执行分支，需在 v3 前补齐并加正负样本回归。
