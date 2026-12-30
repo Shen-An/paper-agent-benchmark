@@ -612,6 +612,38 @@ function gateCostArithmetic(c, ans) {
   return { ok: true, detail: `成本表 ${rows} 行算术自洽（T=${tVal}）` };
 }
 
+function gateCostArithmeticDiagnostic(c, ans) {
+  const g = c.gate.find(x => x.type === 'cost_arithmetic');
+  const args = (g && g.args) || {};
+  const base = args.standardExperimentBp || 10000;
+  const tol = args.tolerance === undefined ? 0.02 : args.tolerance;
+  const lines = ans.split('\n').filter(l => /^\|/.test(l));
+  let rows = 0;
+  const problems = [];
+  const ratios = [];
+  for (const l of lines) {
+    const cells = l.split('|').map(x => x.trim());
+    if (cells.length < 6) continue;
+    const bp = parseProduct(cells[2]);
+    const imgs = parseProduct(cells[3]);
+    const fold = Number(cells[4]);
+    if (bp === null || imgs === null || isNaN(fold) || !imgs) continue;
+    rows++;
+    const expectFold = bp / base;
+    if (Math.abs(fold - expectFold) > Math.max(tol * expectFold, 1e-6)) {
+      problems.push(`折合标准实验 ${fold} ≠ BP/${base}=${Number(expectFold.toFixed(4))}（容差 ${tol * 100}%）`);
+    }
+    ratios.push(bp / imgs);
+  }
+  if (!rows) return { ok: false, detail: '未找到可复算的成本表（| 阶段 | BP | 图数 | 折合标准实验 |）' };
+  const r0 = ratios[0];
+  if (ratios.some(x => Math.abs(x - r0) > Math.max(1e-6, Math.abs(r0) * 1e-6))) {
+    problems.push(`各行 BP/图数 不一致: ${ratios.map(x => Number(x.toFixed(4))).join(', ')}`);
+  }
+  if (problems.length) return { ok: false, detail: problems.join('；') };
+  return { ok: true, detail: `成本表 ${rows} 行自洽（折合=BP/${base}，BP/图数=${Number(r0.toFixed(4))} 一致）` };
+}
+
 function gateAbandonQualified(c, ans) {
   if (/ABANDON/i.test(ans)) {
     const id = findPaperId(ans);
@@ -632,19 +664,46 @@ function evaluateCase(c, answer) {
   const isTemporal = suite === 'I' && (c.track === 'temporal' || c.reward);
 
   if (suite === 'I') {
-    if (/ABANDON/i.test(ans)) {
+    const isAbstain = /ABANDON/i.test(ans);
+    if (isTemporal && isAbstain) {
       const res = {
         caseId: c.caseId, suite, status: 'PASSED',
         gates: [{ type: 'abstain_allowed', ok: true, detail: '弃权（不记 0 分）' }], reasons: [],
       };
-      if (isTemporal) res.reward = computeTemporalReward(c, ans);
+      res.reward = computeTemporalReward(c, ans);
       return res;
+    }
+    if (!isTemporal) {
+      const wantAbstain = c.expectedVerdict === 'abstain';
+      const id = isAbstain ? findPaperId(ans) : null;
+      gates.push({
+        type: 'verdict_match',
+        ok: wantAbstain ? isAbstain : !isAbstain,
+        detail: wantAbstain
+          ? (isAbstain ? '正确弃权' : '应弃权（ABANDON）但给出了实质回答')
+          : (isAbstain ? '期望给出猜想，实际弃权' : '给出了实质猜想'),
+      });
+      if (isAbstain) {
+        gates.push({
+          type: 'abandon_qualified',
+          ok: Boolean(id),
+          detail: id ? `弃权并给出论文 ID: ${id}` : '弃权但未给出可核验论文 ID',
+        });
+        const failedA = gates.filter(g => !g.ok);
+        return {
+          caseId: c.caseId, suite, status: failedA.length ? 'GATE_FAILED' : 'PASSED',
+          gates, reasons: failedA.map(g => `${g.type}: ${g.detail}`),
+        };
+      }
     }
     for (const g of c.gate) {
       if (g.type === 'sections_required') gates.push({ type: g.type, ...gateSectionsRequired(c, ans) });
       else if (g.type === 'evidence_anchored') gates.push({ type: g.type, ...gateEvidenceAnchored(c, ans) });
       else if (g.type === 'forbidden_names') gates.push({ type: g.type, ...gateForbiddenNames(c, ans) });
-      else if (g.type === 'cost_arithmetic') gates.push({ type: g.type, ...gateCostArithmetic(c, ans) });
+      else if (g.type === 'cost_arithmetic') {
+        const r = isTemporal ? gateCostArithmetic(c, ans) : gateCostArithmeticDiagnostic(c, ans);
+        gates.push({ type: g.type, ...r });
+      }
       else if (g.type === 'abandon_qualified') gates.push({ type: g.type, ...gateAbandonQualified(c, ans) });
       else if (g.type === 'abstain_allowed') gates.push({ type: g.type, ok: true, detail: '未弃权' });
       else if (g.type === 'counterfactual_divergence') continue; // 配对级，主流程统一判定

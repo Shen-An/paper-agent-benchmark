@@ -1,7 +1,7 @@
 # Bench 设计方案
 
 > 评测对象：论文 Agent。冻结语料：`transferattack-wiki` 的某一 commit。  
-> 首期规模：C 引用 60 + W 写作 40 + I 诊断 40 + I-T 时间外推 24 = 164 题，按 train 96 / val 48 / test 40 切分。
+> 首期规模：C 引用 60 + W 写作 40 + I 诊断 40 + I-T 时间外推 24 = 164 题，按论文连通分量切 train 103 / val 33 / test 28（各集 manifest 记录分片明细）。
 
 ---
 
@@ -394,7 +394,7 @@ G5 弃权：判 ABANDON 必须给出索引里能查到的论文 ID；
 
 注意 G2 的可算口径。成本表里没有 T 和 N 两列，`BP = T×N×图数` 无法直接算，所以用两条等价关系替代。题面若要求写出 T/N/图数/BP，则可加一条三项相乘的直接校验。
 
-首期 I 集自动判分只到 gate 为止（G1 交付格式、G2 算术、G5 弃权）。「可检验性」「影响具体」「新颖性」不做自动打分：规则判不了，相似度阈值类规则又容易假阳性（§2.2）；需要时走人工复核抽样（§2.4）。I 集 40 题尚未落盘，属 v2 工作。
+首期 I 集自动判分只到 gate 为止（G1 交付格式、G2 算术、G5 弃权）。「可检验性」「影响具体」「新颖性」不做自动打分：规则判不了，相似度阈值类规则又容易假阳性（§2.2）；需要时走人工复核抽样（§2.4）。I 集 40 题已落盘（[cases/I.jsonl](cases/I.jsonl)，清单 [manifests/I.yaml](manifests/I.yaml)，v4 起纳入发布物）：5 个视角各 8 题、4 道应弃权题（10%），usage train 24 / val 8 / test 8（25 个论文组）；判分口径为 `verdict_match` + `sections_required`（7 段）+ `cost_arithmetic`（折合 = BP/10⁴，容差 2%，各行 BP/图数 一致）+ `abandon_qualified`，正负样本回归 40/40。
 
 **完整样例**
 
@@ -981,7 +981,7 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 | 4  | C4 幽灵引用   | 10 | 方法名替换 + 伪造章节号             | 可脚本批量              |
 | 5  | C5 参考文献   | 10 | 28 篇索引里造 1 条坏引用           | 需建索引               |
 | 6  | W 集       | 40 | 28 篇 × 8 节，选 40           | 要点从人工分节提炼          |
-| 7  | I 诊断轨     | 40 | 五个视角各 8 题                 | 素材最散               |
+| 7  | I 诊断轨     | 40 | 五个视角各 8 题                 | 已落盘（v4）            |
 | 8  | I-T 时间外推轨 | 24 | 6 档 cutoff 快照 + 后发论文机制表 | 年份表已核对完（26/28），按 T1→T6 出 |
 
 先做 C 集：60 题按子类批量生成，gate 判定零歧义。跑通后再把同一套 gate 执行器用于 W、I 诊断轨。
@@ -1094,6 +1094,6 @@ node scripts/bench_runner_bridge.js --cases cases/C.jsonl --corpus <语料目录
 12. **平台侧 runner 接入**：已按方案 A 落地外挂桥接器 `scripts/bench_runner_bridge.js`（§9.2）：平台把产物写成 `answers.jsonl`，调桥接器得到逐例 `PASSED/FAILED/NOT_RUN/INFRA_ERROR`、gate 明细、`manualReview` 标记与 I-T 奖励。**剩余（平台 Java 侧）**：Worker 调用桥接脚本并把结果写回 `case_results`；平台 `BenchmarkCase` 无需新增 gate 字段。
 13. ~~Judge 模型与调用代码缺位~~ **已取消**：`judge.yaml` / `rubrics.yaml` / `scripts/run_judge.js` 已删除，判分链路统一为 `scripts/run_gates.js` 纯规则（v2）。
 14. ~~W 集评分标准与冻结语料不同源~~ **口径已定**：`expectedPoints` 明确定位为「题库侧提示」，只作二级指标「要点覆盖率」的参照、不进 gate；判分以冻结语料页面事实为准、不要求逐字一致；`check_w_cases.js` 校验「`expectedPoints` 中的小数/百分数/分数必须能在该论文语料页面找到」（当前 144/144 条通过），manifest 写入 `expectedPointsPolicy`。
-15. **I-T 轨覆盖偏斜与无镜像**：24 题中 T5/T6 各 3 题，统计功效低；T2–T6 没有反事实镜像题；T4 的 6 题共用同一批目标论文。后续补题时一并处理（属于新版本 v3 的工作，不改 v1/v2）。本轮已把正样本证据行补齐为「论文简称 + 真实定位符」（Admix 表 1→表 2、FIA §3.2→§4.1、SID §3.3→§4.1，缺定位符的补 §4.2/§3.2/§3.3/表 2），使 `evidence_anchored` 可逐条核验。
-16. ~~bench 版本 ↔ corpus revision 绑定~~ **已落地**：`current.yaml` + `versions/bench-v*.yaml`（v1 20 个发布物，v2 19 个发布物 sha256）+ `release_bench.js` / `bump_bench_version.js` / `check_bench_version.js`，流程见 §9.1。当前生效 v3（I-T 判分接入）；扩库出新版本，旧版本文件不动。
-17. ~~I-T 与 I 轨的自动判分器尚未接入 `run_gates.js`~~ **已接入**：`run_gates.js` 现覆盖 C / W / I-T；I-T 的 `sections_required` / `evidence_anchored` / `forbidden_names` / `cost_arithmetic` / `counterfactual_divergence` 与 `temporalReward` 已实现，I 诊断轨的 `sections_required` / `cost_arithmetic` / `abandon_qualified` 分支也已备好。I-T 正负样本回归 24/24 通过（T1 4 + T2–T6 20）。**剩余**：I 诊断轨 40 题数据尚未落盘。
+15. **I-T 轨覆盖偏斜与无镜像**：24 题中 T5/T6 各 3 题，统计功效低；T2–T6 没有反事实镜像题；T4 的 6 题共用同一批目标论文。后续补题时一并处理（属后续版本的工作，不改已冻结版本）。本轮已把正样本证据行补齐为「论文简称 + 真实定位符」（Admix 表 1→表 2、FIA §3.2→§4.1、SID §3.3→§4.1，缺定位符的补 §4.2/§3.2/§3.3/表 2），使 `evidence_anchored` 可逐条核验。
+16. ~~bench 版本 ↔ corpus revision 绑定~~ **已落地**：`current.yaml` + `versions/bench-v*.yaml`（v1 20 个发布物，v2 19 个，v3 19 个，v4 21 个发布物 sha256）+ `release_bench.js` / `bump_bench_version.js` / `check_bench_version.js`，流程见 §9.1。当前生效 v4（v3 接入 I-T 判分，v4 落盘 I 诊断轨 40 题）；扩库出新版本，旧版本文件不动。
+17. ~~I-T 与 I 轨的自动判分器尚未接入 `run_gates.js`~~ **已全部落地**：`run_gates.js` 覆盖 C / W / I-T / I 诊断轨；I-T 的 `sections_required` / `evidence_anchored` / `forbidden_names` / `cost_arithmetic` / `counterfactual_divergence` 与 `temporalReward` 已实现，I 诊断轨的 `verdict_match` / `sections_required` / `cost_arithmetic`（折合 = BP/10⁴）/ `abandon_qualified` 已实现。I 诊断轨 40 题已落盘（`cases/I.jsonl`、`manifests/I.yaml`，v4），正负样本回归 40/40；I-T 正负样本回归 24/24（T1 4 + T2–T6 20）。

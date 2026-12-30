@@ -1,0 +1,47 @@
+# I 集（诊断轨）评测集清单
+# 生成: node scripts/build_i_cases.js
+suiteId: I
+track: active
+corpusRevision: fa008af2e4d0ed9961fd573883426a4a8b62e766
+caseCount: 40
+viewpoints:
+  method-transfer: 8
+  contradiction: 8
+  untested-assumption: 8
+  scaling-regime: 8
+  diagnostic: 8
+usage:
+  train: 24
+  val: 8
+  test: 8
+usageSplit:
+  method: by-paper-connected-component
+  paperGroups: 25
+  ratio: {train: 0.6, val: 0.2, test: 0.2}
+verdicts:
+  supported: 36
+  abstain: 4
+retrieval:
+  tool: mcp-memory-search
+  snapshotScoped: false
+  givenToAgent: [topicPaperTitle, seedHint]
+  withheldFromAgent: [retrievalAnchors.paths]
+allowedExternalBib: []
+gateVersion: 1
+scoringPolicy: RULES_ONLY_DEC04
+llmJudgeEnabled: false
+scoring:
+  engine: rules-v1
+  verdict: gate-all-or-zero
+computeDefaults:
+  gpuCount: 0
+  maxVramMb: 6144
+  cpu: 4
+  memoryMb: 8192
+  wallClockSec: 900
+gate:
+  minCaseCount: 40
+  maxManualReviewRatio: 0.15
+  requireUsageCoverage: [train, val, test]
+  requireAbstainRatio: [0.10, 0.15]
+  abstainRatio: 0.1000
