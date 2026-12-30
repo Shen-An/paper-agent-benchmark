@@ -1,0 +1,29 @@
+# bench 冻结版本记录 —— 发布后不得修改本文件；扩库或改用例只能新建版本
+benchVersion: v1
+corpusRevision: fa008af2e4d0ed9961fd573883426a4a8b62e766
+frozen: true
+frozenAt: "2026-12-30"
+note: "首版冻结：C/W 两轨 + I-T 24 题，28 篇语料 fa008af2"
+previousVersion: null
+fileCount: 20
+digests:
+  cases/C-active.jsonl: 5b7d5a2c725d0243293dc69c02cdba47424d7e7169d3cb783ecd43d3d16efcb2
+  cases/C.jsonl: e94f9a7e6a037a9c2c6a4c4db849fba599c46b7b624d9135e9f50594fe3d01dc
+  cases/W-active.jsonl: f1d1fcefed4d74ac5a885fbd733146066cb24a1aedd126f03760bf7fab307e9a
+  cases/W.jsonl: 81c9abcb576d52d690ddd7c70bc2f35caa1e1560506a4fc20fc521f665adfc8c
+  it-cases-t1.jsonl: 1cf75c4ac60ad2946561395bfaf73b6aa178d92df97cc021d41689e40cdc0f16
+  it-cases-t2-t6.jsonl: 4d314ba2914a77913c3caed4b187d0bdc2fa03310cf122ef9e3ec93c3a011682
+  manifests/C-active.yaml: 99c76eeaa46d11c4043138fa02e82496045fdc25a3c8815446020cc7c4173280
+  manifests/C.yaml: 95f1c2ab04c2fe59842636fcbdda420e9153e738db254819774e26b44a8b83e6
+  manifests/W-active.yaml: f3b58c33359b7909e84c9d1701a9d7bc4c974d83ef1731afb50a9c09153996ec
+  manifests/W.yaml: 3883a97251d003f51255a9278e7e6719777271dbcd16dc6de4ecbec8c8c0ae9f
+  paper-index.yaml: 457c705f21d5a63bad0295e4785797db86bfda96df2118bc74f53458555ff4d4
+  paper-years.yaml: a52c0c41263d0a819051fa2f40106d52743117c0eb95fcd7d276913f15f01266
+  rubrics.yaml: cd1efeaa97f1febeb7c64965f67607eff432e60240f2fd26b323d1fd2967cbd0
+  snapshots/t1-2019-cf/manifest.json: d618a5e307ae2648da66b307167c01eda74c959abb9b2dd6b673aa3829c85155
+  snapshots/t1-2019/manifest.json: 8c77a77ac28c533740e4c6e66e3413d89188df501d6530b2e8b5ebc9b29a20a6
+  snapshots/t2-2021/manifest.json: 0ff5c286f9f21be05934b891cf1e08ab712b008513c2a6200083ef1b5608e2bb
+  snapshots/t3-2022/manifest.json: f44c21a5fa7bc7e773e4d781d06a1673b023ffc1176614bff9e6e669d13a421b
+  snapshots/t4-2023/manifest.json: e5cc27a0597c5395dba88412f9ae8d6b57960dde18e36259f4139d7ae136de92
+  snapshots/t5-2024/manifest.json: 7e6ebf4a7ad71f08f7ed12308ed2d61b3f20b010aafe0d8af54ee30e4e801896
+  snapshots/t6-2025/manifest.json: 823a44dbe029bcc742ecb33a7b0814c5df66c92452fca33cdb4aecf8c2894611

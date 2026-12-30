@@ -143,6 +143,22 @@ cases.forEach(({ line, c }) => {
     if (c.expectedErrorCode !== 'none') bad(`${at} supported 题 errorCode 应为 none`);
     if (gate.some(g => g.type === 'abstain_allowed')) bad(`${at} 非弃权题不应挂 abstain_allowed`);
     if (!Array.isArray(c.expectedPoints) || c.expectedPoints.length < 3) bad(`${at} expectedPoints 少于 3 条`);
+    // expectedPoints 口径：只是题库侧提示（提炼自 human/zh-CN），judge 以冻结语料页面为准；
+    // 但其中出现的小数/百分数/分数必须能在该论文的语料页面找到，避免把 human 里的改写数值当标准。
+    const epTexts = [];
+    paths.forEach(p => {
+      const dir = path.dirname(path.join(corpusBase, p.replace(/^wiki\//, '')));
+      if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (f.endsWith('.md')) epTexts.push(fs.readFileSync(path.join(dir, f), 'utf8'));
+    });
+    const epSource = epTexts.join('\n');
+    for (const pt of c.expectedPoints || []) {
+      for (const num of [...new Set(String(pt).match(/\d+\.\d+%?|\d+\/\d+|\d+%/g) || [])]) {
+        const raw = num.replace(/%$/, '');
+        if (!epSource.includes(num) && !epSource.includes(raw)) {
+          bad(`${at} expectedPoints 数值「${num}」在该论文语料页面找不到`);
+        }
+      }
+    }
 
     // section_present
     const sp = gate.find(g => g.type === 'section_present');

@@ -1,0 +1,13 @@
+# Stage 2 LLM as Judge 配置。
+# model 为空时 run_judge.js 拒绝运行并提示锁定模型（必须与生成 Agent 不同模型，版本锁定后填写）。
+judgeVersion: 1
+provider: openai-compatible
+baseUrl: "${BENCH_JUDGE_BASE_URL}"
+apiKeyEnv: BENCH_JUDGE_API_KEY
+model: null
+temperature: 0
+repeats: 3
+trim: drop_max_mean_of_rest
+disagreementThreshold: 2
+rubrics: rubrics.yaml
+maxCorpusChars: 6000

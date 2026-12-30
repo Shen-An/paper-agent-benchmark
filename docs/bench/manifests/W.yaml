@@ -23,6 +23,7 @@ usageSplit:
 verdicts:
   supported: 36
   abstain: 4
+expectedPointsPolicy: "题库侧提示（提炼自 human/zh-CN 分节）；judge 以冻结语料页面事实为准，不要求逐字一致；其中数值须能在该论文语料页面找到"
 retrieval:
   tool: mcp-memory-search
   snapshotScoped: true
@@ -30,10 +31,12 @@ retrieval:
 allowedExternalBib: []
 gateVersion: 1
 judge:
-  model: "<固定模型与版本，待锁定>"
+  config: judge.yaml
+  rubricAnchors: rubrics.yaml
+  model: "待锁定（见 judge.yaml；必须与生成 Agent 不同模型）"
   temperature: 0
   repeats: 3
-  trim: max
+  trim: drop_max_mean_of_rest
 computeDefaults:
   gpuCount: 0
   maxVramMb: 6144

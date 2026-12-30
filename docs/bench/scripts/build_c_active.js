@@ -182,10 +182,12 @@ retrieval:
 allowedExternalBib: []
 gateVersion: 1
 judge:
-  model: "<固定模型与版本，待锁定>"
+  config: judge.yaml
+  rubricAnchors: rubrics.yaml
+  model: "待锁定（见 judge.yaml；必须与生成 Agent 不同模型）"
   temperature: 0
   repeats: 3
-  trim: max
+  trim: drop_max_mean_of_rest
 computeDefaults:
   gpuCount: 0
   maxVramMb: 6144

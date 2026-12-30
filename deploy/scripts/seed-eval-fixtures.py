@@ -29,7 +29,16 @@ import uuid
 REPO = pathlib.Path(__file__).resolve().parents[2]
 FIXTURE_TOOL = REPO / "specs/008-benchmark-run-execution/verification-assets/ReleaseFixtureTool.java"
 BUNDLE_DIGEST = "1def47de07847c957baf4e4c7ba6be1904344665f68aff2b69b1a07fd339642b"
-CORPUS_REV = "706a2d470bbd97b020012b603d1b82994de0d2ca"
+def _default_corpus_rev():
+    """默认跟随 wiki/sources.json 的语料修订（服务器快照目录需同名存在）；可用 E2E_CORPUS_REV 覆盖。"""
+    try:
+        sources = json.loads((REPO / "wiki/sources.json").read_text(encoding="utf-8"))
+        return sources[0]["gitSha"]
+    except Exception:
+        return "706a2d470bbd97b020012b603d1b82994de0d2ca"
+
+
+CORPUS_REV = os.environ.get("E2E_CORPUS_REV") or _default_corpus_rev()
 
 
 def request_json(method, url, body=None, admin=True):

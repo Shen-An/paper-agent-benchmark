@@ -1024,6 +1024,33 @@ node scripts/run_gates.js --cases cases/C.jsonl --corpus <目录> --answers answ
 
 自检结果：C 60、C-active 60、W 40、W-active 40，全部「正负样本均符合预期」。
 
+### 9.1 版本冻结与扩库流程（bench 版本 ↔ corpus revision）
+
+评测结果只有在「用例版本 + 语料修订」都确定时才可复现，因此把两者做成一等绑定：
+
+- **版本记录**：`versions/bench-vN.yaml` 写明 `benchVersion`、`corpusRevision`、`frozen: true`、`frozenAt`、`note` 与发布物 sha256 清单；`current.yaml` 是当前生效版本指针（`benchVersion` / `corpusRevision` / `versionFile`）。
+- **绑定范围（20 个发布物）**：`cases/*.jsonl`、`manifests/*.yaml`、`it-cases-*.jsonl`、`paper-index.yaml`、`paper-years.yaml`、`rubrics.yaml`、`snapshots/*/manifest.json`。任何一个文件变动，摘要即不匹配，必须出新版本。
+- **只增不改**：已冻结的 `versions/bench-v*.yaml` 永不修改；扩库或改用例只能新建版本，历史运行继续引用旧 `benchVersion` 与旧 `corpusRevision`。
+- **打分前强制校验**：`run_gates.js --answers` 会先核对用例文件 sha256 与当前冻结版本一致，不一致直接拒绝出分（`--allow-unversioned` 仅调试用），防止改了冻结数据照常拿分。
+
+**扩库后的发布流程**（顺序执行）：
+
+```bash
+# 1. 语料侧：升级语料修订（wiki/sources.json）、重建 paper-index / 用例 / 快照
+# 2. 全量回归（此时数据已变、旧版本摘要未更新，用 --allow-dirty-version 跳过摘要校验）
+node scripts/release_bench.js --corpus <28 篇语料目录> --allow-dirty-version
+# 3. 发新版本：内部再跑一遍回归，写 versions/bench-v(N+1).yaml 并切换 current.yaml（旧版本文件不动）
+node scripts/bump_bench_version.js --note "扩充到 N 篇" --corpus <目录>
+# 4. 复核（含版本摘要校验）
+node scripts/release_bench.js --corpus <目录>
+```
+
+- `release_bench.js` 一条命令跑完：`check_corpus_revision.js` + 三个 check 脚本（C / W / I-T 各两轨）+ 四轨 gate 回归 + 版本绑定校验。
+- `bump_bench_version.js` 在数据与当前版本完全一致时拒绝发版（避免空版本）；`--corpus-revision` 与 `paper-index.yaml` 不一致时拒绝发版。
+- `check_bench_version.js` 校验 `current.yaml` ↔ 版本文件 ↔ 发布物摘要 ↔ `corpusRevision`；改过冻结文件会失败并提示「必须出新版本」。
+
+**Judge 层（Stage 2）**：`judge.yaml` 存 judge 配置（`model` 待锁定，必须与生成 Agent 不同模型；温度 0、3 次、`drop_max_mean_of_rest`、极差阈值 2）；`rubrics.yaml` 给出 7 个维度（`error_layer` / `evidence_use` / `coherence` / `contribution_clarity` / `derivation_valid` / `testability` / `relative_novelty`）的 0–3 分锚点（含 1/2 中间档）；`scripts/run_judge.js` 只对 `GATE_PASSED` 的题调 judge，输入只有题面、产物、冻结语料页面与 rubric 锚点（不给 `expertAnswer`、不看 gate 结果），3 次调用去最高分取均值，任一维度极差 ≥2 记 `PENDING_REVIEW`；`--mock` 用固定桩验证打分/汇总管线。
+
 ---
 
 ## 10. 待决策
@@ -1038,8 +1065,9 @@ node scripts/run_gates.js --cases cases/C.jsonl --corpus <目录> --answers answ
 8. **参考要点 `expectedPoints` 的人工成本**：28 篇 × 8 节 = 224 个要点集。建议首批只做 8 篇论文，覆盖 W 集 40 题中的 16 题，其余题用 gate 判不靠要点。
 9. **gate 实现的归属**：gate 执行器在 bench 侧独立实现，不 import 任何 skill 的代码。若后续需要跟知识库的校验器对齐，只对齐"事实来源"（同一份冻结语料、同一个论文索引），不对齐"规则实现"。
 10. **时间衰减系数要校准**：λ=0.5、下限 0.05 是初始口径，不是实测结论。用 T1 的 4 题做标定——分别构造"只命中 2025 机制""命中 2021 主目标一半""两者都命中"三种产物，确认 Δ=6 的得分足够低（不与主目标命中混淆）又明确大于 0；若 Agent 稳定只写远期目标，说明 decay 太陡，要调 λ 而不是改题。
-11. ~~语料修订要对齐~~ **已对齐 bench 侧**：`wiki/sources.json` 的 `gitSha` 已从 `706a2d47` 升到 `fa008af2`（28 篇），与 `paper-index.yaml`、全部用例 `corpus.revision`、快照 manifest 一致，由 `scripts/check_corpus_revision.js` 守护。**剩余**：`deploy/scripts/*.py` 的 `CORPUS_REV` 常量仍写 `706a2d47`，需在服务器把 28 篇快照目录放到 `/home/shenan/paper-agent-corpora/fa008af2.../` 后再同步这些常量（属于平台部署侧，未在本地改动）。
+11. ~~语料修订要对齐~~ **已对齐**：`wiki/sources.json` 的 `gitSha` 已从 `706a2d47` 升到 `fa008af2`（28 篇），与 `paper-index.yaml`、全部用例 `corpus.revision`、快照 manifest 一致，由 `scripts/check_corpus_revision.js` 守护；`deploy/scripts/*.py` 的 `CORPUS_REV` 已改为默认读 `wiki/sources.json`（可用 `E2E_CORPUS_REV` 覆盖），不再硬编码旧修订。**剩余（部署侧）**：服务器 `/home/shenan/paper-agent-corpora/` 下需放入 `fa008af2.../wiki/` 快照目录，否则平台验证脚本找不到快照。
 12. **平台侧 runner 尚未接入**：数据是 JSONL、gate 类型是 bench 自定义的 8 种，而 `services/benchmark-platform` 的 `BenchmarkCase` 只认 `expectation` 里的 `requiredKeywords`/`minLength` 等规则，`RuleBasedEvaluator` 没有实现这批 gate，也没有 JSONL 导入。当前判分靠 bench 侧 `scripts/run_gates.js`；平台接入需做 JSONL→BenchmarkCase 的映射或在平台侧实现同一套 gate 执行器。
-13. **Judge 模型与调用代码缺位**：manifest 里 `judge.model` 仍是占位符，没有调用 judge 的代码，rubric 的 1/2 分中间锚点也未补（同第 4、6 条）。Gate 通过后目前停在 `GATE_PASSED`，拿不到质量分。
-14. **W 集评分标准与冻结语料不同源**：`expectedPoints` 与正样本提炼自 `human/zh-CN` 分节（Agent 只能看到 `wiki/.../digest.md` 等页面），两者表述不一致时按 digest 写作反而可能被 judge 扣分；冻结前需确认口径，或把 `expectedPoints` 逐条回指到 digest 原句。
-15. **I-T 轨覆盖偏斜与无镜像**：24 题中 T5/T6 各 3 题，统计功效低；T2–T6 没有反事实镜像题；T4 的 6 题共用同一批目标论文。后续补题时一并处理。
+13. ~~Judge 模型与调用代码缺位~~ **代码与锚点已补，模型仍待锁定**：`judge.yaml`、`rubrics.yaml`（7 维度 0–3 分锚点）、`scripts/run_judge.js` 已落地，`--mock` 可验管线；`judge.yaml` 的 `model` 为空时拒绝运行并提示。剩余：选型并锁定与生成 Agent 不同的 judge 模型（同第 4 条），以及用 20 题校准 rubric（同第 6 条）。
+14. ~~W 集评分标准与冻结语料不同源~~ **口径已定**：`expectedPoints` 明确定位为「题库侧提示」，judge 以冻结语料页面事实为准、不要求逐字一致；`check_w_cases.js` 增加校验「`expectedPoints` 中的小数/百分数/分数必须能在该论文语料页面找到」（当前 144/144 条通过），manifest 写入 `expectedPointsPolicy`。
+15. **I-T 轨覆盖偏斜与无镜像**：24 题中 T5/T6 各 3 题，统计功效低；T2–T6 没有反事实镜像题；T4 的 6 题共用同一批目标论文。后续补题时一并处理（属于新版本 v2 的工作，不改 v1）。
+16. ~~bench 版本 ↔ corpus revision 绑定~~ **已落地**：`current.yaml` + `versions/bench-v1.yaml`（20 个发布物 sha256）+ `release_bench.js` / `bump_bench_version.js` / `check_bench_version.js`，流程见 §9.1。扩库出新版本，旧版本文件不动。

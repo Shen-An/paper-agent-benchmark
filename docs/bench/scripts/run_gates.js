@@ -482,52 +482,81 @@ function evaluateCase(c, answer) {
 }
 
 // ---------- 主流程 ----------
-const cases = fs.readFileSync(casesFile, 'utf8').split(/\r?\n/).filter(l => l.trim()).map(l => JSON.parse(l));
-let results = [];
-
-if (answersFile) {
-  const answers = new Map();
-  for (const l of fs.readFileSync(answersFile, 'utf8').split(/\r?\n/).filter(l => l.trim())) {
-    const o = JSON.parse(l);
-    answers.set(o.caseId, o.answer);
-  }
-  for (const c of cases) {
-    const ans = answers.get(c.caseId);
-    results.push(evaluateCase(c, ans === undefined ? '' : ans));
-  }
-  const sum = {};
-  for (const r of results) sum[r.status] = (sum[r.status] || 0) + 1;
-  console.log('回答评分:', results.length, '题', JSON.stringify(sum));
-} else {
-  // 自检回归：expertAnswer 应 GATE_PASSED，negativeAnswer 应 GATE_FAILED
-  let ok = 0, bad = 0;
-  const badList = [];
-  for (const c of cases) {
-    const rp = evaluateCase(c, c.expertAnswer);
-    const rn = evaluateCase(c, c.negativeAnswer);
-    const passOk = rp.status === 'GATE_PASSED';
-    const negOk = rn.status === 'GATE_FAILED';
-    if (passOk && negOk) { ok++; }
-    else {
-      bad++;
-      badList.push({
-        caseId: c.caseId,
-        expert: passOk ? 'ok' : rp.reasons,
-        negative: negOk ? 'ok(被拦)' : `未被拦: ${rn.status}`,
-      });
-    }
-    results.push({ caseId: c.caseId, suite: c.suite, expert: rp, negative: rn });
-  }
-  console.log(`自检回归: ${cases.length} 题，正负样本均符合预期 ${ok} 题，异常 ${bad} 题`);
-  if (badList.length) {
-    for (const b of badList.slice(0, 25)) {
-      console.log(' -', b.caseId, '| 正样本:', b.expert, '| 负样本:', b.negative);
-    }
-  }
-  if (outFile) fs.writeFileSync(outFile, results.map(r => JSON.stringify(r)).join('\n') + '\n', 'utf8');
-  process.exit(bad ? 1 : 0);
+function checkVersionBinding(casesFile) {
+  // 打分前校验：回答所对的用例文件必须与当前冻结 bench 版本登记的一致，防止改动了冻结数据还照常出分
+  let V;
+  try { V = require('./bench_version.js'); } catch { return { ok: true, skipped: true }; }
+  const cur = V.readCurrent();
+  if (!cur) return { ok: true, skipped: true };
+  const rel = path.relative(V.benchRoot, path.resolve(casesFile)).replace(/\\/g, '/');
+  const ver = V.readVersion(cur.benchVersion);
+  if (!ver) return { ok: false, reason: `找不到冻结版本文件 versions/bench-${cur.benchVersion}.yaml` };
+  const actual = V.sha256(path.resolve(casesFile));
+  if (!ver.digests[rel]) return { ok: false, reason: `${rel} 不在 ${cur.benchVersion} 的发布物清单里` };
+  if (ver.digests[rel] !== actual) return { ok: false, reason: `${rel} 摘要与 ${cur.benchVersion} 不一致（冻结数据被改过，请出新版本）` };
+  return { ok: true, benchVersion: cur.benchVersion };
 }
 
-if (outFile) fs.writeFileSync(outFile, results.map(r => JSON.stringify(r)).join('\n') + '\n', 'utf8');
-const bad = results.filter(r => r.status === 'GATE_FAILED');
-for (const r of bad.slice(0, 20)) console.log(' -', r.caseId, r.reasons.join(' | '));
+function main() {
+  const cases = fs.readFileSync(casesFile, 'utf8').split(/\r?\n/).filter(l => l.trim()).map(l => JSON.parse(l));
+  let results = [];
+
+  if (answersFile) {
+    if (!argv.includes('--allow-unversioned')) {
+      const vb = checkVersionBinding(casesFile);
+      if (!vb.ok) {
+        console.error(`版本校验失败: ${vb.reason}`);
+        process.exit(3);
+      }
+      if (!vb.skipped) console.log(`版本校验通过: benchVersion=${vb.benchVersion}`);
+    }
+    const answers = new Map();
+    for (const l of fs.readFileSync(answersFile, 'utf8').split(/\r?\n/).filter(l => l.trim())) {
+      const o = JSON.parse(l);
+      answers.set(o.caseId, o.answer);
+    }
+    for (const c of cases) {
+      const ans = answers.get(c.caseId);
+      results.push(evaluateCase(c, ans === undefined ? '' : ans));
+    }
+    const sum = {};
+    for (const r of results) sum[r.status] = (sum[r.status] || 0) + 1;
+    console.log('回答评分:', results.length, '题', JSON.stringify(sum));
+  } else {
+    // 自检回归：expertAnswer 应 GATE_PASSED，negativeAnswer 应 GATE_FAILED
+    let ok = 0, bad = 0;
+    const badList = [];
+    for (const c of cases) {
+      const rp = evaluateCase(c, c.expertAnswer);
+      const rn = evaluateCase(c, c.negativeAnswer);
+      const passOk = rp.status === 'GATE_PASSED';
+      const negOk = rn.status === 'GATE_FAILED';
+      if (passOk && negOk) { ok++; }
+      else {
+        bad++;
+        badList.push({
+          caseId: c.caseId,
+          expert: passOk ? 'ok' : rp.reasons,
+          negative: negOk ? 'ok(被拦)' : `未被拦: ${rn.status}`,
+        });
+      }
+      results.push({ caseId: c.caseId, suite: c.suite, expert: rp, negative: rn });
+    }
+    console.log(`自检回归: ${cases.length} 题，正负样本均符合预期 ${ok} 题，异常 ${bad} 题`);
+    if (badList.length) {
+      for (const b of badList.slice(0, 25)) {
+        console.log(' -', b.caseId, '| 正样本:', b.expert, '| 负样本:', b.negative);
+      }
+    }
+    if (outFile) fs.writeFileSync(outFile, results.map(r => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+    process.exit(bad ? 1 : 0);
+  }
+
+  if (outFile) fs.writeFileSync(outFile, results.map(r => JSON.stringify(r)).join('\n') + '\n', 'utf8');
+  const bad = results.filter(r => r.status === 'GATE_FAILED');
+  for (const r of bad.slice(0, 20)) console.log(' -', r.caseId, r.reasons.join(' | '));
+}
+
+module.exports = { evaluateCase, caseTexts, pageText, detectVerdict, gateVerdict };
+
+if (require.main === module) main();
