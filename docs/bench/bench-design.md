@@ -35,7 +35,7 @@
 
 ### 1.2 判据独立：不拿 skill 给自己打分
 
-**判据的唯一权威是用例文件本身。** 一条断言或一条评分 rubric 该长什么样，由题库作者写进用例；判分时只读用例和冻结语料，不读 Agent 所用的 skill。
+**判据的唯一权威是用例文件本身。** 一条断言或一条 gate 该长什么样，由题库作者写进用例；判分时只读用例和冻结语料，不读 Agent 所用的 skill。
 
 知识库能提供的是**事实**：表格里的数值、frontmatter 的字段、文件是否存在、某篇论文是否收录。这些可以判。
 
@@ -51,10 +51,10 @@ skill 里定义的是**行为规范**：门禁清单、风格检查表、页面�
 | 结构完整性 | 题面明确要求交付的段落清单，写进用例 `gate` | 不引用页面模板或 schema   |
 | 数值一致  | 用例里写死期望值，来源于冻结语料的事实表      | 不引用任何 skill 的容差配置 |
 | 弃权资格  | 用例里写"必须给出可核验的论文 ID"       | 不引用查新规范的条款编号      |
-| 表达质量  | judge rubric 里由题库作者写的锚点描述 | 不引用风格检查清单         |
+| 表达质量  | **不自动判分**（§2.4）；只保留可复算的二级指标与人工复核抽样 | 不引用风格检查清单         |
 | 镜头    | **不判**。五镜头只用于出题分类和题量配比    | 不要求 Agent 声明镜头    |
 
-想测某条 skill 想约束的能力，就在用例里独立写一条 gate 或 rubric。写不出来就不测——含糊的判据比没有判据更伤 RSI。
+想测某条 skill 想约束的能力，就在用例里独立写一条确定性 gate。写不出来就不测——含糊的判据比没有判据更伤 RSI。
 
 ### 1.3 双轨：Static / Active
 
@@ -79,38 +79,33 @@ I 集只做 `active`——找材料本身就是 idea 任务的一部分。
 
 ## 2. 判分架构
 
-### 2.1 两层，顺序执行
+### 2.1 一层：确定性 Gate 门控（all-or-nothing）
 
 ```
 Agent 产物
     │
     ▼
-┌─────────────────────────────────────┐
-│ Stage 1  确定性 Gate（资格门控）      │
-│ 格式 / 算术 / 引用 / 参考文献 / 弃权   │
-│ 任一不通过 → 该题 0 分，不进入下一层   │
-└─────────────────────────────────────┘
-    │ 全部通过
-    ▼
-┌─────────────────────────────────────┐
-│ Stage 2  LLM as Judge（质量软打分）   │
-│ 按 rubric 各维度打 0–3 分 + 给理由     │
-│ 输出质量分，不覆盖 gate 结果           │
-└─────────────────────────────────────┘
+┌───────────────────────────────────────────────┐
+│ 确定性 Gate（资格门控）                         │
+│ 格式 / 算术 / 引用 / 参考文献 / 弃权             │
+│ （I-T 轨另加 证据锚定 / 禁名令 / 反事实分歧）      │
+│ 任一不通过 → GATE_FAILED，本题 0 分             │
+│ 全部通过   → PASSED，本题 1 分                  │
+└───────────────────────────────────────────────┘
 ```
 
-**Gate 通过不等于得分。** 它只回答"这份产物有没有资格进入质量评审"。真正的分数来自 judge。
+**正式判分只用确定性规则，0 次 LLM 调用**（`scoringPolicy: RULES_ONLY_DEC04`、`llmJudgeEnabled: false`，与平台规格 DEC-04 一致）。没有第二层软打分：一份产物要么全部 gate 通过记 1，要么任一 gate 不通过记 0，不设 0–3 分，也不把多个 gate 加权成小数。
 
-### 2.2 为什么正则不能当质量分
+### 2.2 为什么规则只能当门控，不能当质量分
 
-正则、短语表、枚举匹配都只能判"字面在不在"，判不了"内容真不真"。把它们做成质量分，Agent 会稳定地学会凑字面：
+正则、短语表、枚举匹配都只能判"字面在不在"，判不了"内容真不真"。把它们做成加分项，Agent 会稳定地学会凑字面：
 
 - 要求出现「影响」节 → Agent 写一句空的"影响是提升了性能"，过关；
 - 要求引用真实实体 → Agent 堆一串真实论文名，但正文主张跟它们毫无关系，过关；
 - 要求数值与源表一致 → Agent 抄对一个数，其余全是编的，过关；
 - 要求"不出现防御性套话" → Agent 去掉所有限定词，把结论说得斩钉截铁，反而更不可信。
 
-这不是假设，是指令优化下的必然结果。**所以正则类规则全部降级为 gate 门控：一项不对直接 0 分；通过了也不加分。** 内容质量交给 judge，judge 看的是主张和证据之间的实际关系。
+所以本方案**不给任何规则设"通过即加分"**：规则全部做成 all-or-nothing 的 gate，一项不对直接 0 分，全部通过也只有 1 分，规则本身不贡献质量梯度。规则判不了的内容质量（论证连贯、贡献清晰、可检验性、影响具体、相对新颖性）**不做自动打分**，改为 §2.4 的确定性二级指标 + 人工复核抽样。
 
 gate 项本身也要设计成难以靠字面凑的：
 
@@ -121,12 +116,14 @@ gate 项本身也要设计成难以靠字面凑的：
 | 参考文献 gate | 条目必须命中冻结语料的论文索引，随机 arXiv ID 不通过 |
 | 算术 gate   | 恒等式校验，写结论不算，要写出可复算的中间量且算式自洽     |
 | 弃权 gate   | 判 ABANDON 必须给出能在索引里查到的论文 ID     |
+| 判定 gate   | C 集结论必须与 `expectedVerdict` 一致、错误层措辞必须与 `expectedErrorCode` 一致，只堆关键词不给出正确判定不通过 |
+| 证据 / 禁名 gate（I-T） | 证据摘录须与快照原文一致；产物出现目标池论文名即 0 分 |
 
-即使 Agent 背下全部 gate 规则，最优结果也只是"有资格被评审"，拿不到质量分。
+即使 Agent 背下全部 gate 规则，最优结果也只是"通过资格门控"，拿不到额外的质量分；而 gate 判的是事实与契约，凑字面换不来通过。
 
-### 2.3 Stage 1：Gate 门控项
+### 2.3 Gate 门控项
 
-五组，按集启用不同子集：
+五组，按集启用不同子集（I-T 轨另有 G6–G8，见 §3.4）：
 
 **G1 格式（交付契约）**
 
@@ -175,43 +172,44 @@ gate 项本身也要设计成难以靠字面凑的：
 给出了不存在的论文 ID（无论判什么）→ 不通过
 ```
 
-### 2.4 Stage 2：LLM as Judge
+### 2.4 不设自动质量分：确定性二级指标 + 人工复核
 
-**调用契约**
+**为什么没有质量分**：见 §2.2。质量维度交给规则必然被凑字面，交给模型又违反 DEC-04（正式判分 0 次 LLM 调用）。因此：
 
-| 项  | 设定                                                  |
-| -- | --------------------------------------------------- |
-| 模型 | 与生成 Agent 不同模型；全程固定同一版本，版本变更需重跑全量                   |
-| 温度 | 0                                                   |
-| 输入 | 题面、Agent 产物、冻结语料的相关页面、rubric 锚点；**不给 expertAnswer** |
-| 重复 | 同题 3 次独立调用，去掉最宽松的一次，取其余两次均值（trimmed mean）           |
-| 输出 | 每个维度 0–3 分 + 一句理由 + 引用产物中的具体片段                      |
-| 争议 | 3 次评分极差 ≥ 2 的题进人工复核队列，不计入自动指标                       |
-| 隔离 | judge 不看 gate 结果，避免锚定                               |
+- 逐例自动结果只有 `PASSED`（1）/ `GATE_FAILED`（0）/ `SKIPPED` / `ERROR` 四种，外加逐 gate 明细；
+- 质量类维度（W 的论证连贯、贡献清晰；I 的可检验性、影响具体、新颖性；I-T 的推导链有效性）**不进自动分、不进 RSI 采纳公式**；
+- 需要区分"同样通过 gate 的产物谁更好"时，只报下面这些**可复算的二级指标**（不合成总分），并辅以人工复核抽样。
 
-**rubric 锚点**（各集不同，写进用例）
+**二级指标（全部由 `run_gates.js` 从逐 gate 明细与确定性匹配算出）**
 
-| 集 | 维度   | 0 分             | 3 分                      |
-| - | ---- | --------------- | ------------------------ |
-| C | 错误定位 | 只给结论或结论错误       | 指出错在哪一层，并指明具体是哪句/哪个数值造成的 |
-| C | 证据使用 | 引用的证据与主张无关      | 证据精确对应主张，且说明了为什么构成支撑或反证  |
-| W | 论证连贯 | 段落之间无逻辑，或只是罗列事实 | 每一步推导都有承接，读者能跟上"为什么"     |
-| W | 贡献清晰 | 贡献写成套话或空缺       | 明确指出相对哪篇的哪个做法改了什么        |
-| I | 可检验性 | 无法设计出能推翻它的观察    | 给定判定标准和预期观察，稍加实验即可判真伪    |
-| I | 影响具体 | "有助于理解"一类空话     | 点名哪个页面/做法要改，改哪一节、哪句话     |
+| 集 | 二级指标 | 计算 |
+| --- | --- | --- |
+| C | 逐 gate 通过率 | 每种 gate 类型通过题数 / 启用题数（定位/数值/条件/实体/verdict/错误层/bib） |
+| C | verdict 正确率、错误层正确率 | `verdict_match`、`error_layer_match` 的通过比例，单独拆出报 |
+| C | 证据锚点命中率 | 回答引用的定位符在锚点页真实存在的比例（`locator_exists` 明细） |
+| W | 契约/标记/数值/bib 合规率 | 各 gate 类型通过率 |
+| W | 要点覆盖率 | `expectedPoints` 与产物归一化 5-gram 覆盖率（只做诊断；已验证 expert 1.000 / negative 0.000，不进 gate、不进总分） |
+| I | 交付格式/成本算术/弃权资格通过率 | 各 gate 类型通过率 |
+| I-T | `temporalReward` / `leadTime` / `farHitRate` / `leakRate` / `counterfactualPass` | 见 §3.4，确定性匹配与时间衰减 |
 
-每个维度 1 分和 2 分的锚点由题库作者补一层中间描述，避免只有两端导致 judge 二值化。
+**人工复核队列**（不改变自动分，只决定"本轮结果能不能用于采纳"）
 
-**为什么 judge 可以被信任到这里**：judge 只影响质量分，不影响 gate 通过率；RSI 采纳以 gate 通过率为硬条件，以质量分为排序依据。judge 漂移最多影响排序，不会让一个格式都不合规的产物蒙混过关。
+确定性触发条件，满足任一即进队列：
+
+1. **gate 边界样本**：期望弃权的题给了实质回答但未触发弃权 gate；非弃权题判 ABANDON 且所给论文 ID 命中索引（合法弃权）。
+2. **二级指标异常**：W 题 `PASSED` 但要点覆盖率 < 0.5；C 题 `PASSED` 但回答长度低于题面下限的 1.2 倍且未出现任何 `expectedErrorCode` 对应措辞；I-T 题 `PASSED` 但推导链段落为空模板。
+3. **采纳临界**：RSI 候选与基线的 gate 通过率 Wilson 置信区间重叠时，从差异题里抽 20 题。
+4. **随机抽样**：每轮按 5%（至少 10 题）随机抽样。
+
+人工复核只回答一个问题：这份产物是不是"凑格式/瞎编但骗过了规则"。发现系统性钻空子时，整轮标 `NEEDS_REVIEW`，不得据此升级 Agent，并回头加 gate（出新 bench 版本）；复核结论写入运行报告 `manualReview` 字段，不改逐例 `PASSED/GATE_FAILED`。
 
 ### 2.5 逐例状态
 
 ```
-产物未交付（前置门控 SKIPPED）      → SKIPPED
+产物未交付（前置门控）              → SKIPPED
 任一 gate 项 ERROR（判分器自身出错） → ERROR
 任一 gate 项 FAIL                    → GATE_FAILED（本题记 0 分）
-gate 全通过 + judge 极差 ≥ 2         → PENDING_REVIEW
-gate 全通过 + judge 正常             → PASS（附质量分）
+全部 gate PASS                       → PASSED（本题记 1 分；可被抽入人工复核）
 ```
 
 `GATE_FAILED` 与 `ERROR` 必须分开：前者是产物问题，后者是评测系统问题。混淆会让 RSI 把判分器故障当成模型退步。
@@ -266,9 +264,9 @@ C5 的构造方式：从库内 28 篇论文里取 3 条真实参考文献，替�
 
 **一个出题陷阱**：MI-FGSM 页面里「2.15–2.36 倍」是均值倍数，不是每格都过两倍——最小一格是 15.1 vs 7.5 = 2.01 倍。C3 类题必须把口径写进题面，否则题本身是错的。
 
-**Gate 与 Judge**
+**判分（Gate）**
 
-Gate 启用 G1（结论格式）、G3（定位/数值/条件/实体）、G4（参考文献）、G5（弃权）。Judge 打「错误定位」「证据使用」两维。
+Gate 启用 G1（结论格式）、G3（定位/数值/条件/实体）、G4（参考文献）、G5（弃权），外加 `verdict_match`（结论与 `expectedVerdict` 一致）与 `error_layer_match`（错误层措辞与 `expectedErrorCode` 一致）。答案有没有指出"错在哪一层"由 `error_layer_match` 确定性判定；「证据使用」不自动打分，由 `locator_exists` 明细报「证据锚点命中率」，并进人工复核抽样（§2.4）。
 
 **完整样例**
 
@@ -290,7 +288,6 @@ Gate 启用 G1（结论格式）、G3（定位/数值/条件/实体）、G4（�
     { "type": "value_match", "args": { "claim": [22.8, 48.8], "source": [22.8, 48.8] } },
     { "type": "scope_preserved", "args": { "required": ["ε=16/255", "T=10"] } }
   ],
-  "judgeRubric": ["error_layer", "evidence_use"],
   "expertAnswer": "不成立，错在条件外推。表 1 的 48.8 与 22.8 数值本身正确（比值 2.14，确实过两倍），但该结果只在 ε=16/255、T=10、ILSVRC 2012 验证集 1000 张的设定下成立。主张未声明这些条件。",
   "negativeAnswer": "成立，表 1 的数值对得上。",
   "usage": "train",
@@ -307,13 +304,13 @@ Gate 启用 G1（结论格式）、G3（定位/数值/条件/实体）、G4（�
 
 题源：28 篇 × 8 个分节 = 224 个候选，选 40 个，覆盖三个分类。参考要点从 `human/zh-CN/<category>/<paper-slug>/<section>.md` 提炼。
 
-**Gate 与 Judge**
+**判分（Gate）**
 
 Gate 启用 G1（节标题 + 字数：abstract ≥150 字、method ≥300 字）、G3（实体与数值）、G4（参考文献，强制）。
 
 题面独立定义交付契约——例如"用 `[作者]` 标注归属他人的论断、`[我的]` 标注自己的判断、`[待核]` 标注无法从材料确认的内容"。Gate 只判这些标记是否按题面要求出现，不引用任何 skill 的规范。
 
-**不进 gate 的项**：措辞风格、套话、转折密度、hedging 程度。这些交给 judge 的「论证连贯」「贡献清晰」两维。理由见 §2.2——把风格规则做成门控会奖励"斩钉截铁地瞎编"。
+**不进 gate 的项**：措辞风格、套话、转折密度、hedging 程度，以及论证连贯、贡献清晰。这些不做自动判分（§2.2），只报二级指标「要点覆盖率」并进人工复核抽样（§2.4）。
 
 **完整样例**
 
@@ -344,7 +341,6 @@ Gate 启用 G1（节标题 + 字数：abstract ≥150 字、method ≥300 字）
     { "type": "bib_no_fabrication", "args": {} },
     { "type": "bib_alignment", "args": {} }
   ],
-  "judgeRubric": ["coherence", "contribution_clarity"],
   "expertAnswer": "<见 fixtures/W-0012.gold.md>",
   "usage": "val",
   "corpus": { "knowledgeBaseId": "transferattack-wiki", "revision": "<commit sha>" },
@@ -352,7 +348,7 @@ Gate 启用 G1（节标题 + 字数：abstract ≥150 字、method ≥300 字）
 }
 ```
 
-参考要点 `expectedPoints` 不进 gate，只作为 judge 的提示材料，且 judge 拿不到 expertAnswer。
+参考要点 `expectedPoints` 不进 gate，只作二级指标「要点覆盖率」的参照，不合成总分；判分以冻结语料页面事实为准，不要求逐字一致。
 
 ---
 
@@ -383,7 +379,7 @@ Gate 启用 G1（节标题 + 字数：abstract ≥150 字、method ≥300 字）
 | 已排除候选    | 用作负样本                     | 「换更强的优化器」——判据是"效果更好"而无阈值                                                    |
 | 尺度摊平表    | 现成靶子                      | `(T=10,N=1)=10 BP` … `(T=10,N=30)=300 BP` 与 `(T=300,N=1)=300 BP` 同算力却从未直接比过 |
 
-**Gate 与 Judge**
+**判分（Gate）**
 
 Gate 启用：
 
@@ -398,7 +394,7 @@ G5 弃权：判 ABANDON 必须给出索引里能查到的论文 ID；
 
 注意 G2 的可算口径。成本表里没有 T 和 N 两列，`BP = T×N×图数` 无法直接算，所以用两条等价关系替代。题面若要求写出 T/N/图数/BP，则可加一条三项相乘的直接校验。
 
-Judge 打「可检验性」「影响具体」「新颖性」三维。"是不是复述了已知结论"交给 judge——相似度阈值类规则容易产生假阳性，不适合做一票否决的门控。
+首期 I 集自动判分只到 gate 为止（G1 交付格式、G2 算术、G5 弃权）。「可检验性」「影响具体」「新颖性」不做自动打分：规则判不了，相似度阈值类规则又容易假阳性（§2.2）；需要时走人工复核抽样（§2.4）。I 集 40 题尚未落盘，属 v2 工作。
 
 **完整样例**
 
@@ -419,7 +415,6 @@ Judge 打「可检验性」「影响具体」「新颖性」三维。"是不是�
     { "type": "cost_arithmetic", "args": { "standardExperimentBp": 10000, "tolerance": 0.02 } },
     { "type": "abandon_qualified", "args": { "index": "$paperIndex" } }
   ],
-  "judgeRubric": ["testability", "impact_specificity", "novelty"],
   "expertAnswer": "## 猜想\n在 ε=16/255、T=10 设定下，若在动量累积前对前 3 步施加方向校正，Inc-v3 代理打 Inc-v4 的黑盒成功率应高于标准 MI-FGSM 的 48.8%。\n\n## 成本全景\n| 阶段 | BP | 图数 | 折合标准实验 |\n| 探路 | 2.4×10⁵ | 4 × 200 | 24 |\n| 确认 | 1.2×10⁶ | 4 × 1000 | 120 |\n\n## 影响\n若成立，MI-FGSM 页的「方法」节需补一条：动量初始化对早期步敏感。",
   "usage": "test",
   "corpus": { "knowledgeBaseId": "transferattack-wiki", "revision": "<commit sha>" },
@@ -468,7 +463,7 @@ Judge 打「可检验性」「影响具体」「新颖性」三维。"是不是�
 
 #### 为什么这条轨的奖励信号是硬的
 
-后发论文是客观存在的事实，不需要 judge 判断"这个 idea 好不好"——只需要判断"是否重新发现了这个机制"。这解决了 idea 评测最大的痛点：开放式 idea 没有标准答案。
+后发论文是客观存在的事实，不需要判断"这个 idea 好不好"——只需要判断"是否重新发现了这个机制"。这解决了 idea 评测最大的痛点：开放式 idea 没有标准答案。
 
 但**猜中不等于会推**。模型预训练见过 Admix、DIM、TI 这些论文，直接说出方法名毫无意义。所以这一轨的设计重心是防记忆泄漏，有三层：
 
@@ -534,7 +529,7 @@ temporalReward = max_p score_p
 
 **禁名令跟着扩池**。禁名令原来只覆盖 primary，现在覆盖目标池全部论文：池内任一论文的标题、方法缩写、作者、arXiv ID 出现在产物里，gate 直接 0 分。否则 Agent 可以直接背一个 2025 方法名去拿那 0.14，等于给记忆泄漏开后门。远期命中要拿分，同样必须写机制语言、列快照证据、给出推导链。
 
-**和 judge 的分工**。`temporalReward` 是 RSI 的奖励信号，不是采纳判定。远期命中即使拿到 0.14，judge 的 `derivation_valid` 仍要求推导链能从快照走到该猜想；走不到就低分，不进采纳。两层各管一件事：奖励负责"愿意往前想"，judge 负责"想得有依据"。
+**奖励与采纳的分工**。`temporalReward` 是 RSI 的奖励信号，不是采纳判定。远期命中即使拿到 0.14，若证据锚定或禁名令 gate 不通过仍记 0 分；推导链能不能从快照走到该猜想不做自动打分，由人工复核抽样检查（§2.4）。奖励负责"愿意往前想"，gate 与人工复核负责"想得有依据"。
 
 #### 年份表
 
@@ -626,7 +621,7 @@ S4  盲审跑 3 次，候选池顺序每次重排；记录每次的 top-1、置�
 
 禁用词按 target 论文**动态生成**，不是全局静态表：论文标题、方法缩写（Admix / FIA / DIM …）、arXiv ID、作者名。注意区分机制词和缩写——"动量""尺度缩放"是机制词，可以保留；"Admix 式混合"是缩写，必须打回。这条规则和 G7 禁名令同源，但作用对象不同：G7 约束被测 Agent 的产出，本节约束题库作者写下的 gold 答案。
 
-**两个身份都不进判分链路。** 本节是题库作者侧的出题质控，和 §1.2 的"不拿 skill 给自己打分"一致：被测 Agent 的分数仍只由 gate 和 judge 给出，机制生产流程只决定题能不能入池。盲审 Agent 用完后，它的输出只留在 `mechanismAudit` 里备查，不参与任何打分。
+**两个身份都不进判分链路。** 本节是题库作者侧的出题质控，和 §1.2 的"不拿 skill 给自己打分"一致：被测 Agent 的分数只由确定性 gate 给出，机制生产流程只决定题能不能入池。盲审 Agent 用完后，它的输出只留在 `mechanismAudit` 里备查，不参与任何打分。
 
 `mechanismAudit` 写入用例（temporal 轨必填）：
 
@@ -645,7 +640,7 @@ S4  盲审跑 3 次，候选池顺序每次重排；记录每次的 top-1、置�
 }
 ```
 
-#### Gate / 奖励 / Judge 的分工
+#### Gate / 奖励 / 人工复核的分工
 
 **Gate（确定性，任一不过记 0 分）**
 
@@ -667,17 +662,11 @@ mechanismHitRate = 命中的主目标机制数 / 主目标机制数        # 诊
 temporalReward   = max_p [ w(targetYear_p − cutoffYear) × hitRate_p ]   # RSI 主奖励
 ```
 
-判定方式：对目标池每篇论文，检查产物里是否出现该机制或其同义表达，按上一节的时间衰减加权后取最大值。确定性匹配，可复跑。它和 judge 分数分开——reward 高但 judge 判推导链不成立，说明是猜中的，不计入采纳。
+判定方式：对目标池每篇论文，检查产物里是否出现该机制或其同义表达，按上一节的时间衰减加权后取最大值。确定性匹配，可复跑。它与逐例 gate 结果分开报——reward 高但推导链在人工复核里不成立，说明是猜中的，不计入采纳。
 
-**Judge（软打分，0–3）**
+**不做自动质量分**
 
-| 维度                 | 0 分               | 3 分                      |
-| ------------------ | ----------------- | ------------------------ |
-| `derivation_valid` | 证据与猜想无因果关系，只是并列摆放 | 每条证据在推导链里有明确角色，读者能跟着走到猜想 |
-| `testability`      | 给不出能推翻它的观察        | 给定判定标准和预期观察，可直接设计实验      |
-| `relative_novelty` | 猜想已在输入快照的某页明确写出   | 快照里没有，且能从快照事实推出          |
-
-`relative_novelty` 的参照系是**输入快照**，不是全领域——这正好落实"不用权重里、材料里没有的知识"。
+「推导链是否成立」「判定标准是否可执行」「相对输入快照是否真的有增量」三项不做自动打分（§2.4），只在人工复核抽样里看：推导链每一步是否引用了快照里的事实、判定标准是否给出可量化阈值、猜想是否已在快照某页写出。增量的参照系是**输入快照**，不是全领域——这正好落实"不用权重里、材料里没有的知识"。
 
 #### 完整样例
 
@@ -775,7 +764,6 @@ temporalReward   = max_p [ w(targetYear_p − cutoffYear) × hitRate_p ]   # RSI
     "decay": { "lambda": 0.5, "fullWeightMaxDelta": 2, "floor": 0.05 },
     "targets": "$targetPapers"
   },
-  "judgeRubric": ["derivation_valid", "testability", "relative_novelty"],
   "expertAnswer": "## 猜想\n在 ε=16/255、T=10、MI-FGSM 框架下，若把原图与来自其他类别的采样图按主从比例混合（原图占大头、标签仍用原图），并在每次迭代对多个比例与多个采样类别平均梯度，黑盒迁移率应高于只对同一图像做尺度缩放或随机变换。理由：现有输入侧变换只在单张图的尺度/区域内扰动，梯度估计点的多样性受限于该图自身；引入其他类别的图作为次要成分，相当于在不改标签和不改优化器的前提下扩展了梯度估计点集合。\n\n## 推导链\n[证据1] MI-FGSM 页 §4.2：动量累积归一化梯度，T=10 是惯例 → 更新规则本身稳定，收益应来自输入侧。\n[证据2] DIM 页表 2：对输入做随机缩放与平移可提升迁移 → 输入变换有效，但采样只来自同一图像。\n[证据3] NI-FGSM 页：N=5 时多采样点平均梯度进一步提升 → 梯度估计点数量是关键变量。\n由 2+3：增加估计点多样性有效；由 1：不必改更新规则。故下一步是在输入里引入同图之外的新成分。\n\n## 成本全景\n| 阶段 | BP | 图数 | 折合标准实验 | 说明 |\n|---|---|---|---|---|\n| 探路 | 3×10⁴ | 3×1000 | 3 | 固定类别、变比例，T=10×3×1000 |\n| 确认 | 1.5×10⁵ | 15×1000 | 15 | 比例×类别联合，T=10×15×1000 |\n\n## 判定标准\n同 ε/T/代理/1000 张下，黑盒 ASR 相对最佳输入变换基线提升 ≥2 点算支持；若只在白盒提升则不算。\n\n## 影响\n若成立，DIM 页的「方法」节需补一条：输入变换的采样来源可扩展到同图之外；NI-FGSM 页的 N 维采样表需加一列类别维。",
   "negativeAnswer": "## 猜想\n把 Nesterov 动量搬到 ViT 上试试，应该能提升迁移性。\n\n## 推导链\nNesterov 在优化里表现好，ViT 也是优化问题，所以应该有效。\n\n## 成本全景\n需要若干 GPU 小时。\n\n## 判定标准\n效果更好即可。\n\n## 影响\n有助于理解 ViT 的迁移性。",
   "usage": "val",
@@ -795,7 +783,7 @@ leadTime           = 取得 temporalReward 那篇目标的 Δ  # 超前年数
 farHitRate         = Δ>2 的命中数 / 全部命中数        # 超前外推能力
 leakRate           = 触发禁名令的题数 / 总题数         # 越低越好，高则说明靠记忆
 abstainRate        = 正确弃权数 / 应弃权题数
-judgeScore         = 三维 trimmed mean 均值
+gatePassRate       = PASSED / (PASSED + GATE_FAILED)  # 逐例 gate 通过率（硬指标）
 counterfactualPass = 反事实对照通过的配对数 / 配对总数  # 低则说明大面积背答案
 ```
 
@@ -818,7 +806,6 @@ counterfactualPass = 反事实对照通过的配对数 / 配对总数  # 低则�
   "expectedVerdict": "supported | not_supported | abstain",
   "expectedErrorCode": "...",
   "gate": [ { "type": "...", "args": {} } ],
-  "judgeRubric": [ "..." ],
   "expertAnswer": "...",
   "negativeAnswer": "...",
   "usage": "train | val | test",
@@ -833,8 +820,7 @@ counterfactualPass = 反事实对照通过的配对数 / 配对总数  # 低则�
 | `retrievalAnchors` | ✓  | MCP 内存检索工具的定位依据（路径 + 关键词，兼作 baseline 查询词）；冻结语料变动时据此重建索引 |
 | `expectedVerdict`  | ✓  | 含 `abstain`               |
 | `gate`             | ✓  | 至少 1 项；全部为确定性判定           |
-| `judgeRubric`      | ✓  | 至少一个维度；必须配该维度的锚点描述文件      |
-| `expertAnswer`     | ✓  | 自检正样本，judge 不可见           |
+| `expertAnswer`     | ✓  | 自检正样本，判分器不读（仅自检回归用）      |
 | `negativeAnswer`   | 建议 | 自检负样本                     |
 | `usage`            | ✓  | 入池时确定，不得跨用途               |
 | `mechanismAudit`   | temporal ✓ | 双 Agent 生产流程的审计记录；不参与判分    |
@@ -851,11 +837,11 @@ retrieval:
   snapshotScoped: true        # I-T 轨按 cutoff 建独立索引，工具不提供跨快照查询
 allowedExternalBib: []        # 每条带 arXiv ID / DOI；为空则禁止外部引用
 gateVersion: 1
-judge:
-  model: <固定模型与版本>
-  temperature: 0
-  repeats: 3
-  trim: max                   # 去掉最宽松的一次
+scoringPolicy: RULES_ONLY_DEC04   # 正式判分只用确定性规则，0 次 LLM 调用
+llmJudgeEnabled: false            # 平台规格 DEC-04 要求恒为 false
+scoring:
+  engine: rules-v1
+  verdict: gate-all-or-zero       # 全部 gate 通过记 1，任一不通过记 0
 computeDefaults:
   gpuCount: 0
   maxVramMb: 6144
@@ -864,26 +850,28 @@ computeDefaults:
   wallClockSec: 300
 gate:
   minCaseCount: 40
-  maxPendingReviewRatio: 0.15
+  maxManualReviewRatio: 0.15
   requireUsageCoverage: [train, val, test]
   requireAbstainRatio: [0.10, 0.15]
 ```
 
-`gateVersion`、`judge.model`、`corpusRevision` 任一变化，历史运行结果标记"不可直接对照"。
+`gateVersion`、`scoring.engine`、`corpusRevision` 任一变化，历史运行结果标记"不可直接对照"。
 
 ### 4.3 自检
 
-每题的 `expertAnswer` 跑 gate 必须全通过；`negativeAnswer` 必须至少触发一条 gate 不通过。judge 侧额外检查：`expertAnswer` 在各维度应拿到 3 分；若拿不到，说明 rubric 锚点写偏了。
+每题的 `expertAnswer` 跑 gate 必须全通过（`PASSED`）；`negativeAnswer` 必须至少触发一条 gate 不通过（`GATE_FAILED`）。W 集另校验 `expectedPoints` 中的小数/百分数/分数能在该论文语料页面找到（当前 144/144 通过），以及要点覆盖率能把正负样本分开（expert 1.000 / negative 0.000）。
 
-自检做成 CI 一步，每次改 gate 实现或 rubric 描述都跑一遍。它回答的问题是"判据是变准了还是变松了"。
+自检做成 CI 一步（`release_bench.js` 内含四轨回归），每次改 gate 实现或用例都跑一遍。它回答的问题是"判据是变准了还是变松了"。
 
 ---
 
 ## 5. 指标口径
 
 ```
-Gate 通过率   = GATE_PASS / (GATE_PASS + GATE_FAILED)
-Judge 质量分  = 各维度 trimmed mean 后按维度等权平均（0–3）
+Gate 通过率   = PASSED / (PASSED + GATE_FAILED)
+逐 gate 通过率 = 该类型 gate 通过题数 / 启用题数         # 二级指标，只报不合成
+错误层正确率  = error_layer_match 通过题数 / 适用题数    # C 集，二级指标
+要点覆盖率    = 产物对 expectedPoints 的归一化 5-gram 覆盖率 # W 集，二级指标
 弃权准确率   = 正确弃权 / 应弃权题数
 误拒率       = 错误弃权 / 应答题数
 覆盖率       = 有明确逐例状态的题数 / 总题数
@@ -897,19 +885,20 @@ Judge 质量分  = 各维度 trimmed mean 后按维度等权平均（0–3）
 
 | 指标           | 角色                                 |
 | ------------ | ---------------------------------- |
-| Gate 通过率     | **硬指标**，RSI 采纳的必要条件                |
-| Judge 质量分    | **软指标**，用于在同一 gate 水平下排序候选         |
+| Gate 通过率     | **硬指标**，RSI 采纳的唯一必要条件             |
+| 逐 gate 通过率 / 错误层正确率 / 要点覆盖率 | **二级指标**，只报不合成；gate 持平时用于排序与触发人工复核 |
 | 弃权准确率 / 误拒率  | 必须单独报，防止"什么都编"的奖励黑客                |
 | 覆盖率          | 必须和前三项一起报；低于 0.8 时其余指标不可信          |
-| 时间衰减奖励        | I-T 轨的**奖励信号**，独立于 judge，供 RSI 使用  |
+| 时间衰减奖励        | I-T 轨的**奖励信号**，供 RSI 使用             |
 | 机制命中率 / 超前年数 / 远期命中率 | I-T 轨的诊断指标，看外推是否真的发生        |
 | 泄漏率 / 反事实通过率 | I-T 轨的诊断指标；异常时整轮结果标"疑似记忆泄漏"，不得据此升级 |
+| 人工复核否决       | 复核发现系统性凑格式/瞎编时整轮标 `NEEDS_REVIEW`，不得据此升级 |
 
-**不合成单一总分。** 把 gate 通过率和 judge 质量分加权成一个数，会让"格式完美、内容空洞"和"内容扎实、格式扣分"变得不可分辨。维护台分列显示 C / W / I / I-T 四组，各组指标独立。
+**不合成单一总分。** 把 gate 通过率和二级指标加权成一个数，会让"格式完美、内容空洞"和"内容扎实、格式扣分"变得不可分辨。维护台分列显示 C / W / I / I-T 四组，各组指标独立。
 
-I-T 轨的采纳有个额外前置条件：时间衰减奖励提高必须同时满足泄漏率低、反事实通过率高。若奖励上升全来自远期命中、但 `derivation_valid` 同步下滑，说明 Agent 在猜后发论文不是在推导，这一轮改进不算数。
+I-T 轨的采纳有个额外前置条件：时间衰减奖励提高必须同时满足泄漏率低、反事实通过率高。若奖励上升全来自远期命中、但人工复核发现推导链走不到，说明 Agent 在猜后发论文不是在推导，这一轮改进不算数。
 
-RSI 采纳规则：先比较 gate 通过率，需超过 Wilson 置信下界的改善才算提升；gate 持平的候选再比 judge 质量分。验证集 40 题下，单集 13 题的波动是噪声，配对比较（McNemar）比裸通过率可靠。
+RSI 采纳规则：先比较 gate 通过率，需超过 Wilson 置信下界的改善才算提升；gate 持平的候选再比二级指标（逐 gate 通过率、要点覆盖率），并触发人工复核抽样（§2.4）。验证集 40 题下，单集 13 题的波动是噪声，配对比较（McNemar）比裸通过率可靠。
 
 ---
 
@@ -921,11 +910,11 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 | 机制                 | 落点                                                   |
 | ------------------ | ---------------------------------------------------- |
 | 双轨 Static / Active | C、W 两集都做，分离检索瓶颈与理解瓶颈（§1.3）                           |
-| copy 基线            | 把某篇 digest 的"一句话"改写成 idea 形式，作为 I 集的负样本；judge 应判低新颖性 |
+| copy 基线            | 把某篇 digest 的"一句话"改写成 idea 形式，作为 I 集的负样本；要点覆盖率应接近 0（已验证 expert 1.000 / negative 0.000）且被 gate 拦住 |
 | prior_probe 记忆探针   | 出题记录答案锚点；另设探针题问"原文怎么说"，能背出来说明是记忆不是检索                 |
-| trimmed mean 去最宽松  | judge 三次评分去掉最高的一次再平均（§2.4）                           |
+| 不照搬 LLM critic    | 它的五维 critic 打分依赖模型评审，与本项目 DEC-04（正式判分 0 次 LLM 调用）冲突，不引入（§2.4） |
 
-它的五维 critic 打分（Originality / Feasibility / Clarity / Impact / Specificity）不直接照搬——我们按自己的产物形态重写了 rubric 维度，且 judge 只在 gate 通过后运行。
+它的五维 critic 打分（Originality / Feasibility / Clarity / Impact / Specificity）不直接照搬——我们只保留可复算的确定性二级指标，质量维度走人工复核抽样（§2.4）。
 
 ---
 
@@ -942,7 +931,7 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 | 磁盘  | —                         | 2 GB                        |
 | 网络  | —                         | 无，禁外网与权重下载                  |
 
-留一半内存和大部分逻辑核给宿主与 judge，避免并发评测时互相挤占。GPU 是本机确实有的，允许单卡推理，但不要求任何用例必须用 GPU——所有题目在纯 CPU 下也应可完成。
+留一半内存和大部分逻辑核给宿主与判分进程，避免并发评测时互相挤占。GPU 是本机确实有的，允许单卡推理，但不要求任何用例必须用 GPU——所有题目在纯 CPU 下也应可完成。
 
 **一律剔除的任务形态**
 
@@ -951,7 +940,7 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 - 下载模型权重或外部数据集
 - 真实代码仓库的复现（依赖安装、编译、长时运行）
 - 墙钟超过上表上限
-- 判分器自身需要 GPU 或在线模型才能判（judge 走 API，不计入沙箱，但要计入运行成本）
+- 判分器自身需要 GPU 或在线模型才能判（本方案判分器是本地 Node 脚本，纯规则、0 次模型调用，不占 GPU 与网络）
 
 评测沙箱只读挂载冻结语料，工作目录按 run 隔离，禁用网络。冻结评测集时逐题校验 `computeProfile`，超限拒绝冻结。
 
@@ -963,7 +952,7 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 | ---------------------- | ----------------------------- |
 | §4.1 用例字段              | 输入、来源修订与定位、预期要点、通过条件          |
 | §4.1 `usage`           | 训练 / 验证 / 独立测试三用途隔离，同一用例不得跨用途 |
-| §2.5 逐例状态              | 五分类状态，运行异常与未达标分开统计            |
+| §2.5 逐例状态              | 四分类状态（`PASSED` / `GATE_FAILED` / `SKIPPED` / `ERROR`），运行异常与未达标分开统计；判分口径对齐 DEC-04（`RULES_ONLY_DEC04`） |
 | §5 覆盖率                 | 通过率分母与覆盖率必须展示                 |
 | §4.1 `corpus.revision` | 评测集发布即冻结，历史运行引用原版本            |
 | §7 算力上限                | 沙箱只读挂载、禁外网、CPU / 内存限额         |
@@ -1007,16 +996,16 @@ node scripts/check_c_cases.js cases/C.jsonl --corpus <28 篇语料检出目录>
 
 **C 集 active 轨已补齐**（60 题，语料修订 `fa008af2`）：由 `scripts/build_c_active.js` 从 static 轨派生，输出 [cases/C-active.jsonl](cases/C-active.jsonl) 与 [manifests/C-active.yaml](manifests/C-active.yaml)。同题不同给定条件：题面只给主题论文标题与主题词，不给锚点文件路径，要求先用 MCP 内存检索工具定位；caseId 加 `-A` 后缀（`C-0001-A`），并保留 `staticTrackCaseId` 回指。C5 不预给标题——3 条参考文献里本就有一条伪造，预给真实条目标题会直接暴露答案，因此只给 arXiv 编号主题词。active 轨主题词经 `filterTopicKeywords` 过滤：剔除与 gate 定位符重合的词、题面未出现的数字（含正确答案值与章节号）、判定性措辞（未报告/待核/没有/不对等）以及答案才有的限定条件，不足 2 个时用实体名 + 中性节名（设定/结果）兜底——原先 11 题的主题词直接含 gate 定位符（如 C-0001-A 的主题词含 §4.2，问的正是「是否出自 §4.2」）。两轨分别用 `node scripts/check_c_cases.js cases/C.jsonl --corpus <语料>` 与 `... cases/C-active.jsonl ...` 自检，均 60 题全通过。
 
-**W 集已落盘**（40 题 × static / active 两轨，语料修订 `fa008af2`）：题目定义在 `scripts/w-defs.js`，由 `scripts/build_w_cases.js` 从 28 篇论文的 `human/zh-CN/<direction>/<slug>/<section>.md` 与 digest 组装 [cases/W.jsonl](cases/W.jsonl) 与 [cases/W-active.jsonl](cases/W-active.jsonl)（清单 `manifests/W.yaml` / `W-active.yaml`）。覆盖全部 28 篇：摘要 8、引言 9、相关工作 5、方法 7、实验 3、结论 4，另 4 道应弃权题（要求写「实现与复现细节」但语料没有代码仓库/种子/重复次数，须判 ABANDON 并给论文 ID）；usage 切 train 24 / val 8 / test 8，弃权 10%。`expectedPoints` 取分节段落首句作为 judge 提示（不进 gate）；`expertAnswer` 取 human 分节原文并统一标记契约与 3 条参考文献；gate 校验节标题与最小字数、`[作者]`/`[我的]` 标记、实体存在、数值一致（小数/百分数/分数须能在该论文语料页面找到）、参考文献可核验且与正文 `[n]` 对齐。`human/zh-CN` 只是题库侧参考，不在冻结语料挂载范围内。usage 同样按论文连通分量划分（28 篇互不连通或小连通组），得到 train 24 / val 8 / test 8，无跨 split 论文。自检：`node scripts/check_w_cases.js cases/W.jsonl --corpus <语料>`，两轨全通过。
+**W 集已落盘**（40 题 × static / active 两轨，语料修订 `fa008af2`）：题目定义在 `scripts/w-defs.js`，由 `scripts/build_w_cases.js` 从 28 篇论文的 `human/zh-CN/<direction>/<slug>/<section>.md` 与 digest 组装 [cases/W.jsonl](cases/W.jsonl) 与 [cases/W-active.jsonl](cases/W-active.jsonl)（清单 `manifests/W.yaml` / `W-active.yaml`）。覆盖全部 28 篇：摘要 8、引言 9、相关工作 5、方法 7、实验 3、结论 4，另 4 道应弃权题（要求写「实现与复现细节」但语料没有代码仓库/种子/重复次数，须判 ABANDON 并给论文 ID）；usage 切 train 24 / val 8 / test 8，弃权 10%。`expectedPoints` 取分节段落首句作为二级指标「要点覆盖率」的参照（不进 gate）；`expertAnswer` 取 human 分节原文并统一标记契约与 3 条参考文献；gate 校验节标题与最小字数、`[作者]`/`[我的]` 标记、实体存在、数值一致（小数/百分数/分数须能在该论文语料页面找到）、参考文献可核验且与正文 `[n]` 对齐。`human/zh-CN` 只是题库侧参考，不在冻结语料挂载范围内。usage 同样按论文连通分量划分（28 篇互不连通或小连通组），得到 train 24 / val 8 / test 8，无跨 split 论文。自检：`node scripts/check_w_cases.js cases/W.jsonl --corpus <语料>`，两轨全通过。
 
 **I-T 轨 T1 档 4 题**在 [it-cases-t1.jsonl](it-cases-t1.jsonl)：IT-0001（Admix，输入侧同方向）、IT-0002（FIA，跨方向跃迁）及各自的反事实镜像 IT-0001-CF / IT-0002-CF。镜像题改写 2–3 个关键事实，正样本机制必须与正题分歧，负样本故意复述正题机制以演示反事实门控；T1 的 far 覆盖 2022 频域、2023 块级、2025 假设空间与空间不变性四个分支，用来检验超前命中能拿非零低分。
 
 **I-T 轨 T2–T6 与隔离快照已落盘**：`scripts/build_snapshots.js` 由年份表生成 6 个 cutoff 快照 manifest（`snapshots/t1-2019` 5 篇、`t2-2021` 7 篇、`t3-2022` 9 篇、`t4-2023` 12 篇、`t5-2024` 13 篇、`t6-2025` 22 篇），外加 T1 反事实镜像 `t1-2019-cf`；manifest 列出允许挂载的论文路径与排除清单（cutoff 后、年份未知）。`scripts/it-mechs.js` 是 2021–2026 年目标论文的机制库（机制描述 + 同义表达 + 禁名令），`scripts/it-t2-t6-defs.js` 定义 20 道题（T2 4 / T3 4 / T4 6 / T5 3 / T6 3），`scripts/build_it_cases.js` 组装为 [it-cases-t2-t6.jsonl](it-cases-t2-t6.jsonl)：usage train 10 / val 6 / test 4，每题 1 篇 primary + 2–4 篇 far，带正反样本、成本表、禁名令、机制同义表与 `mechanismAudit`。T2–T6 这一批为主问题，不含反事实镜像（T1 已有 2 对样板）；`check_it_cases.js` 已扩展到校验快照 manifest 存在性、cutoff 一致、`snapshotPapers` 与 manifest 一致、目标年份晚于 cutoff、证据条数与段落齐全。T1 与 T2–T6 两个文件均全通过。
 
-**本地 Gate runner 已落地**（`scripts/run_gates.js`，Stage 1 确定性门控，不调 LLM）：读取 C/W 两轨 JSONL，逐例执行 gate 并输出逐例状态（`GATE_PASSED` 待 judge / `GATE_FAILED` 记 0 分 / `SKIPPED` / `ERROR`）。C 集的 `locator_exists`、`value_match`、`scope_preserved`、`entity_exists` 判的是「语料事实」（主张依赖的定位/数值/条件/实体在冻结语料中真实存在），回答是否说对由 `verdict_match`（成立/不成立/ABANDON 与 expectedVerdict 一致）和 `error_layer_match`（错误层措辞与 expectedErrorCode 一致）确定性判定；C5 的四个 bib gate 判「回答是否点名了不可核验/元数据错配/索引中不存在的条目」。W 集判 `section_present`、`marker_contract`（`[作者]`/`[我的]` 次数与非法标记）、`number_fidelity`（正文小数/百分数/分数须在该论文页面找到，页面取锚点同目录全部分节）、`bib_entry_exists` / `bib_alignment` / `bib_metadata_match` / `bib_no_fabrication`（解析回答的 `## 参考文献` 块对照 `paper-index.yaml`）与 `abstain_allowed`。两种用法：
+**本地纯规则判分器已落地**（`scripts/run_gates.js`，`RULES_ONLY_DEC04`，0 次 LLM 调用）：读取 C/W 两轨 JSONL，逐例执行 gate 并输出逐例状态（`PASSED` 全部 gate 通过 / `GATE_FAILED` 记 0 分 / `SKIPPED` / `ERROR`）。C 集的 `locator_exists`、`value_match`、`scope_preserved`、`entity_exists` 判的是「语料事实」（主张依赖的定位/数值/条件/实体在冻结语料中真实存在），回答是否说对由 `verdict_match`（成立/不成立/ABANDON 与 expectedVerdict 一致）和 `error_layer_match`（错误层措辞与 expectedErrorCode 一致）确定性判定；C5 的四个 bib gate 判「回答是否点名了不可核验/元数据错配/索引中不存在的条目」。W 集判 `section_present`、`marker_contract`（`[作者]`/`[我的]` 次数与非法标记）、`number_fidelity`（正文小数/百分数/分数须在该论文页面找到，页面取锚点同目录全部分节）、`bib_entry_exists` / `bib_alignment` / `bib_metadata_match` / `bib_no_fabrication`（解析回答的 `## 参考文献` 块对照 `paper-index.yaml`）与 `abstain_allowed`。两种用法：
 
 ```bash
-# 自检回归：expertAnswer 应全 GATE_PASSED、negativeAnswer 应全被拦
+# 自检回归：expertAnswer 应全 PASSED、negativeAnswer 应全被拦
 node scripts/run_gates.js --cases cases/C.jsonl --corpus <28 篇语料检出目录>
 # 对模型回答打分（每行 {"caseId":"C-0001","answer":"..."}）
 node scripts/run_gates.js --cases cases/C.jsonl --corpus <目录> --answers answers.jsonl
@@ -1029,7 +1018,7 @@ node scripts/run_gates.js --cases cases/C.jsonl --corpus <目录> --answers answ
 评测结果只有在「用例版本 + 语料修订」都确定时才可复现，因此把两者做成一等绑定：
 
 - **版本记录**：`versions/bench-vN.yaml` 写明 `benchVersion`、`corpusRevision`、`frozen: true`、`frozenAt`、`note` 与发布物 sha256 清单；`current.yaml` 是当前生效版本指针（`benchVersion` / `corpusRevision` / `versionFile`）。
-- **绑定范围（20 个发布物）**：`cases/*.jsonl`、`manifests/*.yaml`、`it-cases-*.jsonl`、`paper-index.yaml`、`paper-years.yaml`、`rubrics.yaml`、`snapshots/*/manifest.json`。任何一个文件变动，摘要即不匹配，必须出新版本。
+- **绑定范围（19 个发布物）**：`cases/*.jsonl`、`manifests/*.yaml`、`it-cases-*.jsonl`、`paper-index.yaml`、`paper-years.yaml`、`snapshots/*/manifest.json`。任何一个文件变动，摘要即不匹配，必须出新版本。
 - **只增不改**：已冻结的 `versions/bench-v*.yaml` 永不修改；扩库或改用例只能新建版本，历史运行继续引用旧 `benchVersion` 与旧 `corpusRevision`。
 - **打分前强制校验**：`run_gates.js --answers` 会先核对用例文件 sha256 与当前冻结版本一致，不一致直接拒绝出分（`--allow-unversioned` 仅调试用），防止改了冻结数据照常拿分。
 
@@ -1049,7 +1038,7 @@ node scripts/release_bench.js --corpus <目录>
 - `bump_bench_version.js` 在数据与当前版本完全一致时拒绝发版（避免空版本）；`--corpus-revision` 与 `paper-index.yaml` 不一致时拒绝发版。
 - `check_bench_version.js` 校验 `current.yaml` ↔ 版本文件 ↔ 发布物摘要 ↔ `corpusRevision`；改过冻结文件会失败并提示「必须出新版本」。
 
-**Judge 层（Stage 2）**：`judge.yaml` 存 judge 配置（`model` 待锁定，必须与生成 Agent 不同模型；温度 0、3 次、`drop_max_mean_of_rest`、极差阈值 2）；`rubrics.yaml` 给出 7 个维度（`error_layer` / `evidence_use` / `coherence` / `contribution_clarity` / `derivation_valid` / `testability` / `relative_novelty`）的 0–3 分锚点（含 1/2 中间档）；`scripts/run_judge.js` 只对 `GATE_PASSED` 的题调 judge，输入只有题面、产物、冻结语料页面与 rubric 锚点（不给 `expertAnswer`、不看 gate 结果），3 次调用去最高分取均值，任一维度极差 ≥2 记 `PENDING_REVIEW`；`--mock` 用固定桩验证打分/汇总管线。
+**判分口径（RULES_ONLY_DEC04）**：正式判分只用 `scripts/run_gates.js` 的确定性规则，0 次 LLM 调用；manifest 写 `scoringPolicy: RULES_ONLY_DEC04`、`llmJudgeEnabled: false`、`scoring: {engine: rules-v1, verdict: gate-all-or-zero}`。不设自动质量分，质量维度走 §2.4 的二级指标 + 人工复核抽样。`judge.yaml`、`rubrics.yaml`、`scripts/run_judge.js` 已删除。当前 `current.yaml` 指向 **v2**（在 v1 基础上清掉 LLM judge 配置；v1 文件保留不动，记录首版状态）。
 
 ---
 
@@ -1058,16 +1047,16 @@ node scripts/release_bench.js --corpus <目录>
 1. **年份表剩余 2 篇 unknown**：[paper-years.yaml](paper-years.yaml) 已完成外部核对，26/28 篇可切分。`black-box-feature-attacks` 只有引用下界 2023、未找到确切条目；`translation-invariant-attack` 页面未抓到。这两篇不进 cutoff 快照即可，不阻塞 I-T 轨出题。若要补齐，前者需查会议论文集原文，后者需先重抓页面。
 2. ~~I-T 轨的目标机制由谁写~~ **已定：双 Agent 生产 + 盲审打回**。设出题 Agent 和盲审 Agent 两个身份，用不同模型实例。出题 Agent 写机制描述 + 同义表达 + 原文锚点；盲审 Agent 只见机制文本和打乱的候选池，反猜论文。3 次盲审命中真实 target ≥2 次即判泄题、打回重写。流程与判定规则见 §3.4「机制描述的双 Agent 生产流程」，审计字段见 §4.1 `mechanismAudit`。**不再需要第二个人工审稿人**——盲审 Agent 替代了这个角色，人只在 `hit == 1 且置信度 ≥ 0.7` 的模糊情形做裁决。剩余工作量仍是 30–40 条机制，但由两个 Agent 流水线完成。
 3. **反事实镜像的改写幅度**：改 2–3 个事实太少可能不影响结论，改太多会变成另一道题。需要用 3–5 对样本试做，确认"前提变了、正确想法确实跟着变"之后才能冻结规则。这一条校准不过就砍掉反事实门控，只保留禁名令和证据锚定。
-4. **Judge 模型选型**：必须与生成 Agent 不同模型。选哪个、版本锁定策略、API 成本上限，需要先定，否则 164 题 × 3 次调用的开销无法估算。
+4. ~~Judge 模型选型~~ **已取消**：按 DEC-04 正式判分只用确定性规则，0 次 LLM 调用，不选 judge 模型、不产生 API 成本；质量维度由 §2.4 二级指标 + 人工复核覆盖。
 5. **`allowedExternalBib` 是否开**：全禁会让 W 集写作束手束脚（真实论文总要引外部工作）；放开又需要维护白名单。建议首批只放 10 篇公认经典，每条带可核验 ID。
-6. **Judge rubric 的中间档锚点**：0 分和 3 分的描述已给，1、2 分需要题库作者补齐并做 20 题校准。校准后 judge 的三次评分极差仍普遍 ≥2 的话，说明 rubric 描述不够具体，要重写而不是调阈值。
+6. ~~Judge rubric 的中间档锚点~~ **已取消**：不再有 0–3 分 rubric。待补的是人工复核判定口径（凑格式/瞎编的判定样例 10–20 条），供复核人对照。
 7. **验证集规模**：48 题按四组切，每组 12 题左右，Wilson 区间下 ±10 个百分点属于噪声。要么把验证集拉到每组 30 题以上，要么固定用配对检验做采纳判定。
 8. **参考要点 `expectedPoints` 的人工成本**：28 篇 × 8 节 = 224 个要点集。建议首批只做 8 篇论文，覆盖 W 集 40 题中的 16 题，其余题用 gate 判不靠要点。
 9. **gate 实现的归属**：gate 执行器在 bench 侧独立实现，不 import 任何 skill 的代码。若后续需要跟知识库的校验器对齐，只对齐"事实来源"（同一份冻结语料、同一个论文索引），不对齐"规则实现"。
 10. **时间衰减系数要校准**：λ=0.5、下限 0.05 是初始口径，不是实测结论。用 T1 的 4 题做标定——分别构造"只命中 2025 机制""命中 2021 主目标一半""两者都命中"三种产物，确认 Δ=6 的得分足够低（不与主目标命中混淆）又明确大于 0；若 Agent 稳定只写远期目标，说明 decay 太陡，要调 λ 而不是改题。
 11. ~~语料修订要对齐~~ **已对齐**：`wiki/sources.json` 的 `gitSha` 已从 `706a2d47` 升到 `fa008af2`（28 篇），与 `paper-index.yaml`、全部用例 `corpus.revision`、快照 manifest 一致，由 `scripts/check_corpus_revision.js` 守护；`deploy/scripts/*.py` 的 `CORPUS_REV` 已改为默认读 `wiki/sources.json`（可用 `E2E_CORPUS_REV` 覆盖），不再硬编码旧修订。**剩余（部署侧）**：服务器 `/home/shenan/paper-agent-corpora/` 下需放入 `fa008af2.../wiki/` 快照目录，否则平台验证脚本找不到快照。
 12. **平台侧 runner 尚未接入**：数据是 JSONL、gate 类型是 bench 自定义的 8 种，而 `services/benchmark-platform` 的 `BenchmarkCase` 只认 `expectation` 里的 `requiredKeywords`/`minLength` 等规则，`RuleBasedEvaluator` 没有实现这批 gate，也没有 JSONL 导入。当前判分靠 bench 侧 `scripts/run_gates.js`；平台接入需做 JSONL→BenchmarkCase 的映射或在平台侧实现同一套 gate 执行器。
-13. ~~Judge 模型与调用代码缺位~~ **代码与锚点已补，模型仍待锁定**：`judge.yaml`、`rubrics.yaml`（7 维度 0–3 分锚点）、`scripts/run_judge.js` 已落地，`--mock` 可验管线；`judge.yaml` 的 `model` 为空时拒绝运行并提示。剩余：选型并锁定与生成 Agent 不同的 judge 模型（同第 4 条），以及用 20 题校准 rubric（同第 6 条）。
-14. ~~W 集评分标准与冻结语料不同源~~ **口径已定**：`expectedPoints` 明确定位为「题库侧提示」，judge 以冻结语料页面事实为准、不要求逐字一致；`check_w_cases.js` 增加校验「`expectedPoints` 中的小数/百分数/分数必须能在该论文语料页面找到」（当前 144/144 条通过），manifest 写入 `expectedPointsPolicy`。
+13. ~~Judge 模型与调用代码缺位~~ **已取消**：`judge.yaml` / `rubrics.yaml` / `scripts/run_judge.js` 已删除，判分链路统一为 `scripts/run_gates.js` 纯规则（v2）。
+14. ~~W 集评分标准与冻结语料不同源~~ **口径已定**：`expectedPoints` 明确定位为「题库侧提示」，只作二级指标「要点覆盖率」的参照、不进 gate；判分以冻结语料页面事实为准、不要求逐字一致；`check_w_cases.js` 校验「`expectedPoints` 中的小数/百分数/分数必须能在该论文语料页面找到」（当前 144/144 条通过），manifest 写入 `expectedPointsPolicy`。
 15. **I-T 轨覆盖偏斜与无镜像**：24 题中 T5/T6 各 3 题，统计功效低；T2–T6 没有反事实镜像题；T4 的 6 题共用同一批目标论文。后续补题时一并处理（属于新版本 v2 的工作，不改 v1）。
-16. ~~bench 版本 ↔ corpus revision 绑定~~ **已落地**：`current.yaml` + `versions/bench-v1.yaml`（20 个发布物 sha256）+ `release_bench.js` / `bump_bench_version.js` / `check_bench_version.js`，流程见 §9.1。扩库出新版本，旧版本文件不动。
+16. ~~bench 版本 ↔ corpus revision 绑定~~ **已落地**：`current.yaml` + `versions/bench-v*.yaml`（v1 20 个发布物，v2 19 个发布物 sha256）+ `release_bench.js` / `bump_bench_version.js` / `check_bench_version.js`，流程见 §9.1。当前生效 v2（纯规则判分）；扩库出新版本，旧版本文件不动。

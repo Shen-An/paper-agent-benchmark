@@ -1,4 +1,4 @@
 # 当前生效的 bench 版本指针（由 bump_bench_version.js 维护）
-benchVersion: v1
+benchVersion: v2
 corpusRevision: fa008af2e4d0ed9961fd573883426a4a8b62e766
-versionFile: versions/bench-v1.yaml
+versionFile: versions/bench-v2.yaml

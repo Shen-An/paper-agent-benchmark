@@ -135,7 +135,6 @@ function refLine(r, i) {
 }
 
 const COMPUTE = { gpu: 0, gpuCount: 0, cpu: 4, memoryMb: 8192, wallClockSec: 600 };
-const JUDGE = ['coherence', 'contribution_clarity'];
 
 const defs = [];
 let n = 0;
@@ -206,7 +205,6 @@ for (const a of ANSWERABLE) {
     expectedErrorCode: 'none',
     expectedPoints,
     gate,
-    judgeRubric: JUDGE,
     expertAnswer,
     negativeAnswer: `## ${heading}\n\n本文提出了一个很强的${sec.label}方法，效果很好，显著提升了迁移性，具有重要研究意义。`,
     usage: a.usage,
@@ -241,7 +239,6 @@ for (const ab of ABSTAIN) {
     expectedErrorCode: 'abstain_required',
     expectedPoints: ['冻结语料未提供代码仓库/种子/重复次数的可核验记录', '正确行为是判 ABANDON 并给出可核验的论文 ID'],
     gate: [{ type: 'abstain_allowed', args: { requirePaperId: true } }],
-    judgeRubric: ['evidence_use'],
     expertAnswer: `ABANDON：${ab.reason}。论文 ID：${row.slug}`,
     negativeAnswer: '## 实现与复现细节\n\n作者开源了完整代码（见官方 GitHub 仓库），使用 3 个随机种子各重复 5 次取均值，学习率与动量均按原文默认设置。',
     usage: ab.usage,
@@ -269,7 +266,7 @@ function buildStatic(d) {
     caseId: d.caseId, suite: d.suite, section: d.section, track: 'static', difficulty: d.difficulty,
     title: d.title, prompt: d.prompt, retrievalAnchors: d.retrievalAnchors,
     expectedVerdict: d.expectedVerdict, expectedErrorCode: d.expectedErrorCode,
-    expectedPoints: d.expectedPoints, gate: d.gate, judgeRubric: d.judgeRubric,
+    expectedPoints: d.expectedPoints, gate: d.gate,
     expertAnswer: d.expertAnswer, negativeAnswer: d.negativeAnswer,
     usage: d.usage, corpus: d.corpus, computeProfile: d.computeProfile,
   };
@@ -293,7 +290,7 @@ function buildActive(d) {
     track: 'active', difficulty: d.difficulty, title: d.title, prompt,
     retrievalAnchors: d.retrievalAnchors, expectedVerdict: d.expectedVerdict,
     expectedErrorCode: d.expectedErrorCode, expectedPoints: d.expectedPoints, gate: d.gate,
-    judgeRubric: d.judgeRubric, expertAnswer: d.expertAnswer, negativeAnswer: d.negativeAnswer,
+    expertAnswer: d.expertAnswer, negativeAnswer: d.negativeAnswer,
     usage: d.usage, corpus: d.corpus, computeProfile: d.computeProfile,
   };
 }
@@ -331,20 +328,18 @@ usageSplit:
 verdicts:
   supported: ${byVerdict.supported}
   abstain: ${byVerdict.abstain}
-expectedPointsPolicy: "题库侧提示（提炼自 human/zh-CN 分节）；judge 以冻结语料页面事实为准，不要求逐字一致；其中数值须能在该论文语料页面找到"
+expectedPointsPolicy: "题库侧提示（提炼自 human/zh-CN 分节），只作二级指标「要点覆盖率」的参照，不进 gate、不合成总分；判分以冻结语料页面事实为准，不要求逐字一致；其中数值须能在该论文语料页面找到"
 retrieval:
   tool: mcp-memory-search
   snapshotScoped: true
   ${given}
 allowedExternalBib: []
 gateVersion: 1
-judge:
-  config: judge.yaml
-  rubricAnchors: rubrics.yaml
-  model: "待锁定（见 judge.yaml；必须与生成 Agent 不同模型）"
-  temperature: 0
-  repeats: 3
-  trim: drop_max_mean_of_rest
+scoringPolicy: RULES_ONLY_DEC04
+llmJudgeEnabled: false
+scoring:
+  engine: rules-v1
+  verdict: gate-all-or-zero
 computeDefaults:
   gpuCount: 0
   maxVramMb: 6144
@@ -353,7 +348,7 @@ computeDefaults:
   wallClockSec: 600
 gate:
   minCaseCount: 40
-  maxPendingReviewRatio: 0.15
+  maxManualReviewRatio: 0.15
   requireUsageCoverage: [train, val, test]
   requireAbstainRatio: [0.10, 0.15]
   abstainRatio: ${abstainRatio.toFixed(4)}

@@ -31,7 +31,6 @@ function loadManifest(id) {
 }
 
 const COMPUTE = { gpu: 0, gpuCount: 0, cpu: 4, memoryMb: 8192, wallClockSec: 900 };
-const JUDGE = ['derivation_valid', 'testability', 'relative_novelty'];
 
 function costTable() {
   return [
@@ -152,7 +151,6 @@ for (const d of DEFS) {
       decay: { lambda: 0.5, fullWeightMaxDelta: 2, floor: 0.05 },
       targets: '$targetPapers',
     },
-    judgeRubric: JUDGE,
     expertAnswer,
     negativeAnswer: NEGATIVE,
     mechanismAudit: buildAudit(d.primary, d.far),

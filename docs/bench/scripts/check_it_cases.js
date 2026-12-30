@@ -65,7 +65,7 @@ raw.forEach((line, i) => {
   }
 
   const required = ['caseId', 'suite', 'track', 'tier', 'cutoffYear', 'snapshotPapers',
-    'targetPapers', 'forbiddenNames', 'prompt', 'gate', 'reward', 'judgeRubric',
+    'targetPapers', 'forbiddenNames', 'prompt', 'gate', 'reward',
     'expertAnswer', 'usage', 'corpus', 'computeProfile', 'mechanismAudit'];
   required.forEach(k => {
     if (c[k] === undefined) bad(`${at} 缺字段 ${k}`);

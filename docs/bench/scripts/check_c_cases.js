@@ -79,7 +79,7 @@ cases.forEach(({ line, c }) => {
 
   // 必填字段
   ['caseId', 'suite', 'subtype', 'track', 'difficulty', 'title', 'prompt', 'retrievalAnchors',
-    'expectedVerdict', 'expectedErrorCode', 'gate', 'judgeRubric', 'expertAnswer', 'negativeAnswer',
+    'expectedVerdict', 'expectedErrorCode', 'gate', 'expertAnswer', 'negativeAnswer',
     'usage', 'corpus', 'computeProfile'].forEach(k => {
     if (c[k] === undefined || c[k] === null || c[k] === '') bad(`${at} 缺字段 ${k}`);
   });
@@ -231,8 +231,6 @@ cases.forEach(({ line, c }) => {
   if (cp.cpu > 4) bad(`${at} cpu 超过 4`);
   if (cp.wallClockSec > 300) bad(`${at} wallClockSec 超过 C 集上限 300`);
 
-  // judgeRubric
-  if (!Array.isArray(c.judgeRubric) || c.judgeRubric.length < 1) bad(`${at} judgeRubric 为空`);
 });
 
 // 全局：用途覆盖、按论文分组的 split 隔离、弃权比例

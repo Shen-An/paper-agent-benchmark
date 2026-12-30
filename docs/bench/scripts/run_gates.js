@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// 本地确定性 gate runner（Stage 1）。
-// 读取 C / W 两轨 JSONL，对每条回答执行 gate 门控并输出逐例状态。
-// 不调用 LLM，不判质量分（Stage 2 judge 尚未接入，gate 全过记为 GATE_PASSED）。
+// 本地确定性规则判分器（RULES_ONLY_DEC04，0 次 LLM 调用）。
+// 读取 C / W 两轨 JSONL，对每条回答执行全部确定性 gate 并输出逐例状态：
+// 全部 gate 通过记 PASSED（得分），任一 gate 不通过记 GATE_FAILED（该题 0 分）。
 //
 // 用法:
 //   node run_gates.js --cases cases/C.jsonl --corpus <28 篇语料根目录>            # 自检回归：expertAnswer 应全过、negativeAnswer 应被拦
 //   node run_gates.js --cases cases/W.jsonl --corpus <目录> --answers ans.jsonl  # 对模型回答打分（每行 {"caseId":"W-0001","answer":"..."}）
 //   node run_gates.js ... --out report.jsonl                                      # 把逐例结果写到文件
 //
-// 逐例状态: GATE_PASSED（gate 全过、待 judge） / GATE_FAILED（任一 gate 不过，记 0 分） / ERROR（判分器自身出错）
+// 逐例状态: PASSED（全部规则通过） / GATE_FAILED（任一规则不通过，记 0 分） / SKIPPED（未交付） / ERROR（判分器自身出错）
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -142,7 +142,7 @@ function gateErrorLayer(c, ans) {
 }
 
 // 以下四个是「语料事实」门控：校验主张所依赖的定位/数值/条件/实体在冻结语料里真实存在，
-// 回答是否说对由 verdict_match + error_layer_match（以及 judge）判定，不在 gate 里重复判。
+// 回答是否说对由 verdict_match + error_layer_match 判定，不在 gate 里重复判。
 function gateLocatorExists(c, ans, texts) {
   const loc = c.gate.find(g => g.type === 'locator_exists').args.locator;
   const inCorpus = texts.some(t => norm(t).includes(norm(loc)));
@@ -475,7 +475,7 @@ function evaluateCase(c, answer) {
   return {
     caseId: c.caseId,
     suite,
-    status: failed.length ? 'GATE_FAILED' : 'GATE_PASSED',
+    status: failed.length ? 'GATE_FAILED' : 'PASSED',
     gates,
     reasons: failed.map(g => `${g.type}: ${g.detail}`),
   };
@@ -523,13 +523,13 @@ function main() {
     for (const r of results) sum[r.status] = (sum[r.status] || 0) + 1;
     console.log('回答评分:', results.length, '题', JSON.stringify(sum));
   } else {
-    // 自检回归：expertAnswer 应 GATE_PASSED，negativeAnswer 应 GATE_FAILED
+    // 自检回归：expertAnswer 应 PASSED，negativeAnswer 应 GATE_FAILED
     let ok = 0, bad = 0;
     const badList = [];
     for (const c of cases) {
       const rp = evaluateCase(c, c.expertAnswer);
       const rn = evaluateCase(c, c.negativeAnswer);
-      const passOk = rp.status === 'GATE_PASSED';
+      const passOk = rp.status === 'PASSED';
       const negOk = rn.status === 'GATE_FAILED';
       if (passOk && negOk) { ok++; }
       else {

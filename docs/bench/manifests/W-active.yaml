@@ -25,7 +25,7 @@ usageSplit:
 verdicts:
   supported: 36
   abstain: 4
-expectedPointsPolicy: "题库侧提示（提炼自 human/zh-CN 分节）；judge 以冻结语料页面事实为准，不要求逐字一致；其中数值须能在该论文语料页面找到"
+expectedPointsPolicy: "题库侧提示（提炼自 human/zh-CN 分节），只作二级指标「要点覆盖率」的参照，不进 gate、不合成总分；判分以冻结语料页面事实为准，不要求逐字一致；其中数值须能在该论文语料页面找到"
 retrieval:
   tool: mcp-memory-search
   snapshotScoped: true
@@ -33,13 +33,11 @@ retrieval:
   withheldFromAgent: [retrievalAnchors.paths]
 allowedExternalBib: []
 gateVersion: 1
-judge:
-  config: judge.yaml
-  rubricAnchors: rubrics.yaml
-  model: "待锁定（见 judge.yaml；必须与生成 Agent 不同模型）"
-  temperature: 0
-  repeats: 3
-  trim: drop_max_mean_of_rest
+scoringPolicy: RULES_ONLY_DEC04
+llmJudgeEnabled: false
+scoring:
+  engine: rules-v1
+  verdict: gate-all-or-zero
 computeDefaults:
   gpuCount: 0
   maxVramMb: 6144
@@ -48,7 +46,7 @@ computeDefaults:
   wallClockSec: 600
 gate:
   minCaseCount: 40
-  maxPendingReviewRatio: 0.15
+  maxManualReviewRatio: 0.15
   requireUsageCoverage: [train, val, test]
   requireAbstainRatio: [0.10, 0.15]
   abstainRatio: 0.1000

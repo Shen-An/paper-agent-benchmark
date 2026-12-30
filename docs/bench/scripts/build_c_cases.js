@@ -14,7 +14,6 @@ const defs = [
 const CORPUS_REV = 'fa008af2e4d0ed9961fd573883426a4a8b62e766';
 const OUT_DIR = path.resolve(here, '../cases');
 const MANIFEST_DIR = path.resolve(here, '../manifests');
-const JUDGE_RUBRIC = ['error_layer', 'evidence_use'];
 const COMPUTE = { gpu: 0, gpuCount: 0, cpu: 4, memoryMb: 8192, wallClockSec: 300 };
 
 // 内部一致性检查：编号连续、子类题量符合设计、usage 覆盖
@@ -57,7 +56,6 @@ const lines = defs.map((d) => JSON.stringify({
   expectedVerdict: d.verdict,
   expectedErrorCode: d.errorCode,
   gate: d.gate,
-  judgeRubric: JUDGE_RUBRIC,
   expertAnswer: d.expert,
   negativeAnswer: d.negative,
   usage: d.usage,
@@ -95,13 +93,11 @@ retrieval:
   snapshotScoped: true
 allowedExternalBib: []
 gateVersion: 1
-judge:
-  config: judge.yaml
-  rubricAnchors: rubrics.yaml
-  model: "待锁定（见 judge.yaml；必须与生成 Agent 不同模型）"
-  temperature: 0
-  repeats: 3
-  trim: drop_max_mean_of_rest
+scoringPolicy: RULES_ONLY_DEC04
+llmJudgeEnabled: false
+scoring:
+  engine: rules-v1
+  verdict: gate-all-or-zero
 computeDefaults:
   gpuCount: 0
   maxVramMb: 6144
@@ -110,7 +106,7 @@ computeDefaults:
   wallClockSec: 300
 gate:
   minCaseCount: 60
-  maxPendingReviewRatio: 0.15
+  maxManualReviewRatio: 0.15
   requireUsageCoverage: [train, val, test]
   requireAbstainRatio: [0.10, 0.15]
   abstainRatio: ${abstainRatio.toFixed(4)}

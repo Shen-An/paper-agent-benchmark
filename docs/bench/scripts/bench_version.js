@@ -32,7 +32,7 @@ function listVersionedFiles() {
   addDir('cases', (f) => f.endsWith('.jsonl'));
   addDir('manifests', (f) => f.endsWith('.yaml'));
   addDir('snapshots', () => false);
-  for (const f of ['it-cases-t1.jsonl', 'it-cases-t2-t6.jsonl', 'paper-index.yaml', 'paper-years.yaml', 'rubrics.yaml']) add(f);
+  for (const f of ['it-cases-t1.jsonl', 'it-cases-t2-t6.jsonl', 'paper-index.yaml', 'paper-years.yaml']) add(f);
   // snapshots/<id>/manifest.json
   const snapDir = path.join(benchRoot, 'snapshots');
   if (fs.existsSync(snapDir)) {

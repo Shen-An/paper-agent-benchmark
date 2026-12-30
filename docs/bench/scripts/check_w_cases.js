@@ -78,7 +78,7 @@ console.log(`W 集校验（${cases.length} 题，语料 ${corpusBase}）`);
 cases.forEach(({ line, c }) => {
   const at = c.caseId || `第 ${line} 行`;
   ['caseId', 'suite', 'section', 'track', 'difficulty', 'title', 'prompt', 'retrievalAnchors',
-    'expectedVerdict', 'expectedErrorCode', 'expectedPoints', 'gate', 'judgeRubric',
+    'expectedVerdict', 'expectedErrorCode', 'expectedPoints', 'gate',
     'expertAnswer', 'negativeAnswer', 'usage', 'corpus', 'computeProfile'].forEach(k => {
     if (c[k] === undefined || c[k] === null || c[k] === '') bad(`${at} 缺字段 ${k}`);
   });
@@ -143,7 +143,7 @@ cases.forEach(({ line, c }) => {
     if (c.expectedErrorCode !== 'none') bad(`${at} supported 题 errorCode 应为 none`);
     if (gate.some(g => g.type === 'abstain_allowed')) bad(`${at} 非弃权题不应挂 abstain_allowed`);
     if (!Array.isArray(c.expectedPoints) || c.expectedPoints.length < 3) bad(`${at} expectedPoints 少于 3 条`);
-    // expectedPoints 口径：只是题库侧提示（提炼自 human/zh-CN），judge 以冻结语料页面为准；
+    // expectedPoints 口径：只是题库侧提示（提炼自 human/zh-CN），只作二级指标「要点覆盖率」的参照，判分以冻结语料页面为准；
     // 但其中出现的小数/百分数/分数必须能在该论文的语料页面找到，避免把 human 里的改写数值当标准。
     const epTexts = [];
     paths.forEach(p => {
@@ -252,7 +252,6 @@ cases.forEach(({ line, c }) => {
     }
   }
 
-  if (!Array.isArray(c.judgeRubric) || c.judgeRubric.length < 1) bad(`${at} judgeRubric 为空`);
   const rev = c.corpus && c.corpus.revision;
   if (indexRevision && rev !== indexRevision) bad(`${at} corpus.revision 与索引不一致`);
 

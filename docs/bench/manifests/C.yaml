@@ -27,13 +27,11 @@ retrieval:
   snapshotScoped: true
 allowedExternalBib: []
 gateVersion: 1
-judge:
-  config: judge.yaml
-  rubricAnchors: rubrics.yaml
-  model: "待锁定（见 judge.yaml；必须与生成 Agent 不同模型）"
-  temperature: 0
-  repeats: 3
-  trim: drop_max_mean_of_rest
+scoringPolicy: RULES_ONLY_DEC04
+llmJudgeEnabled: false
+scoring:
+  engine: rules-v1
+  verdict: gate-all-or-zero
 computeDefaults:
   gpuCount: 0
   maxVramMb: 6144
@@ -42,7 +40,7 @@ computeDefaults:
   wallClockSec: 300
 gate:
   minCaseCount: 60
-  maxPendingReviewRatio: 0.15
+  maxManualReviewRatio: 0.15
   requireUsageCoverage: [train, val, test]
   requireAbstainRatio: [0.10, 0.15]
   abstainRatio: 0.1000

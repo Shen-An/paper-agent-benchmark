@@ -1,0 +1,28 @@
+# bench 冻结版本记录 —— 发布后不得修改本文件；扩库或改用例只能新建版本
+benchVersion: v2
+corpusRevision: fa008af2e4d0ed9961fd573883426a4a8b62e766
+frozen: true
+frozenAt: "2026-12-30"
+note: "清掉 LLM judge：删除 judge.yaml/rubrics.yaml/run_judge.js 与 judgeRubric 字段，判分统一为纯规则 RULES_ONLY_DEC04（0 次 LLM 调用）"
+previousVersion: v1
+fileCount: 19
+digests:
+  cases/C-active.jsonl: 93b5c9513fe41733e6868e69f2c274dd7b15410f63a14d9384d6bb0b274991d1
+  cases/C.jsonl: db3151a3d62224bbd2842f943587b691ecde50301ab4fd61a6cdb84357282a1b
+  cases/W-active.jsonl: aeb6a6aae110df5d49fcb07402fa78702ecc8d0df2f38a34711387836a6af64e
+  cases/W.jsonl: c2be6122e1b58ff8c16499c86a33c5657c83bb663510e7d8bdf07992ff31c704
+  it-cases-t1.jsonl: 3ca6eeb7630b849600e29553247d68e27553302f10b8912c79ae780453adb45d
+  it-cases-t2-t6.jsonl: 7d25a9a3b08b655f5a7b927d37204233e2688620740b6aef3f53f58c74c95a6a
+  manifests/C-active.yaml: 7c8bfb729d75792bac5eb8f220c3d987d22a8b0fc5d35b5758afc006051b037e
+  manifests/C.yaml: 4ac4ad578ab0eeb5cf3ec922e4e48570333107a898dcea83018fb56a7682a24b
+  manifests/W-active.yaml: e1f0fd7078ea402275bc05c741c842cd308190ec8c17b4fd24b330471f4a827b
+  manifests/W.yaml: df24505c66871a8b3f5ee17c5ee108a917f1f974b972281287e24596793b4122
+  paper-index.yaml: 457c705f21d5a63bad0295e4785797db86bfda96df2118bc74f53458555ff4d4
+  paper-years.yaml: a52c0c41263d0a819051fa2f40106d52743117c0eb95fcd7d276913f15f01266
+  snapshots/t1-2019-cf/manifest.json: d618a5e307ae2648da66b307167c01eda74c959abb9b2dd6b673aa3829c85155
+  snapshots/t1-2019/manifest.json: 8c77a77ac28c533740e4c6e66e3413d89188df501d6530b2e8b5ebc9b29a20a6
+  snapshots/t2-2021/manifest.json: 0ff5c286f9f21be05934b891cf1e08ab712b008513c2a6200083ef1b5608e2bb
+  snapshots/t3-2022/manifest.json: f44c21a5fa7bc7e773e4d781d06a1673b023ffc1176614bff9e6e669d13a421b
+  snapshots/t4-2023/manifest.json: e5cc27a0597c5395dba88412f9ae8d6b57960dde18e36259f4139d7ae136de92
+  snapshots/t5-2024/manifest.json: 7e6ebf4a7ad71f08f7ed12308ed2d61b3f20b010aafe0d8af54ee30e4e801896
+  snapshots/t6-2025/manifest.json: 823a44dbe029bcc742ecb33a7b0814c5df66c92452fca33cdb4aecf8c2894611

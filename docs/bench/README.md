@@ -6,12 +6,12 @@
 
 | 文件 | 内容 |
 | --- | --- |
-| [bench-design.md](bench-design.md) | 四个评测组的任务、两层判分架构、数据格式、指标口径、出题清单 |
+| [bench-design.md](bench-design.md) | 四个评测组的任务、纯规则判分架构、数据格式、指标口径、出题清单 |
 | [paper-years.yaml](paper-years.yaml) | 28 篇论文的发表年份与证据来源，I-T 轨的切分依据 |
 | [paper-index.yaml](paper-index.yaml) | 28 篇论文的标题 / arXiv 编号 / DOI / 年份索引，G4 参考文献门控与 C5 的唯一核验依据 |
 | [cases/C.jsonl](cases/C.jsonl) | C 集 60 题 static 轨（C1–C5，给锚点路径），语料修订 `fa008af2` |
 | [cases/C-active.jsonl](cases/C-active.jsonl) | C 集 60 题 active 轨（同题不给路径，只给主题论文标题与主题词） |
-| [manifests/C.yaml](manifests/C.yaml)、[manifests/C-active.yaml](manifests/C-active.yaml) | C 集两轨清单（题量、用途、弃权比例、judge 与 gate 配置） |
+| [manifests/C.yaml](manifests/C.yaml)、[manifests/C-active.yaml](manifests/C-active.yaml) | C 集两轨清单（题量、用途、弃权比例、判分口径与 gate 配置） |
 | [cases/W.jsonl](cases/W.jsonl) | W 集 40 题 static 轨（写作，给材料路径），含 4 道应弃权题 |
 | [cases/W-active.jsonl](cases/W-active.jsonl) | W 集 40 题 active 轨（只给主题论文标题与主题词） |
 | [manifests/W.yaml](manifests/W.yaml)、[manifests/W-active.yaml](manifests/W-active.yaml) | W 集两轨清单 |
@@ -27,24 +27,22 @@
 | [scripts/it-mechs.js](scripts/it-mechs.js)、[scripts/it-t2-t6-defs.js](scripts/it-t2-t6-defs.js)、[scripts/build_it_cases.js](scripts/build_it_cases.js) | I-T 目标论文机制库、T2–T6 题目定义与组装 |
 | [scripts/extract_year_hints.js](scripts/extract_year_hints.js) | 从 `digest.md` 提取年份候选线索，辅助维护年份表 |
 | [scripts/check_it_cases.js](scripts/check_it_cases.js) | 校验 I-T 用例的 JSON 结构、快照 manifest、禁名令、成本算术、审计与算力上限 |
-| [scripts/run_gates.js](scripts/run_gates.js) | 本地 Stage 1 gate runner：执行确定性门控、输出逐例状态，支持自检回归与对模型回答打分 |
+| [scripts/run_gates.js](scripts/run_gates.js) | 本地纯规则判分器（`RULES_ONLY_DEC04`，0 次 LLM 调用）：执行确定性门控、输出逐例状态，支持自检回归与对模型回答打分 |
 | [scripts/usage_split.js](scripts/usage_split.js) | 按论文连通分量划分 train/val/test，避免同篇论文跨 split 泄漏 |
 | [scripts/check_corpus_revision.js](scripts/check_corpus_revision.js) | 校验 `wiki/sources.json` 与 bench 数据、快照 manifest 的语料修订一致 |
 | [current.yaml](current.yaml)、[versions/](versions/) | 当前生效的 bench 版本指针与冻结版本记录（bench 版本 ↔ corpus revision ↔ 发布物 sha256） |
-| [judge.yaml](judge.yaml)、[rubrics.yaml](rubrics.yaml) | Stage 2 judge 配置（模型待锁定）与 7 个质量维度的 0–3 分锚点 |
 | [scripts/bench_version.js](scripts/bench_version.js) | 版本绑定库（摘要计算、版本读取与校验） |
 | [scripts/release_bench.js](scripts/release_bench.js) | 发布回归：语料修订一致性 + 三个 check 脚本 + 四轨 gate 回归 + 版本绑定校验，一条命令跑完 |
 | [scripts/bump_bench_version.js](scripts/bump_bench_version.js) | 扩库/改用例后发新版本：跑回归 → 写 `versions/bench-vN.yaml` → 切 `current.yaml`（旧版本文件不动） |
 | [scripts/check_bench_version.js](scripts/check_bench_version.js) | 校验 current.yaml ↔ 版本文件 ↔ 发布物摘要 ↔ corpusRevision |
-| [scripts/run_judge.js](scripts/run_judge.js) | Stage 2 judge 执行器：只对 GATE_PASSED 调 judge、3 次去最高取均值、极差 ≥2 进 PENDING_REVIEW，`--mock` 验管线 |
 
 ## 四个评测组
 
 | 组 | 测什么 | 题量 | 判分锚点 |
 | --- | --- | --- | --- |
 | **C 引用** | 引用是否成立、错在哪一层 | 60 | 定位存在性、数值精确匹配、条件完整性、实体存在、参考文献可核验 |
-| **W 写作** | 写某一节能否做到引用可核验、格式合规、论证连贯 | 40 | 结构、标记契约、数值一致、参考文献、论证与贡献 |
-| **I 诊断** | 能否产出可检验、算术自洽、影响可定位的猜想 | 40 | 交付格式、成本算术、弃权资格 + 质量软打分 |
+| **W 写作** | 写某一节能否做到引用可核验、格式合规 | 40 | 结构、标记契约、数值一致、参考文献（+ 要点覆盖率二级指标） |
+| **I 诊断** | 能否产出可检验、算术自洽、影响可定位的猜想 | 40 | 交付格式、成本算术、弃权资格（纯规则门控，不做自动质量分） |
 | **I-T 时间外推** | 只给 cutoff 前的论文，能否产出后发论文才出现的 idea | 24 | 证据锚定、禁名令、反事实对照、时间衰减奖励 |
 
 合计 164 题，按论文连通分量切 train / val / test 供 RSI 三用途隔离使用（C 43/9/8、W 24/8/8、I-T T2–T6 10/6/4、T1 4 题），同一篇论文的题目只进一个 split。弃权题内嵌各组（10–15%），不单设一组。
@@ -56,13 +54,13 @@ I-T 组用后发论文的核心机制作为奖励信号，通过隔离快照、�
 * **C 集 60 题两轨已完成**：static 轨 [cases/C.jsonl](cases/C.jsonl) + active 轨 [cases/C-active.jsonl](cases/C-active.jsonl)（caseId 加 `-A` 后缀，题面只给主题论文标题与主题词、不含锚点路径；C5 不预给标题，避免暴露哪条是伪造文献）。构成：C1 定位核验 15（6 成立 + 3 引用有效性 + 3 证据性质 + 3 应弃权）、C2 数值核验 15（9 成立 + 3 内容歪曲 + 3 条件错配）、C3 条件完整性 10、C4 幽灵引用 10（7 归属错误 + 3 库外引用应弃权）、C5 参考文献 10（5 伪造编号 + 5 标题错配）；supported 15 / not_supported 39 / abstain 6（10%），usage 按论文连通分量划分为 train 43 / val 9 / test 8（8 个论文组，无跨 split 论文）。active 轨主题词已过滤掉 gate 定位符、题面未出现的数字与判定性措辞，不再泄题。`paper-index.yaml` 是 bib 核验索引。自检：`node scripts/check_c_cases.js cases/C.jsonl --corpus <28 篇语料检出目录>`（active 同理），两轨各 60 题全通过；`node scripts/run_gates.js --cases cases/C.jsonl --corpus <目录>` 正负样本回归 60/60 符合预期。
 * **W 集 40 题两轨已完成**：static 轨 [cases/W.jsonl](cases/W.jsonl) + active 轨 [cases/W-active.jsonl](cases/W-active.jsonl)，覆盖全部 28 篇论文。分节 abstract 8 / introduction 9 / related-work 5 / method 7 / experiment 3 / conclusion 4，另 4 道应弃权题（要求写「实现与复现细节」但语料未提供代码仓库/种子/重复次数，须判 ABANDON 并给论文 ID）；usage 按论文连通分量划分为 train 24 / val 8 / test 8（28 组，无跨 split 论文），弃权 10%。参考要点与正样本从 `human/zh-CN` 分节提炼（该目录不在冻结语料挂载范围内，仅作题库侧参考）。Gate 校验节标题与字数、`[作者]`/`[我的]` 标记契约、实体存在、数值一致（小数/百分数/分数必须能在论文语料页面找到）、3 条参考文献可核验且与正文 `[n]` 对齐。自检：`node scripts/check_w_cases.js cases/W.jsonl --corpus <28 篇语料检出目录>`，两轨全通过；`node scripts/run_gates.js --cases cases/W.jsonl --corpus <目录>` 正负样本回归 40/40 符合预期。
 * **I-T 轨 24 题与 6 个快照已完成**：T1 档 4 题在 [it-cases-t1.jsonl](it-cases-t1.jsonl)（IT-0001/0002 及反事实镜像），T2–T6 共 20 题在 [it-cases-t2-t6.jsonl](it-cases-t2-t6.jsonl)（T2 4 / T3 4 / T4 6 / T5 3 / T6 3，usage train 10 / val 6 / test 4）。快照 manifest 在 [snapshots/](snapshots/)：t1-2019（5 篇）、t2-2021（7）、t3-2022（9）、t4-2023（12）、t5-2024（13）、t6-2025（22），外加 T1 反事实镜像 t1-2019-cf。T2–T6 覆盖 2022–2026 年的 17 个 primary 方向（频域、神经元归因、块级、结构不变、非线性路径、动量初始化、块内缩放、假设空间、多尺度、局部平移、空间不变、语义+频域混合、多特征注意力、特征空间优化、特征置换、前端几何、ViT 引导、透视、局部子空间），每题带 primary + far 目标池、禁名令、成本表、机制同义表与 `mechanismAudit`。自检：`node scripts/check_it_cases.js it-cases-t1.jsonl` 与 `it-cases-t2-t6.jsonl` 全通过。审计字段目前为流程演示值，冻结时必须用不同模型实例重跑盲审替换。
-* **本地 Gate runner 已落地**：[scripts/run_gates.js](scripts/run_gates.js) 实现 Stage 1 全部 gate 与 verdict/错误层一致性检查，输出逐例状态（`GATE_PASSED` 待 judge / `GATE_FAILED` 记 0 分 / `SKIPPED` / `ERROR`）；自检回归 C 60、C-active 60、W 40、W-active 40 全部「正负样本均符合预期」。`wiki/sources.json` 的 `gitSha` 已升到 `fa008af2`，`scripts/check_corpus_revision.js` 守护一致性；`deploy/scripts/*.py` 的 `CORPUS_REV` 改为默认读 `wiki/sources.json`。
-* **首版已冻结为 `v1`**（`current.yaml` + `versions/bench-v1.yaml`，20 个发布物）：`release_bench.js` 12/12 通过；Judge 配置与执行器（`judge.yaml` / `rubrics.yaml` / `run_judge.js`）已就位，`--mock` 管线 60 题全 PASS，真实 judge 模型待锁定。
-* **下一步**：锁定 Judge 模型并做 20 题 rubric 校准（§10 第 4、6、13 条）；平台侧接入 JSONL 与 gate 执行器（§10 第 12 条）；服务器放入 28 篇语料快照目录（§10 第 11 条）；用不同模型实例真跑盲审替换 `mechanismAudit` 演示值；补 T2–T6 的反事实镜像题与 T5/T6 题量（§10 第 15 条，出 v2）。
+* **本地纯规则判分器已落地**：[scripts/run_gates.js](scripts/run_gates.js) 实现全部 gate 与 verdict/错误层一致性检查（`RULES_ONLY_DEC04`，0 次 LLM 调用），输出逐例状态（`PASSED` 全部 gate 通过 / `GATE_FAILED` 记 0 分 / `SKIPPED` / `ERROR`）；自检回归 C 60、C-active 60、W 40、W-active 40 全部「正负样本均符合预期」。`wiki/sources.json` 的 `gitSha` 已升到 `fa008af2`，`scripts/check_corpus_revision.js` 守护一致性；`deploy/scripts/*.py` 的 `CORPUS_REV` 改为默认读 `wiki/sources.json`。
+* **当前版本 `v2`（纯规则判分）**：`current.yaml` 指向 `versions/bench-v2.yaml`（19 个发布物）；在 v1 基础上删除 `judge.yaml` / `rubrics.yaml` / `scripts/run_judge.js` 与全部 `judgeRubric` 字段，manifest 改为 `scoringPolicy: RULES_ONLY_DEC04`、`llmJudgeEnabled: false`、`scoring: {engine: rules-v1, verdict: gate-all-or-zero}`。`release_bench.js` 12/12 通过；v1 文件保留不动，记录首版状态。
+* **下一步**：补人工复核抽样口径与 10–20 条校准案例（§10 第 6 条）；平台侧接入 JSONL 与 gate 执行器（§10 第 12 条）；服务器放入 28 篇语料快照目录（§10 第 11 条）；用不同模型实例真跑盲审替换 `mechanismAudit` 演示值；补 T2–T6 的反事实镜像题与 T5/T6 题量（§10 第 15 条，出 v3）。
 
 ## 版本冻结与扩库流程
 
-bench 版本与语料修订一一绑定：`current.yaml` 指向 `versions/bench-vN.yaml`，后者记录绑定的 `corpusRevision` 与 20 个发布物的 sha256。扩库后必须出新版本，旧版本文件不动：
+bench 版本与语料修订一一绑定：`current.yaml` 指向 `versions/bench-vN.yaml`，后者记录绑定的 `corpusRevision` 与 19 个发布物的 sha256。扩库后必须出新版本，旧版本文件不动：
 
 ```bash
 node scripts/release_bench.js --corpus <28 篇语料目录> --allow-dirty-version   # 全量回归
@@ -74,12 +72,12 @@ node scripts/release_bench.js --corpus <目录>                                 
 
 ## 判分架构
 
-**两层，顺序执行**：
+**一层，纯规则 all-or-nothing**（`scoringPolicy: RULES_ONLY_DEC04`，0 次 LLM 调用）：
 
-1. **确定性 Gate（资格门控）**：格式、算术、引用、参考文献、弃权五组，任一不通过记 0 分，不进入下一层。
-2. **LLM as Judge（质量软打分）**：只在 gate 通过后运行，按 rubric 各维度打 0–3 分，固定模型、温度 0、三次调用取 trimmed mean。
+1. **确定性 Gate（资格门控）**：格式、算术、引用、参考文献、弃权五组（I-T 轨另加证据锚定、禁名令、反事实分歧），任一不通过记 0 分，全部通过记 1 分。
+2. **不做自动质量分**：论证连贯、贡献清晰、可检验性、新颖性等规则判不了的维度不进自动分；只报可复算的二级指标（逐 gate 通过率、错误层正确率、要点覆盖率、`temporalReward`），并辅以人工复核抽样（触发条件见 bench-design.md §2.4）。
 
-Gate 通过不等于得分，只代表有资格进入质量评审。这样正则类规则不会被优化成"凑格式拿分"——它只能保证进门，拿不到质量分。
+规则只做门控、不做加分项，"凑格式"换不来额外分数；gate 项本身按事实与契约设计（定位真实存在、数值精确匹配、bib 命中索引、算术恒等式、判定与错误层一致）。
 
 ## 三条不可绕过的约束
 
