@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 组装 W 集（写作 40 题）的 static / active 两轨 JSONL 与评测集清单。
-// 用法: node build_w_cases.js --corpus <28 篇语料检出目录>
+// 用法: node build_w_cases.js --corpus <语料检出目录>
 const fs = require('fs');
 const path = require('path');
 const { SECTIONS, ANSWERABLE, ABSTAIN } = require('./w-defs.js');
@@ -11,7 +11,7 @@ const corpusIdx = args.indexOf('--corpus');
 const corpusRoot = path.resolve(
   corpusIdx >= 0 && args[corpusIdx + 1]
     ? args[corpusIdx + 1]
-    : process.env.BENCH_CORPUS || path.join(__dirname, '../../../_corpus28')
+    : process.env.BENCH_CORPUS || path.join(__dirname, '../../../_corpus55')
 );
 const benchRoot = path.resolve(__dirname, '..');
 const indexPath = path.join(benchRoot, 'paper-index.yaml');

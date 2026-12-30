@@ -2,7 +2,7 @@
 # 生成: node scripts/build_w_cases.js
 suiteId: W
 track: static
-corpusRevision: fa008af2e4d0ed9961fd573883426a4a8b62e766
+corpusRevision: d34620c9b4553320dbc8cdff7209536d16b19d33
 caseCount: 40
 sections:
   abstract: 8

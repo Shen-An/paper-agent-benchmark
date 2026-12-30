@@ -7,7 +7,7 @@
 //   check_i_cases.js   cases/I.jsonl（I 诊断轨）
 //   run_gates.js       C/W/I-T/I 七份用例的正负样本自检回归
 //   check_bench_version.js（除 --allow-dirty-version）
-// 用法: node release_bench.js [--corpus <28 篇语料检出目录>] [--allow-dirty-version]
+// 用法: node release_bench.js [--corpus <语料检出目录>] [--allow-dirty-version]
 'use strict';
 const { spawnSync } = require('child_process');
 const path = require('path');
@@ -20,12 +20,12 @@ const opt = (name, def) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : def;
 };
-const corpusArg = opt('corpus', process.env.BENCH_CORPUS || path.resolve(benchRoot, '../../../_corpus28'));
+const corpusArg = opt('corpus', process.env.BENCH_CORPUS || path.resolve(benchRoot, '../../../_corpus55'));
 const corpus = path.resolve(corpusArg);
 const allowDirty = argv.includes('--allow-dirty-version');
 
 if (!fs.existsSync(corpus)) {
-  console.error(`语料目录不存在: ${corpus}（用 --corpus 指定 28 篇语料检出目录）`);
+  console.error(`语料目录不存在: ${corpus}（用 --corpus 指定 语料检出目录）`);
   process.exit(2);
 }
 

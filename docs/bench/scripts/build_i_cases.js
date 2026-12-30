@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 组装 I 诊断轨 40 题（cases/I.jsonl + manifests/I.yaml）。
-// 用法: node build_i_cases.js [--corpus <28 篇语料检出目录>]
+// 用法: node build_i_cases.js [--corpus <语料检出目录>]
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -12,7 +12,7 @@ const argv = process.argv.slice(2);
 const ci = argv.indexOf('--corpus');
 const corpusRoot = path.resolve(ci >= 0 && argv[ci + 1]
   ? argv[ci + 1]
-  : process.env.BENCH_CORPUS || path.resolve(benchRoot, '../../../_corpus28'));
+  : process.env.BENCH_CORPUS || path.resolve(benchRoot, '../../../_corpus55'));
 
 const indexPath = path.join(benchRoot, 'paper-index.yaml');
 const indexText = fs.readFileSync(indexPath, 'utf8');

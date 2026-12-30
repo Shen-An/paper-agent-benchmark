@@ -8,20 +8,20 @@
 | --- | --- |
 | [bench-design.md](bench-design.md) | 四个评测组的任务、纯规则判分架构、数据格式、指标口径、出题清单 |
 | [manual-review.md](manual-review.md) | 人工复核手册：触发条件、判定分类、12 条校准样例、输出格式 |
-| [paper-years.yaml](paper-years.yaml) | 28 篇论文的发表年份与证据来源，I-T 轨的切分依据 |
-| [paper-index.yaml](paper-index.yaml) | 28 篇论文的标题 / arXiv 编号 / DOI / 年份索引，G4 参考文献门控与 C5 的唯一核验依据 |
-| [cases/C.jsonl](cases/C.jsonl) | C 集 60 题 static 轨（C1–C5，给锚点路径），语料修订 `fa008af2` |
+| [paper-years.yaml](paper-years.yaml) | 55 篇论文的发表年份与证据来源，I-T 轨的切分依据 |
+| [paper-index.yaml](paper-index.yaml) | 55 篇论文的标题 / arXiv 编号 / DOI / 年份索引，G4 参考文献门控与 C5 的唯一核验依据 |
+| [cases/C.jsonl](cases/C.jsonl) | C 集 60 题 static 轨（C1–C5，给锚点路径），语料修订 `d34620c9` |
 | [cases/C-active.jsonl](cases/C-active.jsonl) | C 集 60 题 active 轨（同题不给路径，只给主题论文标题与主题词） |
 | [manifests/C.yaml](manifests/C.yaml)、[manifests/C-active.yaml](manifests/C-active.yaml) | C 集两轨清单（题量、用途、弃权比例、判分口径与 gate 配置） |
 | [cases/W.jsonl](cases/W.jsonl) | W 集 40 题 static 轨（写作，给材料路径），含 4 道应弃权题 |
 | [cases/W-active.jsonl](cases/W-active.jsonl) | W 集 40 题 active 轨（只给主题论文标题与主题词） |
 | [manifests/W.yaml](manifests/W.yaml)、[manifests/W-active.yaml](manifests/W-active.yaml) | W 集两轨清单 |
-| [cases/I.jsonl](cases/I.jsonl) | I 诊断轨 40 题（5 视角 × 8，含 4 道应弃权题），语料修订 `fa008af2` |
+| [cases/I.jsonl](cases/I.jsonl) | I 诊断轨 40 题（5 视角 × 8，含 4 道应弃权题），语料修订 `d34620c9` |
 | [manifests/I.yaml](manifests/I.yaml) | I 诊断轨清单（视角/用途配比、弃权比例、判分口径与 gate 配置） |
 | [it-cases-t1.jsonl](it-cases-t1.jsonl) | I-T 轨 T1 档 4 题（IT-0001/0002 及反事实镜像），含正反样本与双 Agent 审计字段 |
 | [it-cases-t2-t6.jsonl](it-cases-t2-t6.jsonl) | I-T 轨 T2–T6 共 20 题（T2 4 / T3 4 / T4 6 / T5 3 / T6 3） |
 | [snapshots/](snapshots/) | 6 个 cutoff 隔离快照 manifest（t1-2019 … t6-2025）与 T1 反事实镜像快照 t1-2019-cf |
-| [scripts/build_paper_index.js](scripts/build_paper_index.js) | 从 28 篇 digest 与年份表生成论文索引 |
+| [scripts/build_paper_index.js](scripts/build_paper_index.js) | 从 55 篇 digest 与年份表生成论文索引 |
 | [scripts/build_c_cases.js](scripts/build_c_cases.js)、[scripts/build_c_active.js](scripts/build_c_active.js) | 组装 C 集 static 轨 / 由 static 派生 active 轨 |
 | [scripts/check_c_cases.js](scripts/check_c_cases.js) | 校验 C 集两轨结构、锚点、gate 参数、bib 索引、用途覆盖与弃权比例 |
 | [scripts/w-defs.js](scripts/w-defs.js)、[scripts/build_w_cases.js](scripts/build_w_cases.js) | W 集题目定义与两轨组装（从 human/zh-CN 分节提炼参考要点与正样本） |
@@ -54,24 +54,25 @@
 
 合计 164 题，按论文连通分量切 train / val / test 供 RSI 三用途隔离使用（C 43/9/8、W 24/8/8、I 24/8/8、I-T T2–T6 10/6/4、T1 2/2/0，合计 103/33/28），同一篇论文的题目只进一个 split。弃权题内嵌各组（10–15%），不单设一组。
 
-I-T 组用后发论文的核心机制作为奖励信号，通过隔离快照、证据锚定和禁名令防止 Agent 靠参数记忆背答案。奖励按命中机制的超前年数衰减：越晚出现的 idea 分越低但不为 0（T1 命中 2025 年为 0.14），避免"超前回答反而拿 0"把外推能力压掉。它依赖 [paper-years.yaml](paper-years.yaml)：28 篇已全部核对，26 篇可切分（6 篇库内直接证据、2 篇库内线索、18 篇外部核对），2 篇未定年不进 cutoff。详见 [§3.4](bench-design.md#34-it-轨时间外推-idea新增-24-题)。
+I-T 组用后发论文的核心机制作为奖励信号，通过隔离快照、证据锚定和禁名令防止 Agent 靠参数记忆背答案。奖励按命中机制的超前年数衰减：越晚出现的 idea 分越低但不为 0（T1 命中 2025 年为 0.14），避免"超前回答反而拿 0"把外推能力压掉。它依赖 [paper-years.yaml](paper-years.yaml)：55 篇已全部核对，53 篇可切分（7 篇库内直接证据、4 篇库内线索、42 篇外部核对），2 篇未定年不进 cutoff。详见 [§3.4](bench-design.md#34-it-轨时间外推-idea新增-24-题)。
 
 **出题进度**：
 
 * **C 集 60 题两轨已完成**：static 轨 [cases/C.jsonl](cases/C.jsonl) + active 轨 [cases/C-active.jsonl](cases/C-active.jsonl)（caseId 加 `-A` 后缀，题面只给主题论文标题与主题词、不含锚点路径；C5 不预给标题，避免暴露哪条是伪造文献）。构成：C1 定位核验 15（6 成立 + 3 引用有效性 + 3 证据性质 + 3 应弃权）、C2 数值核验 15（9 成立 + 3 内容歪曲 + 3 条件错配）、C3 条件完整性 10、C4 幽灵引用 10（7 归属错误 + 3 库外引用应弃权）、C5 参考文献 10（5 伪造编号 + 5 标题错配）；supported 15 / not_supported 39 / abstain 6（10%），usage 按论文连通分量划分为 train 43 / val 9 / test 8（8 个论文组，无跨 split 论文）。active 轨主题词已过滤掉 gate 定位符、题面未出现的数字与判定性措辞，不再泄题。`paper-index.yaml` 是 bib 核验索引。自检：`node scripts/check_c_cases.js cases/C.jsonl --corpus <28 篇语料检出目录>`（active 同理），两轨各 60 题全通过；`node scripts/run_gates.js --cases cases/C.jsonl --corpus <目录>` 正负样本回归 60/60 符合预期。
 * **W 集 40 题两轨已完成**：static 轨 [cases/W.jsonl](cases/W.jsonl) + active 轨 [cases/W-active.jsonl](cases/W-active.jsonl)，覆盖全部 28 篇论文。分节 abstract 8 / introduction 9 / related-work 5 / method 7 / experiment 3 / conclusion 4，另 4 道应弃权题（要求写「实现与复现细节」但语料未提供代码仓库/种子/重复次数，须判 ABANDON 并给论文 ID）；usage 按论文连通分量划分为 train 24 / val 8 / test 8（28 组，无跨 split 论文），弃权 10%。参考要点与正样本从 `human/zh-CN` 分节提炼（该目录不在冻结语料挂载范围内，仅作题库侧参考）。Gate 校验节标题与字数、`[作者]`/`[我的]` 标记契约、实体存在、数值一致（小数/百分数/分数必须能在论文语料页面找到）、3 条参考文献可核验且与正文 `[n]` 对齐。自检：`node scripts/check_w_cases.js cases/W.jsonl --corpus <28 篇语料检出目录>`，两轨全通过；`node scripts/run_gates.js --cases cases/W.jsonl --corpus <目录>` 正负样本回归 40/40 符合预期。
 * **I-T 轨 24 题与 6 个快照已完成**：T1 档 4 题在 [it-cases-t1.jsonl](it-cases-t1.jsonl)（IT-0001/0002 及反事实镜像），T2–T6 共 20 题在 [it-cases-t2-t6.jsonl](it-cases-t2-t6.jsonl)（T2 4 / T3 4 / T4 6 / T5 3 / T6 3，usage train 10 / val 6 / test 4）。快照 manifest 在 [snapshots/](snapshots/)：t1-2019（5 篇）、t2-2021（7）、t3-2022（9）、t4-2023（12）、t5-2024（13）、t6-2025（22），外加 T1 反事实镜像 t1-2019-cf。T2–T6 覆盖 2022–2026 年的 17 个 primary 方向（频域、神经元归因、块级、结构不变、非线性路径、动量初始化、块内缩放、假设空间、多尺度、局部平移、空间不变、语义+频域混合、多特征注意力、特征空间优化、特征置换、前端几何、ViT 引导、透视、局部子空间），每题带 primary + far 目标池、禁名令、成本表、机制同义表与 `mechanismAudit`。自检：`node scripts/check_it_cases.js it-cases-t1.jsonl` 与 `it-cases-t2-t6.jsonl` 全通过。审计字段目前为流程演示值，冻结时必须用不同模型实例重跑盲审替换。
+* **语料已扩到 55 篇（v5）**：`wiki/sources.json` 的 `gitSha` 升到 `d34620c9`；`paper-years.yaml` 补齐新增 27 篇（53/55 可切分，2 篇 unknown），`paper-index.yaml` 重建为 55 篇，6 档 I-T 快照重建（t1-2019 6 篇、t2-2021 14、t3-2022 20、t4-2023 29、t5-2024 33、t6-2025 44，外加 t1-2019-cf）。现有 164 题的锚点仍来自首期 28 篇，`corpus.revision` 已统一重绑 `d34620c9` 并全部回归通过；新增 27 篇的 C/W/I/I-T 题目扩充列入 v6。
 * **I 诊断轨 40 题已完成**：[cases/I.jsonl](cases/I.jsonl) + [manifests/I.yaml](manifests/I.yaml)，5 视角（method-transfer / contradiction / untested-assumption / scaling-regime / diagnostic）各 8 题，4 道应弃权题（10%），usage train 24 / val 8 / test 8（25 个论文组）。正样本给七段产物与 6 列成本表（`折合标准实验 = BP/10⁴`，容差 2%，各行 BP/图数 一致）；弃权题正样本为 `ABANDON` + 论文 ID。自检：`node scripts/check_i_cases.js cases/I.jsonl --corpus <28 篇语料检出目录>` 全通过；`run_gates.js --cases cases/I.jsonl --corpus <目录>` 正负样本回归 40/40。
-* **本地纯规则判分器已落地**：[scripts/run_gates.js](scripts/run_gates.js) 实现 C/W 全部 gate 与 verdict/错误层一致性检查，并接入 I-T 的禁名令、证据锚定、反事实分歧与 `temporalReward`，以及 I 诊断轨的 `verdict_match` / 七段 / 诊断轨成本表 / 弃权资格（`RULES_ONLY_DEC04`，0 次 LLM 调用），输出逐例状态（`PASSED` 全部 gate 通过 / `GATE_FAILED` 记 0 分 / `SKIPPED` / `ERROR`）；自检回归 C 60、C-active 60、W 40、W-active 40、I-T T1 4、I-T T2–T6 20、I 40 全部「正负样本均符合预期」（I-T 负样本奖励为 0）。`wiki/sources.json` 的 `gitSha` 已升到 `fa008af2`，`scripts/check_corpus_revision.js` 守护一致性；`deploy/scripts/*.py` 的 `CORPUS_REV` 改为默认读 `wiki/sources.json`。
-* **当前版本 `v4`**：`current.yaml` 指向 `versions/bench-v4.yaml`（21 个发布物）；v2 清掉 LLM judge 并改为 `RULES_ONLY_DEC04` / `llmJudgeEnabled: false`；v3 接入 I-T 判分、把 I-T 正样本证据行补齐为「论文简称 + 真实定位符」、新增平台桥接脚本与人工复核手册；v4 落盘 I 诊断轨 40 题并接入诊断轨判分与校验。`release_bench.js` 16/16 通过（含版本绑定校验）；v1–v3 文件保留不动。
-* **下一步**：平台 Worker 调用 `bench_runner_bridge.js` 并写回 `case_results`（§10 第 12 条）；服务器放入 28 篇语料快照目录（§10 第 11 条）；扩到 55 篇出 v5；用不同模型实例真跑盲审替换 `mechanismAudit` 演示值；补 T2–T6 反事实镜像与 T5/T6 题量（§10 第 15 条）。
+* **本地纯规则判分器已落地**：[scripts/run_gates.js](scripts/run_gates.js) 实现 C/W 全部 gate 与 verdict/错误层一致性检查，并接入 I-T 的禁名令、证据锚定、反事实分歧与 `temporalReward`，以及 I 诊断轨的 `verdict_match` / 七段 / 诊断轨成本表 / 弃权资格（`RULES_ONLY_DEC04`，0 次 LLM 调用），输出逐例状态（`PASSED` 全部 gate 通过 / `GATE_FAILED` 记 0 分 / `SKIPPED` / `ERROR`）；自检回归 C 60、C-active 60、W 40、W-active 40、I-T T1 4、I-T T2–T6 20、I 40 全部「正负样本均符合预期」（I-T 负样本奖励为 0）。`wiki/sources.json` 的 `gitSha` 已升到 `d34620c9`（55 篇），`scripts/check_corpus_revision.js` 守护一致性；`deploy/scripts/*.py` 的 `CORPUS_REV` 改为默认读 `wiki/sources.json`。
+* **当前版本 `v5`**：`current.yaml` 指向 `versions/bench-v5.yaml`（21 个发布物）；v2 清掉 LLM judge 并改为 `RULES_ONLY_DEC04` / `llmJudgeEnabled: false`；v3 接入 I-T 判分、把 I-T 正样本证据行补齐为「论文简称 + 真实定位符」、新增平台桥接脚本与人工复核手册；v4 落盘 I 诊断轨 40 题并接入诊断轨判分与校验；v5 语料扩到 55 篇（`d34620c9`），补 27 篇年份表、重建索引与 6 档快照（t1-2019 6 篇 … t6-2025 44 篇），全部 164 题重新绑定新修订并回归通过。`release_bench.js` 16/16 通过（含版本绑定校验）；v1–v4 文件保留不动。
+* **下一步**：平台 Worker 调用 `bench_runner_bridge.js` 并写回 `case_results`（§10 第 12 条）；服务器放入 `d34620c9` 语料快照目录（§10 第 11 条）；为新增 27 篇补 C/W/I/I-T 题（v6）；用不同模型实例真跑盲审替换 `mechanismAudit` 演示值；补 T2–T6 反事实镜像与 T5/T6 题量（§10 第 15 条）。
 
 ## 版本冻结与扩库流程
 
-bench 版本与语料修订一一绑定：`current.yaml` 指向 `versions/bench-vN.yaml`，后者记录绑定的 `corpusRevision` 与全部发布物的 sha256（当前 v4 为 21 个）。扩库后必须出新版本，旧版本文件不动：
+bench 版本与语料修订一一绑定：`current.yaml` 指向 `versions/bench-vN.yaml`，后者记录绑定的 `corpusRevision` 与全部发布物的 sha256（当前 v5 为 21 个）。扩库后必须出新版本，旧版本文件不动：
 
 ```bash
-node scripts/release_bench.js --corpus <28 篇语料目录> --allow-dirty-version   # 全量回归
+node scripts/release_bench.js --corpus <语料目录> --allow-dirty-version   # 全量回归
 node scripts/bump_bench_version.js --note "扩充到 N 篇" --corpus <目录>        # 发新版本（内部再跑一遍回归）
 node scripts/release_bench.js --corpus <目录>                                 # 复核（含版本摘要校验）
 ```

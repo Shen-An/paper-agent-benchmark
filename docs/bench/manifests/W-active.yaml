@@ -4,7 +4,7 @@ suiteId: W-active
 track: active
 baseSuite: W
 variantOf: manifests/W.yaml
-corpusRevision: fa008af2e4d0ed9961fd573883426a4a8b62e766
+corpusRevision: d34620c9b4553320dbc8cdff7209536d16b19d33
 caseCount: 40
 sections:
   abstract: 8

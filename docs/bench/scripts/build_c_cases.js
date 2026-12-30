@@ -11,7 +11,9 @@ const defs = [
   ...require('./c-defs/c3-c5.js'),
 ];
 
-const CORPUS_REV = 'fa008af2e4d0ed9961fd573883426a4a8b62e766';
+const INDEX_PATH = path.resolve(here, '../paper-index.yaml');
+const CORPUS_REV = (fs.readFileSync(INDEX_PATH, 'utf8').split('\n').find(l => l.trim().startsWith('revision:')) || '').split(':')[1].trim();
+if (!CORPUS_REV) throw new Error('paper-index.yaml 缺 corpus.revision');
 const OUT_DIR = path.resolve(here, '../cases');
 const MANIFEST_DIR = path.resolve(here, '../manifests');
 const COMPUTE = { gpu: 0, gpuCount: 0, cpu: 4, memoryMb: 8192, wallClockSec: 300 };

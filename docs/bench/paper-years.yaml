@@ -18,16 +18,16 @@ meta:
   corpus: transferattack-wiki
   corpusRevision: PENDING          # 冻结时填 commit sha
   generatedAt: 2026-12-15
-  totalPapers: 28
+  totalPapers: 55
   coverage:
-    verified: 6
-    inferred: 2
-    external: 18
+    verified: 7
+    inferred: 4
+    external: 42
     unknown: 2
   note: >-
-    28 篇全部定年：6 篇库内直接证据、2 篇库内间接线索、
-    18 篇外部核对（arXiv API 精确匹配 12 篇、宽松匹配 1 篇、会议/期刊页核对 5 篇），
-    2 篇仍 unknown。26 篇可用于 cutoff 切分。
+    55 篇全部定年：7 篇库内直接证据、4 篇库内间接线索、
+    42 篇外部核对（arXiv API 标题/ID 核对 40 篇、Crossref 1 篇、会议/期刊页 1 篇），
+    2 篇仍 unknown。53 篇可用于 cutoff 切分。
     未解决：black-box-feature-attacks（仅有引用下界 2023）、
     translation-invariant-attack（页面未抓到，标题未知）。
 
@@ -294,5 +294,252 @@ papers:
     arxivId: "1908.06281v5"
     confidence: external
     source: "arXiv:1908.06281v5 published 2019-08-17（按标题精确匹配，相似度 1）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+# ─────────────────────────────────────────────────────────────
+# 扩充至 55 篇（新增 27 篇，2026-12-30 核对）
+# ─────────────────────────────────────────────────────────────
+  - slug: boosting-transferability-via-attention
+    direction: advanced-objective
+    year: 2020
+    doi: "10.1109/CVPR42600.2020.00124"
+    venue: "CVPR 2020"
+    confidence: external
+    source: "Crossref: DOI 10.1109/CVPR42600.2020.00124, CVPR 2020, published-print 2020-06（库内无 arXiv 戳，无 arXiv 版本）"
+    usableForCutoff: true
+    note: 库内无本篇年份线索；按 Crossref 会议论文核对补入
+
+  - slug: breaking-rigidity-in-adversarial-patch-attacks
+    direction: advanced-objective
+    year: 2026
+    venue: "ECCV 2026"
+    confidence: inferred
+    source: "digest.md L100-101: 会议信息（ECCV 2026 poster）来自外部网页，PDF 无 arXiv 编号；sources.resource 为 eccv.ecva.net/virtual/2026/poster/5898"
+    usableForCutoff: true
+    note: PDF 无 arXiv 编号，依据库内来源 URL 与会议页推定为 2026
+
+  - slug: fmaa-feature-momentum-adversarial-attack
+    direction: advanced-objective
+    year: 2022
+    arxivId: "2204.10606v1"
+    confidence: external
+    source: "arXiv:2204.10606v1 published 2022-04-22（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: frame-the-adversary-structure-aware-attack-methodology
+    direction: advanced-objective
+    year: 2026
+    arxivId: "2609.31128v1"
+    confidence: external
+    source: "arXiv:2609.31128v1 published 2026-09-25（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: improving-adversarial-transferability-via-intermediate-level-perturbation-decay
+    direction: advanced-objective
+    year: 2023
+    arxivId: "2304.13410v3"
+    confidence: external
+    source: "arXiv:2304.13410v3 published 2023-04-26（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: lamp-universal-adversarial-perturbations-multi-image
+    direction: advanced-objective
+    year: 2026
+    arxivId: "2601.21220v1"
+    confidence: external
+    source: "arXiv:2601.21220v1 published 2026-01-29（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: sadca-semantic-augmented-dynamic-contrastive-attack
+    direction: advanced-objective
+    year: 2026
+    arxivId: "2603.04839v3"
+    confidence: external
+    source: "arXiv:2603.04839v3 published 2026-03-05（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: trap-transferable-and-robust-adversarial-perturbation
+    direction: advanced-objective
+    year: 2021
+    arxivId: "2108.07033v1"
+    confidence: external
+    source: "arXiv:2108.07033v1 published 2021-08-16（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: ensemble-diversity-smer
+    direction: ensemble-based
+    year: 2024
+    venue: "CVPR 2024"
+    confidence: inferred
+    source: "abstract.md L17 sources.resource: openaccess.thecvf.com/content/CVPR2024/html/Tang_Ensemble_Diversity_Facilitates_Adversarial_Transferability_CVPR_2024_paper.html"
+    usableForCutoff: true
+    note: 库内无 arXiv 戳，依据页面来源 URL 的 CVPR2024 路径推断
+
+  - slug: ghost-networks
+    direction: ensemble-based
+    year: 2018
+    arxivId: "1812.03413v3"
+    confidence: external
+    source: "arXiv:1812.03413v3 published 2018-12-09（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: svre
+    direction: ensemble-based
+    year: 2021
+    arxivId: "2111.10752v2"
+    confidence: external
+    source: "arXiv:2111.10752v2 published 2021-11-21（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: learning-with-bilevel-minimax-optimization
+    direction: gradient-based
+    year: 2026
+    arxivId: "2608.11815v1"
+    confidence: external
+    source: "arXiv:2608.11815v1 published 2026-08-12（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: refining-integration-path-for-integrated-gradient-attacks
+    direction: gradient-based
+    year: 2024
+    arxivId: "2412.18844v1"
+    confidence: external
+    source: "arXiv:2412.18844v1 published 2024-12-25（按标题精确匹配，相似度 0.89）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: skip-gradient-method
+    direction: gradient-based
+    year: 2020
+    arxivId: "2002.05990v1"
+    confidence: external
+    source: "arXiv:2002.05990v1 published 2020-02-14（按标题精确匹配，相似度 0.93）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: staircase-sign-method
+    direction: gradient-based
+    year: 2021
+    arxivId: "2104.09722v2"
+    confidence: external
+    source: "arXiv:2104.09722v2 published 2021-04-20（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: transferable-attack-based-on-integrated-gradients
+    direction: gradient-based
+    year: 2022
+    arxivId: "2205.13152v1"
+    confidence: external
+    source: "arXiv:2205.13152v1 published 2022-05-26（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: boost-adversarial-transferability-uniform-scale-mix-mask
+    direction: input-transformation-based
+    year: 2023
+    arxivId: "2311.12051v1"
+    confidence: external
+    source: "arXiv:2311.12051v1 published 2023-11-18（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: boosting-adversarial-transferability-with-learnable-patch-wise-masks
+    direction: input-transformation-based
+    year: 2023
+    arxivId: "2306.15931v2"
+    confidence: external
+    source: "arXiv:2306.15931v2 published 2023-06-28（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: foolmix-dual-blending-and-direction-update-strategy
+    direction: input-transformation-based
+    year: 2024
+    venue: "IEEE TIFS"
+    confidence: verified
+    source: "abstract.md L62-64: Manuscript received 8 August 2023 ... accepted 17 April 2024; Date of publication 25 April 2024; experiment.md 页脚 IEEE TIFS VOL. 19, 2024"
+    usableForCutoff: true
+    note: IEEE TIFS 2024 正式发表版，库内 PDF 页脚有明确卷期与出版日期
+
+  - slug: improving-transferability-of-adversarial-examples-with-arbitrary-style-transfer
+    direction: input-transformation-based
+    year: 2023
+    arxivId: "2308.10601v1"
+    confidence: external
+    source: "arXiv:2308.10601v1 published 2023-08-21（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: improving-transferability-of-adversarial-examples-with-rdim-dem-rf
+    direction: input-transformation-based
+    year: 2021
+    arxivId: "2112.06011v1"
+    confidence: external
+    source: "arXiv:2112.06011v1 published 2021-12-11（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: path-augmented-method-pam
+    direction: input-transformation-based
+    year: 2023
+    arxivId: "2303.15735v1"
+    confidence: external
+    source: "arXiv:2303.15735v1 published 2023-03-28（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: sapr-self-attention-patches-restructure
+    direction: input-transformation-based
+    year: 2022
+    arxivId: "2204.12680v1"
+    confidence: external
+    source: "arXiv:2204.12680v1 published 2022-04-27（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: transferable-adversarial-examples-with-bayesian-approach
+    direction: input-transformation-based
+    year: 2022
+    arxivId: "2208.06538"
+    confidence: external
+    source: "arXiv:2208.06538 published 2022-08-13（按 ID 核对，标题为 Transferable Adversarial Examples with Bayes Approach）"
+    usableForCutoff: true
+    note: 外部核对补入；digest 中写作 Bayesian Approach，arXiv 标题为 Bayes Approach
+
+  - slug: fpr-forward-propagation-refinement
+    direction: model-related
+    year: 2025
+    arxivId: "2503.15404v1"
+    confidence: external
+    source: "arXiv:2503.15404v1 published 2025-03-19（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: harnessing-computation-redundancy-vits
+    direction: model-related
+    year: 2025
+    arxivId: "2504.10804v3"
+    confidence: external
+    source: "arXiv:2504.10804v3 published 2025-04-15（按标题精确匹配，相似度 1.00）"
+    usableForCutoff: true
+    note: 外部核对补入，库内正文无本篇时间线索
+
+  - slug: mup-masking-unimportant-parameters-of-surrogate-model
+    direction: model-related
+    year: 2023
+    arxivId: "2304.06908v1"
+    confidence: external
+    source: "arXiv:2304.06908v1 published 2023-04-14（按标题精确匹配，相似度 0.85）"
     usableForCutoff: true
     note: 外部核对补入，库内正文无本篇时间线索
