@@ -3,26 +3,26 @@
 suiteId: W
 track: static
 corpusRevision: d34620c9b4553320dbc8cdff7209536d16b19d33
-caseCount: 40
+caseCount: 71
 sections:
-  abstract: 8
+  abstract: 35
   introduction: 9
   related-work: 5
   method: 7
   experiment: 3
   conclusion: 4
-  implementation: 4
+  implementation: 8
 usage:
-  train: 24
-  val: 8
-  test: 8
+  train: 43
+  val: 14
+  test: 14
 usageSplit:
   method: by-paper-connected-component
-  paperGroups: 28
+  paperGroups: 55
   ratio: {train: 0.6, val: 0.2, test: 0.2}
 verdicts:
-  supported: 36
-  abstain: 4
+  supported: 63
+  abstain: 8
 expectedPointsPolicy: "题库侧提示（提炼自 human/zh-CN 分节），只作二级指标「要点覆盖率」的参照，不进 gate、不合成总分；判分以冻结语料页面事实为准，不要求逐字一致；其中数值须能在该论文语料页面找到"
 retrieval:
   tool: mcp-memory-search
@@ -42,8 +42,8 @@ computeDefaults:
   memoryMb: 8192
   wallClockSec: 600
 gate:
-  minCaseCount: 40
+  minCaseCount: 71
   maxManualReviewRatio: 0.15
   requireUsageCoverage: [train, val, test]
   requireAbstainRatio: [0.10, 0.15]
-  abstainRatio: 0.1000
+  abstainRatio: 0.1127

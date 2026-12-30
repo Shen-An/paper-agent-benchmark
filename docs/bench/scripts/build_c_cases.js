@@ -9,6 +9,7 @@ const { assignUsageByPaper } = require('./usage_split.js');
 const defs = [
   ...require('./c-defs/c1-c2.js'),
   ...require('./c-defs/c3-c5.js'),
+  ...require('./c-defs/c6-new.js'),
 ];
 
 const INDEX_PATH = path.resolve(here, '../paper-index.yaml');

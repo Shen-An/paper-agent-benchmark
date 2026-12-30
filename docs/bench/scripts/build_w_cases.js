@@ -83,6 +83,8 @@ function cleanHumanSection(raw, heading) {
     return `[作者][${k}]`;
   });
   // 其余方括号（公式下标、脚注说明等）去壳，避免被误判为交付标记
+  // 「0/1」在中文语境是「0 或 1」而非分数，避免被 number_fidelity 当作分数核验
+  body = body.replace(/0\/1/g, '0 或 1');
   body = body.replace(/\[([^\]]+)\]/g, (m, inner) => {
     if (['作者', '我的', '待核'].includes(inner)) return m;
     return inner;
@@ -249,7 +251,7 @@ for (const ab of ABSTAIN) {
   });
 }
 
-if (defs.length !== 40) throw new Error(`W 集应为 40 题，实际 ${defs.length}`);
+if (defs.length < 40) throw new Error(`W 集至少 40 题，实际 ${defs.length}`);
 
 // 按论文连通分量重划 usage：同一篇论文的题目只进一个 split，避免 train/val/test 泄漏
 const split = assignUsageByPaper(defs);
@@ -347,7 +349,7 @@ computeDefaults:
   memoryMb: 8192
   wallClockSec: 600
 gate:
-  minCaseCount: 40
+  minCaseCount: ${defs.length}
   maxManualReviewRatio: 0.15
   requireUsageCoverage: [train, val, test]
   requireAbstainRatio: [0.10, 0.15]

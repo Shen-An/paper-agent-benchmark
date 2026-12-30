@@ -3,25 +3,25 @@
 suiteId: C
 track: static
 corpusRevision: d34620c9b4553320dbc8cdff7209536d16b19d33
-caseCount: 60
+caseCount: 91
 subtypes:
-  C1: 15
+  C1: 46
   C2: 15
   C3: 10
   C4: 10
   C5: 10
 usage:
-  train: 43
-  val: 9
-  test: 8
+  train: 55
+  val: 18
+  test: 18
 usageSplit:
   method: by-paper-connected-component
-  paperGroups: 8
+  paperGroups: 35
   ratio: {train: 0.6, val: 0.2, test: 0.2}
 verdicts:
-  supported: 15
+  supported: 42
   not_supported: 39
-  abstain: 6
+  abstain: 10
 retrieval:
   tool: mcp-memory-search
   snapshotScoped: true
@@ -43,4 +43,4 @@ gate:
   maxManualReviewRatio: 0.15
   requireUsageCoverage: [train, val, test]
   requireAbstainRatio: [0.10, 0.15]
-  abstainRatio: 0.1000
+  abstainRatio: 0.1099

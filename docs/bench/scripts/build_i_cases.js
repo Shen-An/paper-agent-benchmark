@@ -188,7 +188,7 @@ computeDefaults:
   memoryMb: 8192
   wallClockSec: 900
 gate:
-  minCaseCount: 40
+  minCaseCount: ${cases.length}
   maxManualReviewRatio: 0.15
   requireUsageCoverage: [train, val, test]
   requireAbstainRatio: [0.10, 0.15]

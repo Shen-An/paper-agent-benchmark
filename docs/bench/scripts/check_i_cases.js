@@ -192,7 +192,7 @@ cases.forEach(({ line, c }) => {
   if (cp.wallClockSec > 900) bad(`${at} wallClockSec 超过 900`);
 });
 
-VIEWPOINTS.forEach(v => { if (vpCount[v] !== 8) bad(`视角 ${v} 题量 ${vpCount[v]} ≠ 8`); });
+VIEWPOINTS.forEach(v => { if (vpCount[v] < 8) bad(`视角 ${v} 题量 ${vpCount[v]} < 8`); });
 ['train', 'val', 'test'].forEach(u => { if (!usageCount[u]) bad(`usage 缺少 ${u}`); });
 
 // 按论文分组的 split 隔离
