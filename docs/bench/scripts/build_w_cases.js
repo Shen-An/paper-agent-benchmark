@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { SECTIONS, ANSWERABLE, ABSTAIN } = require('./w-defs.js');
+const { assignUsageByPaper } = require('./usage_split.js');
 
 const args = process.argv.slice(2);
 const corpusIdx = args.indexOf('--corpus');
@@ -253,6 +254,9 @@ for (const ab of ABSTAIN) {
 
 if (defs.length !== 40) throw new Error(`W 集应为 40 题，实际 ${defs.length}`);
 
+// 按论文连通分量重划 usage：同一篇论文的题目只进一个 split，避免 train/val/test 泄漏
+const split = assignUsageByPaper(defs);
+
 function countBy(key) { return defs.reduce((m, d) => { m[d[key]] = (m[d[key]] || 0) + 1; return m; }, {}); }
 const byUsage = countBy('usage');
 const bySection = countBy('section');
@@ -320,6 +324,10 @@ usage:
   train: ${byUsage.train}
   val: ${byUsage.val}
   test: ${byUsage.test}
+usageSplit:
+  method: by-paper-connected-component
+  paperGroups: ${split.groups}
+  ratio: {train: 0.6, val: 0.2, test: 0.2}
 verdicts:
   supported: ${byVerdict.supported}
   abstain: ${byVerdict.abstain}

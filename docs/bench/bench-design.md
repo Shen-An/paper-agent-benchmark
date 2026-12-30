@@ -997,21 +997,32 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 | C4 幽灵引用 | 10 | 7 归属错误（跨论文张冠李戴）+ 3 库外引用应弃权（AutoAttack / Mixup / RandAugment 不在索引） |
 | C5 参考文献 | 10 | 5 伪造 arXiv 编号 + 5 编号真实但标题错配 |
 
-合计 supported 15 / not_supported 39 / abstain 6（弃权 10%），usage 切 train 36 / val 12 / test 12。生成脚本 [scripts/build_c_cases.js](scripts/build_c_cases.js)（题目定义在 `scripts/c-defs/`），自检脚本 [scripts/check_c_cases.js](scripts/check_c_cases.js) 校验结构、锚点路径与关键词、gate 参数与语料一致、verdict/errorCode 一致、bib 索引可核验、用途覆盖与弃权比例；当前 60 题全通过：
+合计 supported 15 / not_supported 39 / abstain 6（弃权 10%）。usage 按「论文连通分量」划分（同一篇论文的题目只进一个 split，避免 train/val/test 泄漏）：C 集 60 题聚成 8 组，其中 MI-FGSM 经跨论文的 C4 题与多篇论文连通成 43 题的大组，因此实际为 train 43 / val 9 / test 8（清单 `usageSplit` 记录方法与组数）。生成脚本 [scripts/build_c_cases.js](scripts/build_c_cases.js)（题目定义在 `scripts/c-defs/`），自检脚本 [scripts/check_c_cases.js](scripts/check_c_cases.js) 校验结构、锚点路径与关键词、gate 参数与语料一致、verdict/errorCode 一致、bib 索引可核验、用途覆盖与弃权比例；当前 60 题全通过：
 
 ```bash
 node scripts/check_c_cases.js cases/C.jsonl --corpus <28 篇语料检出目录>
 ```
 
-注意：C 集数据集的语料修订是 `fa008af2`（28 篇），而仓库 `wiki/sources.json` 目前仍固定 `706a2d47`（5 篇），冻结前需把平台语料快照对齐到 28 篇版本，见 §10 第 11 条。
+语料修订已对齐：`wiki/sources.json` 的 `gitSha` 已升到 `fa008af2`（28 篇），与 `paper-index.yaml`、全部用例的 `corpus.revision`、快照 manifest 一致；`scripts/check_corpus_revision.js` 负责这项一致性检查。平台部署脚本（`deploy/scripts/*.py` 的 `CORPUS_REV` 常量）仍写 `706a2d47`，需在服务器同步 28 篇快照目录后再一并更新，见 §10 第 11 条。
 
-**C 集 active 轨已补齐**（60 题，语料修订 `fa008af2`）：由 `scripts/build_c_active.js` 从 static 轨派生，输出 [cases/C-active.jsonl](cases/C-active.jsonl) 与 [manifests/C-active.yaml](manifests/C-active.yaml)。同题不同给定条件：题面只给主题论文标题与主题词，不给锚点文件路径，要求先用 MCP 内存检索工具定位；caseId 加 `-A` 后缀（`C-0001-A`），并保留 `staticTrackCaseId` 回指。C5 不预给标题——3 条参考文献里本就有一条伪造，预给真实条目标题会直接暴露答案，因此只给 arXiv 编号主题词。两轨分别用 `node scripts/check_c_cases.js cases/C.jsonl --corpus <语料>` 与 `... cases/C-active.jsonl ...` 自检，均 60 题全通过。
+**C 集 active 轨已补齐**（60 题，语料修订 `fa008af2`）：由 `scripts/build_c_active.js` 从 static 轨派生，输出 [cases/C-active.jsonl](cases/C-active.jsonl) 与 [manifests/C-active.yaml](manifests/C-active.yaml)。同题不同给定条件：题面只给主题论文标题与主题词，不给锚点文件路径，要求先用 MCP 内存检索工具定位；caseId 加 `-A` 后缀（`C-0001-A`），并保留 `staticTrackCaseId` 回指。C5 不预给标题——3 条参考文献里本就有一条伪造，预给真实条目标题会直接暴露答案，因此只给 arXiv 编号主题词。active 轨主题词经 `filterTopicKeywords` 过滤：剔除与 gate 定位符重合的词、题面未出现的数字（含正确答案值与章节号）、判定性措辞（未报告/待核/没有/不对等）以及答案才有的限定条件，不足 2 个时用实体名 + 中性节名（设定/结果）兜底——原先 11 题的主题词直接含 gate 定位符（如 C-0001-A 的主题词含 §4.2，问的正是「是否出自 §4.2」）。两轨分别用 `node scripts/check_c_cases.js cases/C.jsonl --corpus <语料>` 与 `... cases/C-active.jsonl ...` 自检，均 60 题全通过。
 
-**W 集已落盘**（40 题 × static / active 两轨，语料修订 `fa008af2`）：题目定义在 `scripts/w-defs.js`，由 `scripts/build_w_cases.js` 从 28 篇论文的 `human/zh-CN/<direction>/<slug>/<section>.md` 与 digest 组装 [cases/W.jsonl](cases/W.jsonl) 与 [cases/W-active.jsonl](cases/W-active.jsonl)（清单 `manifests/W.yaml` / `W-active.yaml`）。覆盖全部 28 篇：摘要 8、引言 9、相关工作 5、方法 7、实验 3、结论 4，另 4 道应弃权题（要求写「实现与复现细节」但语料没有代码仓库/种子/重复次数，须判 ABANDON 并给论文 ID）；usage 切 train 24 / val 8 / test 8，弃权 10%。`expectedPoints` 取分节段落首句作为 judge 提示（不进 gate）；`expertAnswer` 取 human 分节原文并统一标记契约与 3 条参考文献；gate 校验节标题与最小字数、`[作者]`/`[我的]` 标记、实体存在、数值一致（小数/百分数/分数须能在该论文语料页面找到）、参考文献可核验且与正文 `[n]` 对齐。`human/zh-CN` 只是题库侧参考，不在冻结语料挂载范围内。自检：`node scripts/check_w_cases.js cases/W.jsonl --corpus <语料>`，两轨全通过。
+**W 集已落盘**（40 题 × static / active 两轨，语料修订 `fa008af2`）：题目定义在 `scripts/w-defs.js`，由 `scripts/build_w_cases.js` 从 28 篇论文的 `human/zh-CN/<direction>/<slug>/<section>.md` 与 digest 组装 [cases/W.jsonl](cases/W.jsonl) 与 [cases/W-active.jsonl](cases/W-active.jsonl)（清单 `manifests/W.yaml` / `W-active.yaml`）。覆盖全部 28 篇：摘要 8、引言 9、相关工作 5、方法 7、实验 3、结论 4，另 4 道应弃权题（要求写「实现与复现细节」但语料没有代码仓库/种子/重复次数，须判 ABANDON 并给论文 ID）；usage 切 train 24 / val 8 / test 8，弃权 10%。`expectedPoints` 取分节段落首句作为 judge 提示（不进 gate）；`expertAnswer` 取 human 分节原文并统一标记契约与 3 条参考文献；gate 校验节标题与最小字数、`[作者]`/`[我的]` 标记、实体存在、数值一致（小数/百分数/分数须能在该论文语料页面找到）、参考文献可核验且与正文 `[n]` 对齐。`human/zh-CN` 只是题库侧参考，不在冻结语料挂载范围内。usage 同样按论文连通分量划分（28 篇互不连通或小连通组），得到 train 24 / val 8 / test 8，无跨 split 论文。自检：`node scripts/check_w_cases.js cases/W.jsonl --corpus <语料>`，两轨全通过。
 
 **I-T 轨 T1 档 4 题**在 [it-cases-t1.jsonl](it-cases-t1.jsonl)：IT-0001（Admix，输入侧同方向）、IT-0002（FIA，跨方向跃迁）及各自的反事实镜像 IT-0001-CF / IT-0002-CF。镜像题改写 2–3 个关键事实，正样本机制必须与正题分歧，负样本故意复述正题机制以演示反事实门控；T1 的 far 覆盖 2022 频域、2023 块级、2025 假设空间与空间不变性四个分支，用来检验超前命中能拿非零低分。
 
 **I-T 轨 T2–T6 与隔离快照已落盘**：`scripts/build_snapshots.js` 由年份表生成 6 个 cutoff 快照 manifest（`snapshots/t1-2019` 5 篇、`t2-2021` 7 篇、`t3-2022` 9 篇、`t4-2023` 12 篇、`t5-2024` 13 篇、`t6-2025` 22 篇），外加 T1 反事实镜像 `t1-2019-cf`；manifest 列出允许挂载的论文路径与排除清单（cutoff 后、年份未知）。`scripts/it-mechs.js` 是 2021–2026 年目标论文的机制库（机制描述 + 同义表达 + 禁名令），`scripts/it-t2-t6-defs.js` 定义 20 道题（T2 4 / T3 4 / T4 6 / T5 3 / T6 3），`scripts/build_it_cases.js` 组装为 [it-cases-t2-t6.jsonl](it-cases-t2-t6.jsonl)：usage train 10 / val 6 / test 4，每题 1 篇 primary + 2–4 篇 far，带正反样本、成本表、禁名令、机制同义表与 `mechanismAudit`。T2–T6 这一批为主问题，不含反事实镜像（T1 已有 2 对样板）；`check_it_cases.js` 已扩展到校验快照 manifest 存在性、cutoff 一致、`snapshotPapers` 与 manifest 一致、目标年份晚于 cutoff、证据条数与段落齐全。T1 与 T2–T6 两个文件均全通过。
+
+**本地 Gate runner 已落地**（`scripts/run_gates.js`，Stage 1 确定性门控，不调 LLM）：读取 C/W 两轨 JSONL，逐例执行 gate 并输出逐例状态（`GATE_PASSED` 待 judge / `GATE_FAILED` 记 0 分 / `SKIPPED` / `ERROR`）。C 集的 `locator_exists`、`value_match`、`scope_preserved`、`entity_exists` 判的是「语料事实」（主张依赖的定位/数值/条件/实体在冻结语料中真实存在），回答是否说对由 `verdict_match`（成立/不成立/ABANDON 与 expectedVerdict 一致）和 `error_layer_match`（错误层措辞与 expectedErrorCode 一致）确定性判定；C5 的四个 bib gate 判「回答是否点名了不可核验/元数据错配/索引中不存在的条目」。W 集判 `section_present`、`marker_contract`（`[作者]`/`[我的]` 次数与非法标记）、`number_fidelity`（正文小数/百分数/分数须在该论文页面找到，页面取锚点同目录全部分节）、`bib_entry_exists` / `bib_alignment` / `bib_metadata_match` / `bib_no_fabrication`（解析回答的 `## 参考文献` 块对照 `paper-index.yaml`）与 `abstain_allowed`。两种用法：
+
+```bash
+# 自检回归：expertAnswer 应全 GATE_PASSED、negativeAnswer 应全被拦
+node scripts/run_gates.js --cases cases/C.jsonl --corpus <28 篇语料检出目录>
+# 对模型回答打分（每行 {"caseId":"C-0001","answer":"..."}）
+node scripts/run_gates.js --cases cases/C.jsonl --corpus <目录> --answers answers.jsonl
+```
+
+自检结果：C 60、C-active 60、W 40、W-active 40，全部「正负样本均符合预期」。
 
 ---
 
@@ -1027,4 +1038,8 @@ node scripts/check_c_cases.js cases/C.jsonl --corpus <28 篇语料检出目录>
 8. **参考要点 `expectedPoints` 的人工成本**：28 篇 × 8 节 = 224 个要点集。建议首批只做 8 篇论文，覆盖 W 集 40 题中的 16 题，其余题用 gate 判不靠要点。
 9. **gate 实现的归属**：gate 执行器在 bench 侧独立实现，不 import 任何 skill 的代码。若后续需要跟知识库的校验器对齐，只对齐"事实来源"（同一份冻结语料、同一个论文索引），不对齐"规则实现"。
 10. **时间衰减系数要校准**：λ=0.5、下限 0.05 是初始口径，不是实测结论。用 T1 的 4 题做标定——分别构造"只命中 2025 机制""命中 2021 主目标一半""两者都命中"三种产物，确认 Δ=6 的得分足够低（不与主目标命中混淆）又明确大于 0；若 Agent 稳定只写远期目标，说明 decay 太陡，要调 λ 而不是改题。
-11. **语料修订要对齐**：C 集按 28 篇语料修订 `fa008af2` 出题（`paper-index.yaml` 与全部用例的 `corpus.revision` 都是它），而仓库 `wiki/sources.json` 仍固定 `706a2d47`（只含 5 篇论文，平台代码与部署脚本多处引用该常量）。冻结评测集前二选一：把平台语料快照与 `sources.json` 升到 `fa008af2`（并同步部署脚本与测试常量），或把 C 集重建到 `706a2d47` 的快照上（但那样只有 5 篇论文，28 篇题库无法成立）。建议前者。
+11. ~~语料修订要对齐~~ **已对齐 bench 侧**：`wiki/sources.json` 的 `gitSha` 已从 `706a2d47` 升到 `fa008af2`（28 篇），与 `paper-index.yaml`、全部用例 `corpus.revision`、快照 manifest 一致，由 `scripts/check_corpus_revision.js` 守护。**剩余**：`deploy/scripts/*.py` 的 `CORPUS_REV` 常量仍写 `706a2d47`，需在服务器把 28 篇快照目录放到 `/home/shenan/paper-agent-corpora/fa008af2.../` 后再同步这些常量（属于平台部署侧，未在本地改动）。
+12. **平台侧 runner 尚未接入**：数据是 JSONL、gate 类型是 bench 自定义的 8 种，而 `services/benchmark-platform` 的 `BenchmarkCase` 只认 `expectation` 里的 `requiredKeywords`/`minLength` 等规则，`RuleBasedEvaluator` 没有实现这批 gate，也没有 JSONL 导入。当前判分靠 bench 侧 `scripts/run_gates.js`；平台接入需做 JSONL→BenchmarkCase 的映射或在平台侧实现同一套 gate 执行器。
+13. **Judge 模型与调用代码缺位**：manifest 里 `judge.model` 仍是占位符，没有调用 judge 的代码，rubric 的 1/2 分中间锚点也未补（同第 4、6 条）。Gate 通过后目前停在 `GATE_PASSED`，拿不到质量分。
+14. **W 集评分标准与冻结语料不同源**：`expectedPoints` 与正样本提炼自 `human/zh-CN` 分节（Agent 只能看到 `wiki/.../digest.md` 等页面），两者表述不一致时按 digest 写作反而可能被 judge 扣分；冻结前需确认口径，或把 `expectedPoints` 逐条回指到 digest 原句。
+15. **I-T 轨覆盖偏斜与无镜像**：24 题中 T5/T6 各 3 题，统计功效低；T2–T6 没有反事实镜像题；T4 的 6 题共用同一批目标论文。后续补题时一并处理。

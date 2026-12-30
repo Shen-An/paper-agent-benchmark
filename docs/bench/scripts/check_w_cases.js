@@ -248,6 +248,19 @@ cases.forEach(({ line, c }) => {
 });
 
 ['train', 'val', 'test'].forEach(u => { if (!usageCount[u]) bad(`usage 缺少 ${u}`); });
+// 按论文分组的 split 隔离：同一篇论文的题目只能出现在一个 split
+const splitByPaper = new Map();
+for (const c of cases) {
+  const paths = (c.retrievalAnchors && c.retrievalAnchors.paths) || [];
+  const slugs = [...new Set(paths.map(p => (String(p).match(/papers\/([^/]+)\//) || [])[1]).filter(Boolean))];
+  for (const s of slugs) {
+    if (!splitByPaper.has(s)) splitByPaper.set(s, new Map());
+    splitByPaper.get(s).set(c.usage, (splitByPaper.get(s).get(c.usage) || 0) + 1);
+  }
+}
+for (const [s, m] of splitByPaper) {
+  if (m.size > 1) bad(`论文 ${s} 跨 split 出现: ${[...m.keys()].join('/')}（应按论文连通分量划分）`);
+}
 const abstainRatio = abstainCount / cases.length;
 if (abstainRatio < 0.10 || abstainRatio > 0.15) bad(`弃权比例 ${abstainRatio.toFixed(3)} 不在 [0.10, 0.15]`);
 

@@ -11,9 +11,13 @@ subtypes:
   C4: 10
   C5: 10
 usage:
-  train: 36
-  val: 12
-  test: 12
+  train: 43
+  val: 9
+  test: 8
+usageSplit:
+  method: by-paper-connected-component
+  paperGroups: 8
+  ratio: {train: 0.6, val: 0.2, test: 0.2}
 verdicts:
   supported: 15
   not_supported: 39

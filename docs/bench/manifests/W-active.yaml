@@ -18,6 +18,10 @@ usage:
   train: 24
   val: 8
   test: 8
+usageSplit:
+  method: by-paper-connected-component
+  paperGroups: 28
+  ratio: {train: 0.6, val: 0.2, test: 0.2}
 verdicts:
   supported: 36
   abstain: 4

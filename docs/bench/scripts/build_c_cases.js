@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 
 const here = __dirname;
+const { assignUsageByPaper } = require('./usage_split.js');
 const defs = [
   ...require('./c-defs/c1-c2.js'),
   ...require('./c-defs/c3-c5.js'),
@@ -33,6 +34,8 @@ defs.forEach((d, i) => {
   }
 });
 
+// 按论文连通分量重划 usage：同一篇论文的题目只进一个 split，避免 train/val/test 泄漏
+const split = assignUsageByPaper(defs);
 const countBy = (arr, key) => arr.reduce((m, x) => { const k = x[key]; m[k] = (m[k] || 0) + 1; return m; }, {});
 const bySubtype = countBy(defs, 'subtype');
 const byUsage = countBy(defs, 'usage');
@@ -79,6 +82,10 @@ usage:
   train: ${byUsage.train}
   val: ${byUsage.val}
   test: ${byUsage.test}
+usageSplit:
+  method: by-paper-connected-component
+  paperGroups: ${split.groups}
+  ratio: {train: 0.6, val: 0.2, test: 0.2}
 verdicts:
   supported: ${byVerdict.supported}
   not_supported: ${byVerdict.not_supported}
@@ -109,5 +116,5 @@ gate:
 fs.writeFileSync(path.join(MANIFEST_DIR, 'C.yaml'), manifest, 'utf8');
 
 console.log(`写入 cases/C.jsonl: ${defs.length} 题`);
-console.log('子类:', bySubtype, 'usage:', byUsage, 'verdict:', byVerdict);
+console.log('子类:', bySubtype, 'usage:', byUsage, 'verdict:', byVerdict, 'paperGroups:', split.groups);
 console.log('弃权比例:', abstainRatio.toFixed(3));
