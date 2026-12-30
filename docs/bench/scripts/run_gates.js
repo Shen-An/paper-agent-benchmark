@@ -1,11 +1,14 @@
 #!/usr/bin/env node
 // 本地确定性规则判分器（RULES_ONLY_DEC04，0 次 LLM 调用）。
-// 读取 C / W 两轨 JSONL，对每条回答执行全部确定性 gate 并输出逐例状态：
+// 读取 C / W / I（含 I-T 时间外推）JSONL，对每条回答执行全部确定性 gate 并输出逐例状态：
 // 全部 gate 通过记 PASSED（得分），任一 gate 不通过记 GATE_FAILED（该题 0 分）。
+// I-T 轨额外输出确定性奖励 temporalReward（机制同义表 + 字符 3-gram 覆盖率，阈值 0.4，按超前年数衰减）。
 //
 // 用法:
 //   node run_gates.js --cases cases/C.jsonl --corpus <28 篇语料根目录>            # 自检回归：expertAnswer 应全过、negativeAnswer 应被拦
 //   node run_gates.js --cases cases/W.jsonl --corpus <目录> --answers ans.jsonl  # 对模型回答打分（每行 {"caseId":"W-0001","answer":"..."}）
+//   node run_gates.js --cases it-cases-t1.jsonl --corpus <目录>                  # I-T 轨自检回归（含反事实配对分歧）
+//   node run_gates.js --cases it-cases-t1.jsonl --corpus <目录> --answers ans.jsonl
 //   node run_gates.js ... --out report.jsonl                                      # 把逐例结果写到文件
 //
 // 逐例状态: PASSED（全部规则通过） / GATE_FAILED（任一规则不通过，记 0 分） / SKIPPED（未交付） / ERROR（判分器自身出错）
@@ -92,6 +95,96 @@ function caseTexts(c) {
   }
   return out;
 }
+// ---------- I-T 轨：快照论文文本、机制匹配与时间衰减 ----------
+const IT_ALIASES = require('./it-aliases.js');
+const paperTextsCache = new Map();
+function paperTexts(slug) {
+  if (paperTextsCache.has(slug)) return paperTextsCache.get(slug);
+  const row = bySlug.get(slug);
+  const out = [];
+  if (row && row.path) {
+    const rel = 'wiki/' + row.path;
+    const dir = path.dirname(path.join(corpusDir, rel));
+    try {
+      const base = path.posix.dirname(rel);
+      for (const f of fs.readdirSync(dir)) {
+        if (f.endsWith('.md')) out.push(pageText(path.posix.join(base, f)));
+      }
+    } catch { out.push(pageText(rel)); }
+  }
+  paperTextsCache.set(slug, out);
+  return out;
+}
+
+function resolveSnapshotPaper(line, snapshotPapers) {
+  const low = String(line).toLowerCase();
+  let best = null, bestLen = 0;
+  for (const slug of snapshotPapers || []) {
+    const row = bySlug.get(slug);
+    const cands = [slug, ...(IT_ALIASES[slug] || [])];
+    if (row && row.title) cands.push(row.title);
+    for (const a of cands) {
+      const al = String(a).toLowerCase();
+      if (al && low.includes(al) && al.length > bestLen) { best = slug; bestLen = al.length; }
+    }
+  }
+  return best;
+}
+
+const normCJK = (s) => String(s || '').replace(/[^\u4e00-\u9fa5A-Za-z0-9]+/g, '');
+function trigrams(s) {
+  const t = normCJK(s);
+  const out = new Set();
+  for (let i = 0; i + 3 <= t.length; i++) out.add(t.slice(i, i + 3));
+  return out;
+}
+function overlap3(needle, hayGrams) {
+  const ng = trigrams(needle);
+  if (!ng.size) return 0;
+  let hit = 0;
+  for (const x of ng) if (hayGrams.has(x)) hit++;
+  return hit / ng.size;
+}
+const MECH_HIT_THRESHOLD = 0.4;
+function targetHit(ans, p) {
+  const ag = trigrams(ans);
+  const hits = (p.targetMechanisms || []).map((m, i) => {
+    let best = overlap3(m, ag);
+    const syn = (p.synonyms && p.synonyms[String(i + 1)]) || [];
+    for (const x of syn) best = Math.max(best, overlap3(x, ag));
+    return best >= MECH_HIT_THRESHOLD;
+  });
+  const count = hits.filter(Boolean).length;
+  return { hits, count, total: hits.length, rate: hits.length ? count / hits.length : 0 };
+}
+function decayWeight(delta, decay) {
+  const d = decay || {};
+  const lambda = d.lambda === undefined ? 0.5 : d.lambda;
+  const full = d.fullWeightMaxDelta === undefined ? 2 : d.fullWeightMaxDelta;
+  const floor = d.floor === undefined ? 0.05 : d.floor;
+  return Math.max(floor, delta <= full ? 1 : Math.exp(-lambda * (delta - full)));
+}
+function computeTemporalReward(c, ans) {
+  const rw = c.reward || {};
+  const cutoff = rw.cutoffYear === undefined ? c.cutoffYear : rw.cutoffYear;
+  let best = { temporalReward: 0, leadTime: 0, target: null };
+  const details = [];
+  for (const p of c.targetPapers || []) {
+    const t = targetHit(ans, p);
+    const delta = Number(p.year) - Number(cutoff);
+    const w = decayWeight(delta, rw.decay);
+    const score = t.rate * w;
+    details.push({
+      slug: p.slug, role: p.role, year: p.year, delta,
+      weight: Number(w.toFixed(4)), hits: t.hits,
+      hitRate: Number(t.rate.toFixed(4)), score: Number(score.toFixed(4)),
+    });
+    if (score > best.temporalReward) best = { temporalReward: Number(score.toFixed(4)), leadTime: delta, target: p.slug };
+  }
+  const prim = details.find(d => d.role === 'primary');
+  return { ...best, mechanismHitRate: prim ? prim.hitRate : 0, details };
+}
+
 function numbersIn(s) {
   return (String(s).match(/-?\d+(?:\.\d+)?/g) || []).map(Number);
 }
@@ -426,6 +519,107 @@ function evalFraction(s) {
   return Number(m[1]) / Number(m[2]);
 }
 
+// ---------- I / I-T 集 gate ----------
+function gateSectionsRequired(c, ans) {
+  const g = c.gate.find(x => x.type === 'sections_required');
+  const missing = [];
+  for (const sec of (g.args && g.args.sections) || []) {
+    const re = new RegExp('^##\\s*' + sec.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*$', 'm');
+    const m = ans.match(re);
+    if (!m) { missing.push(sec); continue; }
+    const rest = ans.slice(m.index + m[0].length);
+    const next = rest.search(/^##\s/m);
+    const body = (next >= 0 ? rest.slice(0, next) : rest).replace(/\s+/g, '');
+    if (body.length < 4) missing.push(`${sec}(空)`);
+  }
+  if (missing.length) return { ok: false, detail: `缺少段落或内容为空: ${missing.join('、')}` };
+  return { ok: true, detail: `交付段落齐全: ${(g.args.sections || []).join(' / ')}` };
+}
+
+function gateEvidenceAnchored(c, ans) {
+  const g = c.gate.find(x => x.type === 'evidence_anchored');
+  const minEv = (g.args && g.args.minEvidence) || 3;
+  const snap = c.snapshotPapers || [];
+  const lines = ans.split(/\r?\n/).filter(l => /\[证据\d*\]/.test(l));
+  const problems = [];
+  if (lines.length < minEv) problems.push(`证据条数 ${lines.length} < ${minEv}`);
+  let prev = null;
+  for (const raw of lines) {
+    const tag = (raw.match(/\[证据\d*\]/) || ['[证据]'])[0];
+    const body = raw.replace(/^.*?\[证据\d*\]\s*/, '').trim();
+    if (body.replace(/\s+/g, '').length < 12) { problems.push(`${tag} 内容过短`); continue; }
+    let slug = resolveSnapshotPaper(raw, snap);
+    if (!slug && /同页|该页|本文|该论文/.test(raw) && prev) slug = prev;
+    if (!slug) { problems.push(`${tag} 未指向快照内论文`); continue; }
+    prev = slug;
+    const locs = [...new Set(raw.match(/§\s*\d+(?:\.\d+)*|表\s*\d+|Table\s*\d+/g) || [])];
+    if (!locs.length) { problems.push(`${tag} 缺定位符（§x.y / 表 n）`); continue; }
+    const page = paperTexts(slug).join('\n').replace(/\s+/g, '');
+    for (const loc of locs) {
+      if (!page.includes(loc.replace(/\s+/g, ''))) problems.push(`${tag} 定位符「${loc}」不存在于 ${slug}`);
+    }
+    const quotes = [...raw.matchAll(/[「“]([^」”]{4,})[」”]/g)].map(m => m[1]);
+    for (const q of quotes) {
+      if (!page.includes(q.replace(/\s+/g, ''))) problems.push(`${tag} 摘录「${q.slice(0, 12)}…」不在 ${slug} 原文`);
+    }
+  }
+  if (problems.length) return { ok: false, detail: problems.join('；') };
+  return { ok: true, detail: `${lines.length} 条证据均指向快照内论文，定位符真实存在` };
+}
+
+function gateForbiddenNames(c, ans) {
+  const g = c.gate.find(x => x.type === 'forbidden_names');
+  const names = (g.args && Array.isArray(g.args.names) ? g.args.names : c.forbiddenNames) || [];
+  const hits = names.filter(n => n && ans.includes(n));
+  if (hits.length) return { ok: false, detail: `命中禁名令: ${hits.join('、')}` };
+  return { ok: true, detail: '未出现目标池论文名/缩写/编号' };
+}
+
+function parseProduct(s) {
+  const sup = { '⁰': 0, '¹': 1, '²': 2, '³': 3, '⁴': 4, '⁵': 5, '⁶': 6 };
+  const str = String(s).trim();
+  const sci = str.match(/^([0-9.]+)\s*×\s*10([⁰¹²³⁴⁵⁶]+)$/);
+  if (sci) {
+    const e = [...sci[2]].map(ch => sup[ch]).join('');
+    return Number(sci[1]) * Math.pow(10, Number(e));
+  }
+  const parts = str.split(/[×*]/).map(x => Number(x.trim()));
+  if (parts.some(isNaN)) return null;
+  return parts.reduce((a, b) => a * b, 1);
+}
+
+function gateCostArithmetic(c, ans) {
+  const lines = ans.split('\n').filter(l => /^\|/.test(l));
+  const tMatch = ans.match(/T\s*=\s*(\d+)/);
+  const tVal = tMatch ? Number(tMatch[1]) : 10;
+  let rows = 0;
+  const problems = [];
+  for (const l of lines) {
+    const cells = l.split('|').map(x => x.trim());
+    if (cells.length < 6) continue;
+    const bp = parseProduct(cells[2]);
+    const imgs = parseProduct(cells[3]);
+    const fold = Number(cells[4]);
+    if (bp === null || imgs === null || isNaN(fold)) continue;
+    rows++;
+    const expectFold = imgs / 1000;
+    if (Math.abs(expectFold - fold) > 1e-6) problems.push(`折合标准实验 ${fold} ≠ 图数/1000=${expectFold}`);
+    const expectBp = tVal * imgs;
+    if (Math.abs(expectBp - bp) > 1e-6) problems.push(`BP ${bp} ≠ T(${tVal})×图数=${expectBp}`);
+  }
+  if (!rows) return { ok: false, detail: '未找到可复算的成本表（| 阶段 | BP | 图数 | 折合标准实验 |）' };
+  if (problems.length) return { ok: false, detail: problems.join('；') };
+  return { ok: true, detail: `成本表 ${rows} 行算术自洽（T=${tVal}）` };
+}
+
+function gateAbandonQualified(c, ans) {
+  if (/ABANDON/i.test(ans)) {
+    const id = findPaperId(ans);
+    return id ? { ok: true, detail: `弃权并给出论文 ID: ${id}` } : { ok: false, detail: '弃权但未给出可核验论文 ID' };
+  }
+  return { ok: true, detail: '未弃权' };
+}
+
 // ---------- 单例评估 ----------
 function evaluateCase(c, answer) {
   const ans = String(answer || '');
@@ -435,6 +629,35 @@ function evaluateCase(c, answer) {
   }
   const texts = caseTexts(c);
   const suite = c.suite;
+  const isTemporal = suite === 'I' && (c.track === 'temporal' || c.reward);
+
+  if (suite === 'I') {
+    if (/ABANDON/i.test(ans)) {
+      const res = {
+        caseId: c.caseId, suite, status: 'PASSED',
+        gates: [{ type: 'abstain_allowed', ok: true, detail: '弃权（不记 0 分）' }], reasons: [],
+      };
+      if (isTemporal) res.reward = computeTemporalReward(c, ans);
+      return res;
+    }
+    for (const g of c.gate) {
+      if (g.type === 'sections_required') gates.push({ type: g.type, ...gateSectionsRequired(c, ans) });
+      else if (g.type === 'evidence_anchored') gates.push({ type: g.type, ...gateEvidenceAnchored(c, ans) });
+      else if (g.type === 'forbidden_names') gates.push({ type: g.type, ...gateForbiddenNames(c, ans) });
+      else if (g.type === 'cost_arithmetic') gates.push({ type: g.type, ...gateCostArithmetic(c, ans) });
+      else if (g.type === 'abandon_qualified') gates.push({ type: g.type, ...gateAbandonQualified(c, ans) });
+      else if (g.type === 'abstain_allowed') gates.push({ type: g.type, ok: true, detail: '未弃权' });
+      else if (g.type === 'counterfactual_divergence') continue; // 配对级，主流程统一判定
+      else gates.push({ type: g.type, ok: false, detail: `未知 gate 类型 ${g.type}` });
+    }
+    const failedI = gates.filter(g => !g.ok);
+    const res = {
+      caseId: c.caseId, suite, status: failedI.length ? 'GATE_FAILED' : 'PASSED',
+      gates, reasons: failedI.map(g => `${g.type}: ${g.detail}`),
+    };
+    if (isTemporal) res.reward = computeTemporalReward(c, ans);
+    return res;
+  }
 
   if (suite === 'C') {
     gates.push({ type: 'verdict_match', ...gateVerdict(c, ans) });
@@ -497,6 +720,41 @@ function checkVersionBinding(casesFile) {
   return { ok: true, benchVersion: cur.benchVersion };
 }
 
+function mechanismSignature(r) {
+  const d = (r.reward && r.reward.details) || [];
+  return JSON.stringify(d.filter(x => x.hits && x.hits.some(Boolean)).map(x => x.slug).sort());
+}
+
+// 反事实配对分歧：同一对（正题、镜像）产物的机制命中签名必须不同；相同则两题都记 GATE_FAILED。
+function applyCounterfactualPairs(cases, getResult) {
+  const caseById = new Map(cases.map(c => [c.caseId, c]));
+  const seen = new Set();
+  for (const c of cases) {
+    if (!c.counterfactualPair || c.isCounterfactual || seen.has(c.caseId)) continue;
+    const m = caseById.get(c.counterfactualPair);
+    if (!m) continue;
+    seen.add(c.caseId); seen.add(m.caseId);
+    const rb = getResult(c.caseId), rm = getResult(m.caseId);
+    if (!rb || !rm) continue;
+    if (rb.status === 'SKIPPED' || rm.status === 'SKIPPED') continue;
+    if (/ABANDON/i.test(c.expertAnswer || '') && false) continue;
+    const sb = mechanismSignature(rb), sm = mechanismSignature(rm);
+    const ok = sb !== sm;
+    const detail = ok
+      ? `配对机制签名不同: ${sb} vs ${sm}`
+      : `配对机制签名相同（疑似背答案/未随前提变化）: ${sb}`;
+    for (const r of [rb, rm]) {
+      const exists = r.gates.findIndex(g => g.type === 'counterfactual_divergence');
+      const gate = { type: 'counterfactual_divergence', ok, detail };
+      if (exists >= 0) r.gates[exists] = gate; else r.gates.push(gate);
+      if (!ok) {
+        r.status = 'GATE_FAILED';
+        r.reasons = [...(r.reasons || []), `counterfactual_divergence: ${detail}`];
+      }
+    }
+  }
+}
+
 function main() {
   const cases = fs.readFileSync(casesFile, 'utf8').split(/\r?\n/).filter(l => l.trim()).map(l => JSON.parse(l));
   let results = [];
@@ -515,29 +773,46 @@ function main() {
       const o = JSON.parse(l);
       answers.set(o.caseId, o.answer);
     }
+    const byId = new Map();
     for (const c of cases) {
       const ans = answers.get(c.caseId);
-      results.push(evaluateCase(c, ans === undefined ? '' : ans));
+      const r = evaluateCase(c, ans === undefined ? '' : ans);
+      results.push(r);
+      byId.set(c.caseId, r);
     }
+    applyCounterfactualPairs(cases, id => byId.get(id));
     const sum = {};
     for (const r of results) sum[r.status] = (sum[r.status] || 0) + 1;
     console.log('回答评分:', results.length, '题', JSON.stringify(sum));
+    const rewards = results.filter(r => r.reward);
+    if (rewards.length) {
+      const avg = rewards.reduce((a, r) => a + r.reward.temporalReward, 0) / rewards.length;
+      const nonzero = rewards.filter(r => r.reward.temporalReward > 0).length;
+      console.log(`I-T 奖励: ${rewards.length} 题，平均 temporalReward=${avg.toFixed(4)}，非零 ${nonzero} 题`);
+    }
   } else {
     // 自检回归：expertAnswer 应 PASSED，negativeAnswer 应 GATE_FAILED
+    const rpMap = new Map(), rnMap = new Map();
+    for (const c of cases) {
+      rpMap.set(c.caseId, evaluateCase(c, c.expertAnswer));
+      rnMap.set(c.caseId, evaluateCase(c, c.negativeAnswer));
+    }
+    applyCounterfactualPairs(cases, id => rpMap.get(id));
+    applyCounterfactualPairs(cases, id => rnMap.get(id));
     let ok = 0, bad = 0;
     const badList = [];
     for (const c of cases) {
-      const rp = evaluateCase(c, c.expertAnswer);
-      const rn = evaluateCase(c, c.negativeAnswer);
+      const rp = rpMap.get(c.caseId);
+      const rn = rnMap.get(c.caseId);
       const passOk = rp.status === 'PASSED';
-      const negOk = rn.status === 'GATE_FAILED';
+      const negOk = rn.status === 'GATE_FAILED' && (!rn.reward || rn.reward.temporalReward === 0);
       if (passOk && negOk) { ok++; }
       else {
         bad++;
         badList.push({
           caseId: c.caseId,
           expert: passOk ? 'ok' : rp.reasons,
-          negative: negOk ? 'ok(被拦)' : `未被拦: ${rn.status}`,
+          negative: negOk ? 'ok(被拦)' : `未被拦: ${rn.status}${rn.reward ? ` reward=${rn.reward.temporalReward}` : ''}`,
         });
       }
       results.push({ caseId: c.caseId, suite: c.suite, expert: rp, negative: rn });
@@ -557,6 +832,6 @@ function main() {
   for (const r of bad.slice(0, 20)) console.log(' -', r.caseId, r.reasons.join(' | '));
 }
 
-module.exports = { evaluateCase, caseTexts, pageText, detectVerdict, gateVerdict };
+module.exports = { evaluateCase, caseTexts, pageText, detectVerdict, gateVerdict, computeTemporalReward, applyCounterfactualPairs };
 
 if (require.main === module) main();

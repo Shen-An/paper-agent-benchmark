@@ -4,7 +4,7 @@
 //   check_c_cases.js   cases/C.jsonl、cases/C-active.jsonl
 //   check_w_cases.js   cases/W.jsonl、cases/W-active.jsonl
 //   check_it_cases.js  it-cases-t1.jsonl、it-cases-t2-t6.jsonl
-//   run_gates.js       四轨正负样本自检回归
+//   run_gates.js       C/W/I-T 六份用例的正负样本自检回归
 //   check_bench_version.js（除 --allow-dirty-version）
 // 用法: node release_bench.js [--corpus <28 篇语料检出目录>] [--allow-dirty-version]
 'use strict';
@@ -41,6 +41,8 @@ const steps = [
   { name: 'gate 回归 C-active', args: ['scripts/run_gates.js', '--cases', 'cases/C-active.jsonl', '--corpus', corpus] },
   { name: 'gate 回归 W', args: ['scripts/run_gates.js', '--cases', 'cases/W.jsonl', '--corpus', corpus] },
   { name: 'gate 回归 W-active', args: ['scripts/run_gates.js', '--cases', 'cases/W-active.jsonl', '--corpus', corpus] },
+  { name: 'gate 回归 I-T T1', args: ['scripts/run_gates.js', '--cases', 'it-cases-t1.jsonl', '--corpus', corpus] },
+  { name: 'gate 回归 I-T T2–T6', args: ['scripts/run_gates.js', '--cases', 'it-cases-t2-t6.jsonl', '--corpus', corpus] },
 ];
 if (!allowDirty) steps.push({ name: '版本绑定校验', args: ['scripts/check_bench_version.js'] });
 
