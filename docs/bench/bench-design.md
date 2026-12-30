@@ -1098,3 +1098,18 @@ node scripts/bench_runner_bridge.js --cases cases/C.jsonl --corpus <语料目录
 15. ~~I-T 轨覆盖偏斜与无镜像~~ **v6 已补**：T5 从 3 题扩到 5 题、T6 从 3 题扩到 6 题（新增 FPR、Harnessing、SmuDPatch、DGF-PGD、LAMP、SADCA 等 2025/2026 目标论文进池），T2–T6 各补 1 道反事实镜像题（共 5 对，镜像快照 `t2-2021-cf` … `t6-2025-cf`，改写事实见 `scripts/it-cf-edits.js`），I-T 合计 34 题。正样本证据行均为「论文简称 + 真实定位符」，使 `evidence_anchored` 可逐条核验。仍遗留：T4 的 6 道主问题共用同一批目标论文（统计功效靠 T5/T6 与镜像对补足）。
 16. ~~bench 版本 ↔ corpus revision 绑定~~ **已落地**：`current.yaml` + `versions/bench-v*.yaml`（v1 20 个发布物，v2 19 个，v3 19 个，v4 21 个，v5 21 个，v6 26 个发布物 sha256，新增 T2–T6 镜像快照 manifest）+ `release_bench.js` / `bump_bench_version.js` / `check_bench_version.js`，流程见 §9.1。当前生效 v6（v3 接入 I-T 判分，v4 落盘 I 诊断轨 40 题，v5 语料扩到 55 篇并重绑全部数据，v6 扩题与镜像）；扩库出新版本，旧版本文件不动。
 17. ~~I-T 与 I 轨的自动判分器尚未接入 `run_gates.js`~~ **已全部落地**：`run_gates.js` 覆盖 C / W / I-T / I 诊断轨；I-T 的 `sections_required` / `evidence_anchored` / `forbidden_names` / `cost_arithmetic` / `counterfactual_divergence` 与 `temporalReward` 已实现，I 诊断轨的 `verdict_match` / `sections_required` / `cost_arithmetic`（折合 = BP/10⁴）/ `abandon_qualified` 已实现。I 诊断轨 57 题已落盘（`cases/I.jsonl`、`manifests/I.yaml`，v6 扩题），正负样本回归 57/57；I-T 正负样本回归 34/34（T1 4 + T2–T6 30）。
+
+### 10.1 剩余问题清单（v6 后）
+
+以下为 v6 发布后尚未完成的事项，按归属分侧；不阻塞 bench 数据本地冻结（`release_bench.js` 16/16 已通过），但上线评测前需逐项关闭：
+
+| # | 问题 | 现状 / 影响 | 下一步 | 归属 |
+| --- | --- | --- | --- | --- |
+| R1 | 服务器语料快照未同步 | `deploy/scripts/*.py` 默认读 `wiki/sources.json` 的 `d34620c9`，但服务器 `/home/shenan/paper-agent-corpora/` 下还没有 `d34620c9.../wiki/` 目录，deploy 端到端验证会找不到快照 | 在服务器放入 55 篇语料快照目录后跑 deploy 验证脚本 | 服务器侧 |
+| R2 | 平台 Worker 未接入桥接器 | 平台 Java `WorkerRunExecutor.judgeAndUpload` 仍走原判分入口，未调用 `scripts/bench_runner_bridge.js`；平台跑出的 `case_results` 不会带 v6 的 gate 明细、`manualReview` 与 I-T 奖励 | Worker 调桥接脚本并按 §9.2 契约写回 `case_results`；`BenchmarkCase` 无需加 gate 字段 | 平台侧 |
+| R3 | 机制库盲审为演示值 | `it-mechs.js` 28 篇 × 2–3 条机制与同义表由脚本生成，`mechanismAudit` 的 `drafterModel/reviewerModel` 仍是占位符（`hits=0, verdict=pass`），不是真实双 Agent 盲审结果 | 用两个不同模型实例按 §3.4 流程重跑盲审（出题 + 盲审打回），替换全部 `mechanismAudit`；若命中 ≥2 次需重写机制描述 | 模型侧 |
+| R4 | 反事实镜像未做真实模型校准 | v6 新增 T2–T6 5 对镜像（各改写 3 个事实），目前只通过规则自检（正负样本 30/30）；改写幅度是否足以让正确想法跟着变，尚未用真实模型验证（§10 第 3 条） | 用 3–5 个模型跑镜像对，确认正题/镜像机制签名稳定分歧；不通过则调整改写事实或砍掉对应配对 | 模型侧 |
+| R5 | I-T 覆盖与统计功效仍偏小 | T4 的 6 道主问题共用同一批目标论文；T5 5 题、T6 6 题、每档仅 1 对镜像，单档样本量不足以单独做显著性判断 | 真实模型跑后看逐档 `temporalReward` 与 `counterfactualPass`，必要时再补题（出新版本，不改 v6） | 后续版本 |
+| R6 | 2 篇论文年份未知 | `black-box-feature-attacks`（仅引用下界 2023）、`translation-invariant-attack`（页面未抓到）仍为 `unknown`，不进任何 cutoff 快照 | 前者查会议论文集原文，后者重抓页面后补年份表 | 语料侧 |
+| R7 | `allowedExternalBib` 未定 | W 集写作目前禁止外部参考文献，真实写作会束手束脚；放开需维护可核验白名单（§10 第 5 条） | 若启用，先放 10 篇公认经典并带可核验 ID，同步改 `check_w_cases.js` 与 manifest | 设计决策 |
+| R8 | 验证集规模与采纳判定 | 验证集 56 题分摊到四组后单组偏小，Wilson 区间波动大；RSI 采纳需用配对检验（McNemar）而非裸通过率（§10 第 7 条） | 固定用配对检验做采纳判定；后续扩题时优先补验证集 | 设计决策 |
