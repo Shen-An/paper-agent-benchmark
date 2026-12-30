@@ -14,7 +14,10 @@ const currentPath = path.join(benchRoot, 'current.yaml');
 const versionsDir = path.join(benchRoot, 'versions');
 
 function sha256(file) {
-  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  // 按文本读取并归一化换行（CRLF→LF）：仓库开启 core.autocrlf 时不同机器检出换行不同，
+  // 归一化后摘要只反映内容，不会因平台换行差异误报「冻结文件被改」。
+  const text = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+  return crypto.createHash('sha256').update(Buffer.from(text, 'utf8')).digest('hex');
 }
 
 // 需要纳入版本摘要的发布物（相对 benchRoot，排序稳定）
