@@ -9,6 +9,7 @@ import org.paperagent.platform.bootstrap.BenchmarkPlatformApplication;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -25,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class BenchmarkCaseSuiteApiTest {
     @Autowired WebApplicationContext context;
     @Autowired ObjectMapper mapper;
+    @Autowired JdbcTemplate jdbc;
     MockMvc mvc;
 
     @BeforeEach
@@ -232,6 +234,71 @@ class BenchmarkCaseSuiteApiTest {
                         .header("X-Paper-Agent-User", "admin").header("X-Paper-Agent-Role", "ADMIN"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.benchmarkSuiteId").value(secondSuiteId));
+    }
+
+    @Test
+    void suiteDraftCanBeEditedAndDeletedWhileBaselineReferenceBlocksDeletion() throws Exception {
+        String caseId = "C-TEST-7@v1";
+        createCase(caseId, "QA", "transferattack-wiki@706a2d4");
+        approveCase(caseId);
+        String draftId = createSuiteDraft("待编辑草稿");
+        mvc.perform(put("/api/v1/admin/benchmark-suites/" + draftId)
+                        .header("X-Paper-Agent-User", "admin").header("X-Paper-Agent-Role", "ADMIN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"已编辑草稿\",\"description\":\"更新说明\",\"caseIds\":[\"" + caseId + "\"],\"compatibleAgents\":[\"paper-agent\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("已编辑草稿"))
+                .andExpect(jsonPath("$.description").value("更新说明"))
+                .andExpect(jsonPath("$.caseIds[0]").value(caseId));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/v1/admin/benchmark-suites/" + draftId)
+                        .header("X-Paper-Agent-User", "admin").header("X-Paper-Agent-Role", "ADMIN"))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/admin/benchmark-suites/" + draftId)
+                        .header("X-Paper-Agent-User", "admin").header("X-Paper-Agent-Role", "ADMIN"))
+                .andExpect(status().isNotFound());
+
+        String draftWithPublished = createSuiteDraft("基线保护评测集");
+        String publishedId = publishSuite(draftWithPublished, caseId);
+        String editedJson = mvc.perform(post("/api/v1/admin/benchmark-suites/" + publishedId + "/versions")
+                        .header("X-Paper-Agent-User", "admin").header("X-Paper-Agent-Role", "ADMIN")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"purpose\":\"REGRESSION\",\"corpusRevisionId\":\"transferattack-wiki@706a2d4\","
+                                + "\"caseIds\":[\"" + caseId + "\"],\"compatibleAgents\":[\"paper-agent\"],"
+                                + "\"name\":\"基线保护评测集（编辑）\",\"description\":\"新说明\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("基线保护评测集（编辑）"))
+                .andExpect(jsonPath("$.description").value("新说明"))
+                .andExpect(jsonPath("$.versionNo").value(2))
+                .andReturn().getResponse().getContentAsString();
+        String editedId = mapper.readTree(editedJson).path("benchmarkSuiteId").asText();
+        mvc.perform(get("/api/v1/admin/benchmark-suites/" + publishedId)
+                        .header("X-Paper-Agent-User", "admin").header("X-Paper-Agent-Role", "ADMIN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("基线保护评测集"))
+                .andExpect(jsonPath("$.versionNo").value(1));
+
+        jdbc.update("""
+                INSERT INTO benchmark_baselines
+                (agent_key, suite_id, model_deployment_id, runtime_profile_digest, evaluator_version,
+                 run_id, set_by, set_at, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """, "paper-agent", editedId, "md-test", "r".repeat(64), "rules-v1",
+                "RUN-TEST-BASELINE", "admin");
+        try {
+            mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                            .delete("/api/v1/admin/benchmark-suites/" + editedId)
+                            .header("X-Paper-Agent-User", "admin").header("X-Paper-Agent-Role", "ADMIN"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("SUITE_IN_USE"));
+        } finally {
+            jdbc.update("DELETE FROM benchmark_baselines WHERE suite_id = ?", editedId);
+        }
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/v1/admin/benchmark-suites/" + editedId)
+                        .header("X-Paper-Agent-User", "admin").header("X-Paper-Agent-Role", "ADMIN"))
+                .andExpect(status().isNoContent());
     }
 
     private void createCase(String caseId, String kind, String corpusRevisionId) throws Exception {

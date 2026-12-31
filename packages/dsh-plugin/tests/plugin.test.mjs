@@ -606,6 +606,47 @@ function createPlatformFetchMock() {
     const method = (options.method || 'GET').toUpperCase()
     requests.push({ url: String(url), method, headers: options.headers || {}, body: options.body })
     const path = target.pathname
+    if (path.endsWith('/benchmark-cases/import-sources') && method === 'GET') {
+      return json(200, {
+        items: [
+          { source: 'cases/C.jsonl', name: 'C.jsonl', label: 'C 引用 · static', count: 2 },
+          { source: 'cases/I.jsonl', name: 'I.jsonl', label: 'I 诊断', count: 1 },
+        ],
+      })
+    }
+    if (path.endsWith('/benchmark-cases/import') && method === 'POST') {
+      const body = JSON.parse(Buffer.from(options.body).toString('utf8'))
+      const id = 'C-DOC-1@v1'
+      if (!cases.has(id)) {
+        cases.set(id, {
+          benchmarkCaseId: id,
+          caseKey: 'C-DOC-1',
+          version: 'v1',
+          title: '文档导入用例',
+          kind: 'CITATION_CHECK',
+          status: body.targetStatus || 'DRAFT',
+          corpusRevisionId: 'd34620c9b4553320dbc8cdff7209536d16b19d33',
+          sourceIds: ['adversarial-examples/digest.md'],
+          input: '文档中的真实题目',
+          expectation: { requiredKeywords: ['迁移性'] },
+          rubric: '按文档 gate 规则判定',
+          author: 'admin',
+          reviewedBy: body.targetStatus === 'APPROVED' ? 'admin' : null,
+          reviewedAt: body.targetStatus === 'APPROVED' ? '2026-12-31T15:00:00Z' : null,
+          reviewReason: null,
+          createdAt: '2026-12-31T15:00:00Z',
+          updatedAt: '2026-12-31T15:00:00Z',
+        })
+      }
+      return json(200, {
+        source: body.source,
+        total: 2,
+        imported: 2,
+        skipped: 0,
+        status: body.targetStatus || 'DRAFT',
+        caseIds: [id],
+      })
+    }
     if (path.endsWith('/benchmark-cases') && method === 'GET') {
       return json(200, { items: [...cases.values()], nextCursor: null })
     }
@@ -657,6 +698,12 @@ function createPlatformFetchMock() {
       })
       return json(200, item)
     }
+    if (caseUpdateMatch && method === 'DELETE') {
+      const id = decodeURIComponent(caseUpdateMatch[1])
+      if (!cases.has(id)) return json(404, { status: 404, code: 'BENCHMARK_CASE_NOT_FOUND', detail: '用例不存在' })
+      cases.delete(id)
+      return json(204, null)
+    }
     const caseMatch = path.match(/\/benchmark-cases\/([^/]+)\/(submit|review)$/)
     if (caseMatch) {
       const id = decodeURIComponent(caseMatch[1])
@@ -698,12 +745,18 @@ function createPlatformFetchMock() {
       const draft = suites.get(draftId)
       if (!draft) return json(404, { status: 404, code: 'BENCHMARK_SUITE_NOT_FOUND', detail: '评测集草稿不存在' })
       const body = JSON.parse(Buffer.from(options.body).toString('utf8'))
-      const versionNo = 1
+      let maxVersion = 0
+      for (const item of suites.values()) {
+        if (item.suiteKey === draft.suiteKey && Number.isInteger(item.versionNo)) maxVersion = Math.max(maxVersion, item.versionNo)
+      }
+      const versionNo = maxVersion + 1
       const id = `${draft.suiteKey}-v${versionNo}`
       const published = {
         ...draft,
         benchmarkSuiteId: id,
         versionNo,
+        name: body.name || draft.name,
+        description: body.description == null ? draft.description : body.description,
         purpose: body.purpose,
         corpusRevisionId: body.corpusRevisionId,
         status: 'PUBLISHED',
@@ -714,6 +767,27 @@ function createPlatformFetchMock() {
       }
       suites.set(id, published)
       return json(201, published)
+    }
+    const suiteMatch = path.match(/\/benchmark-suites\/([^/]+)$/)
+    if (suiteMatch && method === 'PUT') {
+      const id = decodeURIComponent(suiteMatch[1])
+      const suite = suites.get(id)
+      if (!suite) return json(404, { status: 404, code: 'BENCHMARK_SUITE_NOT_FOUND', detail: '评测集不存在' })
+      if (suite.versionNo !== 0) return json(409, { status: 409, code: 'SUITE_VERSION_LOCKED', detail: '已发布评测集不可修改，请发布新版本' })
+      const body = JSON.parse(Buffer.from(options.body).toString('utf8'))
+      Object.assign(suite, {
+        name: body.name,
+        description: body.description || '',
+        caseIds: body.caseIds || [],
+        compatibleAgents: body.compatibleAgents || suite.compatibleAgents || [],
+      })
+      return json(200, suite)
+    }
+    if (suiteMatch && method === 'DELETE') {
+      const id = decodeURIComponent(suiteMatch[1])
+      if (!suites.has(id)) return json(404, { status: 404, code: 'BENCHMARK_SUITE_NOT_FOUND', detail: '评测集不存在' })
+      suites.delete(id)
+      return json(204, null)
     }
     if (path.endsWith('/agents') && method === 'GET') {
       return json(200, { items: agents })
@@ -753,7 +827,10 @@ function createPlatformFetchMock() {
         modelFingerprint: 'd'.repeat(64),
         enabled: body.enabled !== false,
         parameters: body.parameters || {},
-        endpointPolicy: { baseUrl: body.endpointPolicy.baseUrl },
+        endpointPolicy: (() => {
+          const { apiKey, ...safePolicy } = body.endpointPolicy
+          return safePolicy
+        })(),
         apiKeyConfigured: Boolean(rawKey),
         apiKeyPreview: rawKey ? `••••${rawKey.slice(-4)}` : null,
         createdAt: '2026-12-31T12:00:00Z',
@@ -1414,6 +1491,7 @@ test('模型设置页支持新增、密钥显示切换、复制复用密钥并�
   }
   setField('pa-nm-display-name', '测试云端模型')
   setField('pa-nm-base-url', 'https://api.deepseek.com/v1')
+  setField('pa-nm-protocol', 'openai-responses')
   setField('pa-nm-model-id', 'deepseek-chat')
   setField('pa-nm-api-key', 'sk-test-secret-9999')
   setField('pa-nm-temperature', '0.2')
@@ -1441,6 +1519,11 @@ test('模型设置页支持新增、密钥显示切换、复制复用密钥并�
   assert.equal(firstBody.parameters.temperature, 0.2)
   assert.equal(firstBody.endpointPolicy.baseUrl, 'https://api.deepseek.com/v1')
   assert.equal(firstBody.endpointPolicy.apiKey, 'sk-test-secret-9999')
+  assert.equal(firstBody.endpointPolicy.protocol, 'openai-responses')
+  assert.equal(firstBody.endpointPolicy.headers.Originator, 'codex_cli_rs')
+  assert.match(firstBody.endpointPolicy.headers['User-Agent'], /^codex_cli_rs\//)
+  assert.equal(firstBody.endpointPolicy.headers.Version, '0.50.0')
+  assert.equal(firstBody.endpointPolicy.headers.Authorization, undefined)
   assert.equal(firstBody.reuseApiKeyFromId, undefined)
   const newCard = collectNodes(tree, (n) => n.props?.['data-model-card'] === 'md-model-new-4')[0]
   assert.ok(newCard, 'new model card must appear after save')
@@ -1449,6 +1532,7 @@ test('模型设置页支持新增、密钥显示切换、复制复用密钥并�
   assert.match(text, /测试云端模型/)
   assert.match(text, /API 密钥已配置/)
   assert.match(text, /••••9999/)
+  assert.match(text, /OpenAI Responses（Codex 请求头）/, 'model card shows the saved wire protocol')
   assert.doesNotMatch(text, /sk-test-secret-9999/, 'saved API key must not be rendered')
 
   // Newly saved model becomes the default selection in the evaluation run modal.
@@ -1478,7 +1562,171 @@ test('模型设置页支持新增、密钥显示切换、复制复用密钥并�
   const secondBody = JSON.parse(modelPosts()[1].body)
   assert.equal(secondBody.reuseApiKeyFromId, 'md-model-new-4')
   assert.equal(secondBody.endpointPolicy.apiKey, undefined)
+  assert.equal(secondBody.endpointPolicy.protocol, 'openai-responses')
+  assert.equal(secondBody.endpointPolicy.headers.Originator, 'codex_cli_rs')
   assert.match(collectText(tree), /测试云端模型副本/)
+  reactRuntime.unmountTree()
+  instance.disposeAll()
+})
+
+test('用例库支持从 docs/bench 文档题库导入用例并刷新列表', async () => {
+  const reactRuntime = createMockReact()
+  const platform = createPlatformFetchMock()
+  const { pluginExports } = loadClientBundle(reactRuntime, { withDocument: false, fetchImpl: platform.fetchMock })
+  const instance = createFakeCtx()
+  pluginExports.apply(instance.ctx)
+  const bmMain = instance.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'cases')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const importButton = collectNodes(tree, (n) => n.props?.['data-action'] === 'import-cases')[0]
+  assert.ok(importButton, 'cases page must expose a document import action')
+  importButton.props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+
+  const sourceSelect = collectNodes(tree, (n) => n.props?.id === 'pa-ic-source')[0]
+  assert.equal(sourceSelect.props.value, 'cases/C.jsonl', 'the C static document source is preselected when available')
+  assert.ok(sourceSelect.props.children.some((option) => option.props?.value === 'cases/I.jsonl'), 'all discovered document JSONL files are selectable')
+  assert.equal(collectNodes(tree, (n) => n.props?.id === 'pa-ic-status')[0].props.value, 'APPROVED')
+  assert.match(collectText(tree), /C 引用 · static（2 题）/, 'modal shows the document source and case count')
+
+  const confirmButton = collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-import-cases')[0]
+  assert.equal(confirmButton.props.disabled, false)
+  confirmButton.props.onClick()
+  await flushPromises()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const posts = platform.requests.filter((r) => r.method === 'POST' && r.url === '/paper-agent-platform/benchmark-cases/import')
+  assert.equal(posts.length, 1)
+  assert.deepEqual(JSON.parse(posts[0].body), { source: 'cases/C.jsonl', targetStatus: 'APPROVED' })
+  assert.match(collectText(tree), /文档导入用例/, 'imported document cases refresh into the cases table')
+  assert.match(collectText(tree), /已从 cases\/C\.jsonl 导入 2 条用例/, 'import result summary is shown to the operator')
+
+  const deleteButton = collectNodes(tree, (n) => n.props?.['data-case-delete'] === 'C-DOC-1@v1')[0]
+  assert.ok(deleteButton, 'unreferenced cases must expose a delete button')
+  assert.equal(collectText(deleteButton).trim(), '删除')
+  assert.equal(deleteButton.props.disabled, false)
+  deleteButton.props.onClick({ stopPropagation() {} })
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.match(collectText(tree), /删除后不可恢复/)
+  const confirmDelete = collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-delete-case')[0]
+  assert.ok(confirmDelete, 'delete confirmation must require explicit confirmation')
+  confirmDelete.props.onClick()
+  await flushPromises()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const deletes = platform.requests.filter((r) => r.method === 'DELETE' && r.url === '/paper-agent-platform/benchmark-cases/C-DOC-1%40v1')
+  assert.equal(deletes.length, 1)
+  assert.equal(platform.cases.has('C-DOC-1@v1'), false)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-delete'] === 'C-DOC-1@v1').length, 0)
+  assert.match(collectText(tree), /已删除用例 C-DOC-1@v1/)
+  reactRuntime.unmountTree()
+  instance.disposeAll()
+})
+
+test('评测集支持编辑生成新冻结版本和删除，旧版本保持不变', async () => {
+  const reactRuntime = createMockReact()
+  const platform = createPlatformFetchMock()
+  platform.cases.set('C-SUITE-1@v1', {
+    benchmarkCaseId: 'C-SUITE-1@v1',
+    caseKey: 'C-SUITE-1',
+    version: 'v1',
+    title: '评测集用已审核用例',
+    kind: 'QA',
+    status: 'APPROVED',
+    corpusRevisionId: 'd34620c9b4553320dbc8cdff7209536d16b19d33',
+    sourceIds: [],
+    input: '题目',
+    expectation: {},
+    rubric: '规则',
+    author: 'admin',
+    reviewedBy: 'admin',
+    reviewedAt: '2026-12-31T15:00:00Z',
+    reviewReason: null,
+    createdAt: '2026-12-31T15:00:00Z',
+    updatedAt: '2026-12-31T15:00:00Z',
+  })
+  const suiteId = 'SV-2026-12-31-edit-v1'
+  platform.suites.set(suiteId, {
+    benchmarkSuiteId: suiteId,
+    suiteKey: 'SV-2026-12-31-edit',
+    versionNo: 1,
+    name: '待编辑评测集',
+    description: '旧描述',
+    purpose: 'REGRESSION',
+    corpusRevisionId: 'd34620c9b4553320dbc8cdff7209536d16b19d33',
+    status: 'PUBLISHED',
+    caseIds: ['C-SUITE-1@v1'],
+    cases: [],
+    compatibleAgents: ['paper-agent'],
+    publishedBy: 'admin',
+    publishedAt: '2026-12-31T15:00:00Z',
+  })
+  const { pluginExports } = loadClientBundle(reactRuntime, { withDocument: false, fetchImpl: platform.fetchMock })
+  const instance = createFakeCtx()
+  pluginExports.apply(instance.ctx)
+  const bmMain = instance.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'suites')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const editButton = collectNodes(tree, (n) => n.props?.['data-suite-edit'] === suiteId)[0]
+  assert.ok(editButton, 'published suite must expose an edit action that creates a new version')
+  assert.ok(!editButton.props.disabled)
+  editButton.props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.match(collectText(tree), /编辑评测集 · SV-2026-12-31-edit-v1/)
+  assert.match(collectText(tree), /保存会生成新的冻结版本/)
+  const nameInput = collectNodes(tree, (n) => n.props?.id === 'pa-ns-name')[0]
+  assert.equal(nameInput.props.value, '待编辑评测集')
+  const descInput = collectNodes(tree, (n) => n.props?.id === 'pa-ns-desc')[0]
+  assert.equal(descInput.props.value, '旧描述')
+  nameInput.props.onChange({ target: { value: '已编辑评测集' } })
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.id === 'pa-ns-desc')[0].props.onChange({ target: { value: '新描述' } })
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-edit-suite')[0].props.onClick()
+  await flushPromises()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const suiteVersionPosts = platform.requests.filter((r) => r.method === 'POST' && r.url === `/paper-agent-platform/benchmark-suites/${suiteId}/versions`)
+  assert.equal(suiteVersionPosts.length, 1)
+  assert.deepEqual(JSON.parse(suiteVersionPosts[0].body), {
+    purpose: 'REGRESSION',
+    corpusRevisionId: 'd34620c9b4553320dbc8cdff7209536d16b19d33',
+    caseIds: ['C-SUITE-1@v1'],
+    compatibleAgents: ['paper-agent'],
+    name: '已编辑评测集',
+    description: '新描述',
+  })
+  const newVersionId = 'SV-2026-12-31-edit-v2'
+  assert.equal(platform.suites.has(suiteId), true, 'the original published version must remain untouched')
+  assert.equal(platform.suites.get(suiteId).name, '待编辑评测集')
+  assert.equal(platform.suites.get(newVersionId).name, '已编辑评测集')
+  assert.match(collectText(tree), /已编辑评测集/)
+  assert.match(collectText(tree), /已编辑评测集并发布新版本/)
+
+  const deleteButton = collectNodes(tree, (n) => n.props?.['data-suite-delete'] === newVersionId)[0]
+  assert.ok(deleteButton, 'suite must expose a delete button')
+  deleteButton.props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.match(collectText(tree), /删除后不可恢复/)
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-delete-suite')[0].props.onClick()
+  await flushPromises()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.ok(platform.requests.some((r) => r.method === 'DELETE' && r.url === `/paper-agent-platform/benchmark-suites/${newVersionId}`))
+  assert.equal(platform.suites.has(newVersionId), false)
+  assert.equal(platform.suites.has(suiteId), true, 'deleting a new version must not delete the old version')
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-suite-delete'] === newVersionId).length, 0)
+  assert.match(collectText(tree), /已删除评测集/)
   reactRuntime.unmountTree()
   instance.disposeAll()
 })
@@ -1521,6 +1769,19 @@ test('host platform proxy rejects untrusted callers, forwards allow-listed API p
   assert.equal(calls[0].url, 'http://127.0.0.1:18080/api/v1/admin/benchmark-cases?limit=10')
   assert.equal(calls[0].options.headers['X-Paper-Agent-User'], 'admin')
   assert.equal(calls[0].options.headers['X-Paper-Agent-Role'], 'ADMIN')
+
+  const deleteAllowed = makeRes()
+  await handler(makeReq(`${PLATFORM_PROXY_PREFIX}/benchmark-cases/C-DOC-1%40v1`, 'DELETE'), deleteAllowed, { get: () => ({ requestRejection: () => undefined }) })
+  assert.equal(deleteAllowed.status, 200, 'DELETE must be forwarded for a concrete case id')
+  assert.equal(calls[1].options.method, 'DELETE')
+  const deleteImport = makeRes()
+  await handler(makeReq(`${PLATFORM_PROXY_PREFIX}/benchmark-cases/import`, 'DELETE'), deleteImport, { get: () => ({ requestRejection: () => undefined }) })
+  assert.equal(deleteImport.status, 405, 'DELETE must not be allowed on the import action path')
+  assert.equal(calls.length, 2, 'rejected DELETE must never reach the platform')
+  const suiteDeleteAllowed = makeRes()
+  await handler(makeReq(`${PLATFORM_PROXY_PREFIX}/benchmark-suites/SV-2026-12-31-edit-v0`, 'DELETE'), suiteDeleteAllowed, { get: () => ({ requestRejection: () => undefined }) })
+  assert.equal(suiteDeleteAllowed.status, 200, 'DELETE must be forwarded for a concrete suite id')
+  assert.equal(calls[2].options.method, 'DELETE')
 
   const blocked = makeRes()
   await handler(makeReq(`${PLATFORM_PROXY_PREFIX}/unknown`), blocked, { get: () => ({ requestRejection: () => undefined }) })

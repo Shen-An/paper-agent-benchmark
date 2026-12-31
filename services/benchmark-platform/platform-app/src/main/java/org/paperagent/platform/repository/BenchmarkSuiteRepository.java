@@ -68,6 +68,14 @@ public class BenchmarkSuiteRepository {
         return rows.isEmpty() ? null : rows.get(0);
     }
 
+    public List<BenchmarkSuite> listAll() {
+        return jdbc.query("""
+                SELECT id, suite_key, version_no, name, description, purpose, corpus_rev, case_ids,
+                       compatible_agents, published_by, published_at, created_at, updated_at
+                FROM benchmark_suites WHERE deleted_at IS NULL
+                """, this::map);
+    }
+
     public int nextVersion(String suiteKey) {
         Integer max = jdbc.queryForObject("SELECT COALESCE(MAX(version_no), 0) FROM benchmark_suites WHERE suite_key = ?", Integer.class, suiteKey);
         return (max == null ? 0 : max) + 1;
@@ -90,6 +98,28 @@ public class BenchmarkSuiteRepository {
                     compatible_agents = ?, updated_at = CURRENT_TIMESTAMP(6)
                 WHERE id = ? AND version_no = 0 AND deleted_at IS NULL
                 """, name, description, json(caseIds), json(agents), id);
+    }
+
+    public int deleteById(String id) {
+        return jdbc.update("DELETE FROM benchmark_suites WHERE id = ? AND deleted_at IS NULL", id);
+    }
+
+    /** Returns a human-readable reason when the suite is referenced by a run, baseline, or RSI experiment. */
+    public String findBlockingReference(String suiteId) {
+        Integer runs = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM benchmark_runs WHERE suite_id = ? AND deleted_at IS NULL",
+                Integer.class, suiteId);
+        if (runs != null && runs > 0) return "已有 " + runs + " 条评测运行引用";
+        Integer baselines = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM benchmark_baselines WHERE suite_id = ? AND deleted_at IS NULL",
+                Integer.class, suiteId);
+        if (baselines != null && baselines > 0) return "已设为评测基线";
+        Integer rsi = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM rsi_experiments
+                WHERE deleted_at IS NULL AND (train_suite_id = ? OR val_suite_id = ? OR test_suite_id = ?)
+                """, Integer.class, suiteId, suiteId, suiteId);
+        if (rsi != null && rsi > 0) return "已被 RSI 实验引用";
+        return null;
     }
 
     private BenchmarkSuite map(ResultSet rs, int rowNum) throws SQLException {

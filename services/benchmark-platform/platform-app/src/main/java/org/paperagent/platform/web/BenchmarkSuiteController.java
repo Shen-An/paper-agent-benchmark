@@ -6,6 +6,7 @@ import org.paperagent.platform.domain.BenchmarkSuite;
 import org.paperagent.platform.service.BenchmarkSuiteService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -57,5 +58,11 @@ public class BenchmarkSuiteController {
                                                   @RequestBody BenchmarkSuiteService.PublishRequest request,
                                                   HttpServletRequest http) {
         return ResponseEntity.status(201).body(service.publishVersion(id, request, actorResolver.userId(http)));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable String id) {
+        service.delete(id);
+        return ResponseEntity.noContent().build();
     }
 }

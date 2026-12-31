@@ -1,11 +1,15 @@
 package org.paperagent.platform.service;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Locale;
 import java.util.List;
 import java.util.UUID;
 import org.paperagent.platform.domain.BenchmarkCase;
+import org.paperagent.platform.domain.BenchmarkSuite;
 import org.paperagent.platform.domain.PageResult;
 import org.paperagent.platform.repository.BenchmarkCaseRepository;
+import org.paperagent.platform.repository.BenchmarkSuiteRepository;
 import org.paperagent.platform.web.ApiException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,9 +20,14 @@ public class BenchmarkCaseService {
     private static final int DEFAULT_LIMIT = 50;
     private static final int MAX_LIMIT = 200;
     private final BenchmarkCaseRepository repository;
+    private final BenchmarkSuiteRepository suiteRepository;
+    private final BenchCaseDocsImporter docsImporter;
 
-    public BenchmarkCaseService(BenchmarkCaseRepository repository) {
+    public BenchmarkCaseService(BenchmarkCaseRepository repository, BenchmarkSuiteRepository suiteRepository,
+                                BenchCaseDocsImporter docsImporter) {
         this.repository = repository;
+        this.suiteRepository = suiteRepository;
+        this.docsImporter = docsImporter;
     }
 
     public PageResult<BenchmarkCase> list(String status, Integer limit, String cursor) {
@@ -33,6 +42,61 @@ public class BenchmarkCaseService {
         BenchmarkCase value = repository.findById(id);
         if (value == null) throw new ApiException(404, "BENCHMARK_CASE_NOT_FOUND", "用例不存在");
         return value;
+    }
+
+    public List<BenchCaseDocsImporter.SourceView> listImportSources() {
+        return docsImporter.listSources();
+    }
+
+    @Transactional
+    public void delete(String id) {
+        get(id);
+        List<BenchmarkSuite> referencedBy = suiteRepository.listAll().stream()
+                .filter(suite -> suite.caseIds().contains(id))
+                .toList();
+        if (!referencedBy.isEmpty()) {
+            throw new ApiException(409, "CASE_IN_USE",
+                    "用例已被评测集引用，无法删除: " + referencedBy.get(0).benchmarkSuiteId());
+        }
+        if (repository.deleteById(id) == 0) {
+            throw new ApiException(404, "BENCHMARK_CASE_NOT_FOUND", "用例不存在");
+        }
+    }
+
+    @Transactional
+    public ImportResult importFromDocs(ImportRequest request, String actor) {
+        if (request == null) throw new ApiException(422, "INVALID_BENCH_IMPORT", "请求体必填");
+        String targetStatus = blank(request.targetStatus())
+                ? "DRAFT" : request.targetStatus().trim().toUpperCase(Locale.ROOT);
+        if (!List.of("DRAFT", "IN_REVIEW", "APPROVED").contains(targetStatus)) {
+            throw new ApiException(422, "INVALID_BENCH_IMPORT", "targetStatus 必须是 DRAFT、IN_REVIEW 或 APPROVED");
+        }
+        List<BenchCaseDocsImporter.ConvertedCase> converted = docsImporter.readSource(request.source());
+        int imported = 0;
+        int skipped = 0;
+        List<String> importedIds = new ArrayList<>();
+        for (BenchCaseDocsImporter.ConvertedCase item : converted) {
+            if (item.caseKey().length() > 32 || item.caseKey().contains("@")) {
+                throw new ApiException(422, "INVALID_BENCH_IMPORT",
+                        "caseKey 最长 32 字符且不能包含 @: " + item.caseKey());
+            }
+            String existingId = item.caseKey() + "@v1";
+            if (repository.exists(existingId)) {
+                skipped++;
+                continue;
+            }
+            BenchmarkCase created = create(new CreateRequest(item.caseKey(), item.title(), item.kind(),
+                    item.corpusRevisionId(), item.sourceIdsNode(), item.input(), item.expectation(), item.rubric()), actor);
+            if ("IN_REVIEW".equals(targetStatus) || "APPROVED".equals(targetStatus)) {
+                submit(created.benchmarkCaseId());
+            }
+            if ("APPROVED".equals(targetStatus)) {
+                review(created.benchmarkCaseId(), "APPROVED", "从 docs/bench 文档题库导入并审核通过", actor);
+            }
+            imported++;
+            importedIds.add(created.benchmarkCaseId());
+        }
+        return new ImportResult(request.source(), converted.size(), imported, skipped, targetStatus, importedIds);
     }
 
     @Transactional
@@ -198,6 +262,13 @@ public class BenchmarkCaseService {
 
     public record CreateRequest(String caseKey, String title, String kind, String corpusRevisionId,
                                 JsonNode sourceIds, String input, JsonNode expectation, String rubric) {
+    }
+
+    public record ImportRequest(String source, String targetStatus) {
+    }
+
+    public record ImportResult(String source, int total, int imported, int skipped,
+                               String status, List<String> caseIds) {
     }
 
     public record UpdateRequest(String title, String kind, String corpusRevisionId, JsonNode sourceIds,

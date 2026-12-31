@@ -123,6 +123,7 @@ services:
       S3_SECRET_KEY: "${S3_SECRET_KEY:-paper-agent-dev-secret-key-2026}"
       PAPER_AGENT_DEV_HEADER_AUTH: "${PAPER_AGENT_DEV_HEADER_AUTH:-false}"
       PAPER_AGENT_MODEL_ALLOWED_HOSTS: "${PAPER_AGENT_MODEL_ALLOWED_HOSTS:-model-stub,127.0.0.1,localhost,host.docker.internal}"
+      PAPER_AGENT_BENCH_DOCS_DIR: "/opt/paper-agent-bench-docs"
       PAPER_AGENT_RELEASE_KEY_2026: "${PAPER_AGENT_RELEASE_KEY_2026:-}"
       PAPER_AGENT_WORKER_TOKEN: "${PAPER_AGENT_WORKER_TOKEN:-}"
       PAPER_AGENT_RSI_TOKEN_SECRET: "${PAPER_AGENT_RSI_TOKEN_SECRET:-}"
@@ -136,6 +137,7 @@ services:
       - "host.docker.internal:host-gateway"
     volumes:
       - "${CORPUS_STORE_HOST_DIR:-/var/lib/paper-agent/corpora}:/corpora:ro"
+      - "${BENCH_DOCS_HOST_DIR:-../../docs/bench}:/opt/paper-agent-bench-docs:ro"
     networks:
       - platform-net
     mem_limit: 1g

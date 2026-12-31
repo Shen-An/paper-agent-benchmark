@@ -261,6 +261,18 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     })
   }
 
+  const CODEX_REQUEST_HEADERS = {
+    Originator: 'codex_cli_rs',
+    'User-Agent': 'codex_cli_rs/0.50.0 (Mac OS 15.0; arm64) Apple_Terminal/455.1',
+    Version: '0.50.0',
+  }
+
+  function modelProtocolLabel(deployment) {
+    return deployment?.endpointPolicy?.protocol === 'openai-responses'
+      ? 'OpenAI Responses（Codex 请求头）'
+      : 'OpenAI Chat Completions'
+  }
+
   function normalizeModelDeployments(items) {
     return (items || []).filter((m) => m && m.enabled !== false && m.modelMode === 'LOCAL_ENDPOINT').map((m) => ({
       ...m,
@@ -664,16 +676,52 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     )
   }
 
-  function NewSuiteModal({ cases, onClose, onSubmit }) {
-    const approved = cases.filter((c) => c.status === 'APPROVED')
-    const [name, setName] = useState('')
-    const [purpose, setPurpose] = useState('REGRESSION')
-    const [picked, setPicked] = useState(() => approved.map((c) => `${c.caseId}@${c.version}`))
+  function ImportCasesModal({ onClose, onSubmit, loadSources }) {
+    const [sources, setSources] = useState([])
+    const [source, setSource] = useState('')
+    const [targetStatus, setTargetStatus] = useState('APPROVED')
+    const [loading, setLoading] = useState(true)
+    const [loadError, setLoadError] = useState('')
+    const [formError, setFormError] = useState('')
+    const [submitting, setSubmitting] = useState(false)
+
+    useEffect(() => {
+      let cancelled = false
+      loadSources()
+        .then((page) => {
+          if (cancelled) return
+          const items = Array.isArray(page?.items) ? page.items : []
+          setSources(items)
+          const preferred = items.find((item) => item.source === 'cases/C.jsonl') || items[0]
+          setSource(preferred?.source || '')
+        })
+        .catch((error) => {
+          if (!cancelled) setLoadError(formatPlatformError(error))
+        })
+        .finally(() => {
+          if (!cancelled) setLoading(false)
+        })
+      return () => { cancelled = true }
+    }, [])
+
+    const selected = sources.find((item) => item.source === source)
+    async function handleSubmit() {
+      if (!source || submitting) return
+      setSubmitting(true)
+      setFormError('')
+      try {
+        await onSubmit({ source, targetStatus })
+      } catch (error) {
+        setFormError(formatPlatformError(error))
+        setSubmitting(false)
+      }
+    }
+
     return h(
       ModalFrame,
       {
-        title: '发布冻结评测集版本',
-        subtitle: '仅允许选择已审核通过（APPROVED）的用例版本',
+        title: '从文档导入用例',
+        subtitle: '读取服务端 docs/bench 下的 JSONL 文档题库，按同一事务批量导入；重复 caseKey 默认跳过',
         onClose,
         footer: [
           h('button', { key: 'c', type: 'button', className: 'pa-btn', onClick: onClose }, '取消'),
@@ -681,10 +729,139 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
             key: 'ok',
             type: 'button',
             className: 'pa-btn pa-btn-primary',
-            'data-action': 'confirm-new-suite',
+            'data-action': 'confirm-import-cases',
+            disabled: !source || loading || submitting,
+            onClick: handleSubmit,
+          }, submitting ? '导入中…' : `导入 ${selected?.count ?? 0} 条用例`),
+        ],
+      },
+      h(
+        'div',
+        { className: 'pa-form-grid' },
+        loading ? h('div', { className: 'pa-card-meta' }, '正在读取文档题库目录…') : null,
+        loadError ? h('div', { className: 'pa-badge pa-badge-error', role: 'alert' }, loadError) : null,
+        !loading && !loadError && sources.length === 0
+          ? h('div', { className: 'pa-card-meta' }, '未找到 docs/bench 下的 JSONL 文档题库')
+          : null,
+        sources.length > 0 ? h(
+          'div',
+          { className: 'pa-field' },
+          h('label', { className: 'pa-field-label', htmlFor: 'pa-ic-source' }, '文档题库文件'),
+          h(
+            'select',
+            {
+              id: 'pa-ic-source',
+              className: 'pa-select',
+              value: source,
+              onChange: (e) => setSource(e.target.value),
+            },
+            sources.map((item) => h(
+              'option',
+              { key: item.source, value: item.source },
+              `${item.label}（${item.count} 题） · ${item.source}`,
+            )),
+          ),
+          h('span', { className: 'pa-card-meta' }, '语料修订取自每条文档记录的 corpus.revision，并归一化为冻结快照修订标识'),
+        ) : null,
+        sources.length > 0 ? h(
+          'div',
+          { className: 'pa-field' },
+          h('label', { className: 'pa-field-label', htmlFor: 'pa-ic-status' }, '导入后状态'),
+          h(
+            'select',
+            {
+              id: 'pa-ic-status',
+              className: 'pa-select',
+              value: targetStatus,
+              onChange: (e) => setTargetStatus(e.target.value),
+            },
+            [
+              ['APPROVED', '已通过（APPROVED，可直接组建评测集）'],
+              ['IN_REVIEW', '待审核（IN_REVIEW）'],
+              ['DRAFT', '草稿（DRAFT）'],
+            ].map(([value, label]) => h('option', { key: value, value }, label)),
+          ),
+          h('span', { className: 'pa-card-meta' }, '文档未提供评分标准时会补充默认规则说明；文档 gate 中无法自动判定的项标记为需要人工复核'),
+        ) : null,
+        formError ? h('div', { className: 'pa-badge pa-badge-error', role: 'alert', 'data-testid': 'import-cases-error' }, formError) : null,
+      ),
+    )
+  }
+
+  function DeleteCaseModal({ target, onClose, onDelete }) {
+    const [submitting, setSubmitting] = useState(false)
+    const [error, setError] = useState('')
+    async function handleDelete() {
+      if (submitting) return
+      setSubmitting(true)
+      setError('')
+      try {
+        await onDelete(target.benchmarkCaseId)
+      } catch (err) {
+        setError(formatPlatformError(err))
+        setSubmitting(false)
+      }
+    }
+    return h(
+      ModalFrame,
+      {
+        title: '删除用例',
+        subtitle: `${target.caseId}@${target.version} · ${target.title}`,
+        onClose,
+        footer: [
+          h('button', { key: 'c', type: 'button', className: 'pa-btn', onClick: onClose }, '取消'),
+          h('button', {
+            key: 'ok',
+            type: 'button',
+            className: 'pa-btn pa-btn-danger',
+            'data-action': 'confirm-delete-case',
+            disabled: submitting,
+            onClick: handleDelete,
+          }, submitting ? '删除中…' : '确认删除'),
+        ],
+      },
+      h('div', { className: 'pa-card' },
+        h('div', { className: 'pa-field-label' }, '删除后不可恢复'),
+        h('div', { className: 'pa-card-meta' }, '如果该用例已被任何评测集（包括草稿）引用，平台会拒绝删除；请先从评测集中移除引用。'),
+      ),
+      error ? h('div', { className: 'pa-badge pa-badge-error', role: 'alert', 'data-testid': 'delete-case-error' }, error) : null,
+    )
+  }
+
+  function NewSuiteModal({ cases, initial = null, onClose, onSubmit }) {
+    const editing = Boolean(initial)
+    const editingDraft = editing && (initial.status === 'DRAFT' || initial.versionNo === 0)
+    const approved = cases.filter((c) => c.status === 'APPROVED')
+    const [name, setName] = useState(initial?.name || '')
+    const [description, setDescription] = useState(initial?.description || '')
+    const [purpose, setPurpose] = useState(initial?.purpose || 'REGRESSION')
+    const [picked, setPicked] = useState(() => (
+      editing ? [...new Set(initial?.members || [])] : approved.map((c) => `${c.caseId}@${c.version}`)
+    ))
+    return h(
+      ModalFrame,
+      {
+        title: editing ? `编辑评测集${editingDraft ? '草稿' : ''} · ${initial.suiteVersionId}` : '发布冻结评测集版本',
+        subtitle: editing
+          ? (editingDraft ? '仅草稿可编辑；保存后不会自动发布' : '已发布版本不可篡改；保存会生成新的冻结版本，旧版本保持不变')
+          : '仅允许选择已审核通过（APPROVED）的用例版本',
+        onClose,
+        footer: [
+          h('button', { key: 'c', type: 'button', className: 'pa-btn', onClick: onClose }, '取消'),
+          h('button', {
+            key: 'ok',
+            type: 'button',
+            className: 'pa-btn pa-btn-primary',
+            'data-action': editing ? 'confirm-edit-suite' : 'confirm-new-suite',
             disabled: picked.length === 0,
-            onClick: () => onSubmit({ name, purpose, selectedMembers: picked }),
-          }, `发布版本（${picked.length} 例）`),
+            onClick: () => onSubmit({
+              suiteVersionId: initial?.suiteVersionId,
+              name,
+              description,
+              purpose,
+              selectedMembers: picked,
+            }),
+          }, editingDraft ? '保存修改' : (editing ? `保存并发布新版本（${picked.length} 例）` : `发布版本（${picked.length} 例）`)),
         ],
       },
       h(
@@ -695,6 +872,12 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
           { className: 'pa-field' },
           h('label', { className: 'pa-field-label', htmlFor: 'pa-ns-name' }, '评测集名称'),
           h('input', { id: 'pa-ns-name', className: 'pa-input', placeholder: '例如：引用与表格回归集', value: name, onChange: (e) => setName(e.target.value) }),
+        ),
+        h(
+          'div',
+          { className: 'pa-field' },
+          h('label', { className: 'pa-field-label', htmlFor: 'pa-ns-desc' }, '描述（可选）'),
+          h('input', { id: 'pa-ns-desc', className: 'pa-input', placeholder: '例如：覆盖引用核验与表格数值回归', value: description, onChange: (e) => setDescription(e.target.value) }),
         ),
         h(
           'div',
@@ -730,6 +913,46 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     )
   }
 
+  function DeleteSuiteModal({ target, onClose, onDelete }) {
+    const [submitting, setSubmitting] = useState(false)
+    const [error, setError] = useState('')
+    async function handleDelete() {
+      if (submitting) return
+      setSubmitting(true)
+      setError('')
+      try {
+        await onDelete(target.suiteVersionId)
+      } catch (err) {
+        setError(formatPlatformError(err))
+        setSubmitting(false)
+      }
+    }
+    return h(
+      ModalFrame,
+      {
+        title: '删除评测集',
+        subtitle: `${target.suiteVersionId} · ${target.name}`,
+        onClose,
+        footer: [
+          h('button', { key: 'c', type: 'button', className: 'pa-btn', onClick: onClose }, '取消'),
+          h('button', {
+            key: 'ok',
+            type: 'button',
+            className: 'pa-btn pa-btn-danger',
+            'data-action': 'confirm-delete-suite',
+            disabled: submitting,
+            onClick: handleDelete,
+          }, submitting ? '删除中…' : '确认删除'),
+        ],
+      },
+      h('div', { className: 'pa-card' },
+        h('div', { className: 'pa-field-label' }, '删除后不可恢复'),
+        h('div', { className: 'pa-card-meta' }, '如果评测集已被评测运行、评测基线或 RSI 实验引用，平台会拒绝删除。'),
+      ),
+      error ? h('div', { className: 'pa-badge pa-badge-error', role: 'alert', 'data-testid': 'delete-suite-error' }, error) : null,
+    )
+  }
+
   function NewModelModal({ initial = null, sourceId = '', onClose, onSubmit }) {
     const copying = Boolean(sourceId)
     const savedKey = initial?.apiKeyConfigured === true
@@ -737,6 +960,9 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     const [provider, setProvider] = useState(initial?.provider || 'openai-compatible')
     const [modelId, setModelId] = useState(initial?.modelId || '')
     const [baseUrl, setBaseUrl] = useState(initial?.baseUrl || '')
+    const [protocol, setProtocol] = useState(
+      initial?.endpointPolicy?.protocol === 'openai-responses' ? 'openai-responses' : 'openai-completions',
+    )
     const [apiKey, setApiKey] = useState('')
     const [showKey, setShowKey] = useState(false)
     const [temperature, setTemperature] = useState(String(initial?.parameters?.temperature ?? 0))
@@ -759,6 +985,13 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         setFormError('temperature 需为 0–2 之间的数字')
         return
       }
+      const endpointPolicy = {
+        baseUrl: trimmedBase,
+        protocol,
+      }
+      if (protocol === 'openai-responses') {
+        endpointPolicy.headers = { ...CODEX_REQUEST_HEADERS }
+      }
       const payload = {
         modelMode: 'LOCAL_ENDPOINT',
         provider: provider.trim() || 'openai-compatible',
@@ -766,7 +999,7 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         displayName: displayName.trim() || modelId.trim(),
         revisionLabel: revisionLabel.trim() || 'UNPINNED',
         parameters: { temperature: temp },
-        endpointPolicy: { baseUrl: trimmedBase },
+        endpointPolicy,
         enabled: true,
       }
       if (apiKey.trim()) payload.endpointPolicy.apiKey = apiKey.trim()
@@ -785,7 +1018,7 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       ModalFrame,
       {
         title: copying ? '复制为新模型配置' : '添加模型配置',
-        subtitle: '支持 OpenAI Chat Completions 兼容接口；保存后生成不可变模型快照，评测运行会冻结该配置',
+        subtitle: '支持 OpenAI Chat Completions 与 OpenAI Responses（Codex 请求头）；保存后生成不可变模型快照，评测运行会冻结该配置',
         onClose,
         footer: [
           h('button', { key: 'c', type: 'button', className: 'pa-btn', onClick: onClose }, '取消'),
@@ -827,6 +1060,25 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
             autoComplete: 'off',
           }),
           h('span', { className: 'pa-card-meta' }, '公网地址需使用 HTTPS；本地/内网地址需部署时加入 PAPER_AGENT_MODEL_ALLOWED_HOSTS'),
+        ),
+        h(
+          'div',
+          { className: 'pa-field' },
+          h('label', { className: 'pa-field-label', htmlFor: 'pa-nm-protocol' }, '接口协议'),
+          h(
+            'select',
+            {
+              id: 'pa-nm-protocol',
+              className: 'pa-input',
+              value: protocol,
+              onChange: (e) => setProtocol(e.target.value),
+            },
+            [
+              h('option', { key: 'chat', value: 'openai-completions' }, 'OpenAI Chat Completions（默认）'),
+              h('option', { key: 'responses', value: 'openai-responses' }, 'OpenAI Responses + Codex 请求头（AgentRouter 等）'),
+            ],
+          ),
+          h('span', { className: 'pa-card-meta' }, 'Responses 协议调用 /v1/responses，并附带 Originator、User-Agent、Version 三个 Codex 请求头'),
         ),
         h(
           'div',
@@ -1640,6 +1892,32 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       }
     }
 
+    async function handleImportCases({ source, targetStatus }) {
+      if (platformStatus !== 'connected') {
+        throw new Error('平台未连接，无法导入用例；请先启动 Spring 平台后端')
+      }
+      const result = await platformRequest('/paper-agent-platform/benchmark-cases/import', {
+        method: 'POST',
+        body: JSON.stringify({ source, targetStatus }),
+      })
+      await refreshPlatformData()
+      setModal(null)
+      const statusText = targetStatus === 'APPROVED' ? '已通过' : (targetStatus === 'IN_REVIEW' ? '待审核' : '草稿')
+      showToast(`已从 ${source} 导入 ${result?.imported ?? 0} 条用例，跳过 ${result?.skipped ?? 0} 条，状态：${statusText}`)
+    }
+
+    async function handleDeleteCase(benchmarkCaseId) {
+      if (platformStatus !== 'connected') {
+        throw new Error('平台未连接，无法删除用例；请先启动 Spring 平台后端')
+      }
+      await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(benchmarkCaseId)}`, {
+        method: 'DELETE',
+      })
+      await refreshPlatformData()
+      setModal(null)
+      showToast(`已删除用例 ${benchmarkCaseId}`)
+    }
+
     async function handleUpdateCase(caseKeyOrId, { title, type, prompt, rubric }) {
       const item = cases.find((c) => c.benchmarkCaseId === caseKeyOrId || c.caseId === caseKeyOrId)
       if (!item) {
@@ -1669,7 +1947,7 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       }
     }
 
-    async function handlePublishSuite({ name, purpose, selectedMembers }) {
+    async function handlePublishSuite({ name, description, purpose, selectedMembers }) {
       if (platformStatus !== 'connected') {
         showToast('平台未连接，无法发布评测集；请先启动 Spring 平台后端')
         return
@@ -1691,7 +1969,7 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
           method: 'POST',
           body: JSON.stringify({
             name: suiteName,
-            description: `维护台发布，包含 ${selectedMembers.length} 条已审核用例`,
+            description: description.trim() || `维护台发布，包含 ${selectedMembers.length} 条已审核用例`,
           }),
         })
         const draftId = draft?.benchmarkSuiteId
@@ -1716,6 +1994,84 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       } catch (error) {
         showToast(error instanceof Error ? error.message : String(error))
       }
+    }
+
+    async function handleUpdateSuite({ suiteVersionId, name, description, purpose, selectedMembers }) {
+      if (platformStatus !== 'connected') {
+        showToast('平台未连接，无法编辑评测集；请先启动 Spring 平台后端')
+        return
+      }
+      try {
+        const suiteName = name.trim() || '未命名评测集'
+        const existing = suites.find((item) => item.suiteVersionId === suiteVersionId)
+        const selectedCases = selectedMembers
+          .map((ref) => cases.find((item) => `${item.caseId}@${item.version}` === ref))
+          .filter(Boolean)
+        const corpusRevisions = new Set(selectedCases
+          .map((item) => item.corpusRevisionId || item.corpusRev)
+          .filter(Boolean))
+        if (corpusRevisions.size > 1) {
+          showToast('所选用例来自不同语料修订，无法保存为同一评测集')
+          return
+        }
+        const isDraft = existing?.status === 'DRAFT' || existing?.versionNo === 0
+        let saved
+        if (isDraft) {
+          saved = await platformRequest(
+            `/paper-agent-platform/benchmark-suites/${encodeURIComponent(suiteVersionId)}`,
+            {
+              method: 'PUT',
+              body: JSON.stringify({
+                name: suiteName,
+                description: description.trim() || null,
+                caseIds: selectedMembers,
+                compatibleAgents: existing?.agents || [],
+              }),
+            },
+          )
+        } else {
+          const corpusRevisionId = [...corpusRevisions][0] || existing?.corpusRevisionId || ''
+          if (!corpusRevisionId) {
+            showToast('所选用例缺少语料修订信息，无法发布新版本')
+            return
+          }
+          saved = await platformRequest(
+            `/paper-agent-platform/benchmark-suites/${encodeURIComponent(suiteVersionId)}/versions`,
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                purpose: purpose || existing?.purpose || 'REGRESSION',
+                corpusRevisionId,
+                caseIds: selectedMembers,
+                compatibleAgents: existing?.agents || [],
+                name: suiteName,
+                description: description.trim() || null,
+              }),
+            },
+          )
+        }
+        await refreshPlatformData()
+        if (saved?.benchmarkSuiteId) setSelectedSuiteId(saved.benchmarkSuiteId)
+        setModal(null)
+        showToast(isDraft
+          ? `已保存评测集草稿 ${saved?.benchmarkSuiteId || suiteVersionId} 的修改`
+          : `已编辑评测集并发布新版本 ${saved?.benchmarkSuiteId || suiteVersionId}`)
+      } catch (error) {
+        showToast(formatPlatformError(error))
+      }
+    }
+
+    async function handleDeleteSuite(suiteVersionId) {
+      if (platformStatus !== 'connected') {
+        throw new Error('平台未连接，无法删除评测集；请先启动 Spring 平台后端')
+      }
+      await platformRequest(`/paper-agent-platform/benchmark-suites/${encodeURIComponent(suiteVersionId)}`, {
+        method: 'DELETE',
+      })
+      await refreshPlatformData()
+      if (selectedSuiteId === suiteVersionId) setSelectedSuiteId('')
+      setModal(null)
+      showToast(`已删除评测集 ${suiteVersionId}`)
     }
 
     function handleConvertFeedback(fb) {
@@ -2154,6 +2510,12 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
             }),
             h('button', {
               type: 'button',
+              className: 'pa-btn',
+              'data-action': 'import-cases',
+              onClick: () => setModal({ type: 'importcases' }),
+            }, '导入用例'),
+            h('button', {
+              type: 'button',
               className: 'pa-btn pa-btn-primary',
               'data-action': 'open-new-case',
               onClick: () => setModal({ type: 'newcase' }),
@@ -2255,6 +2617,17 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                             setModal({ type: 'case', benchmarkCaseId: uniqueCaseId, caseId: item.caseId })
                           },
                         }, '详情 / 审核'),
+                        h('button', {
+                          type: 'button',
+                          className: 'pa-btn pa-btn-sm pa-btn-danger',
+                          'data-case-delete': uniqueCaseId,
+                          disabled: refs.length > 0,
+                          title: refs.length > 0 ? '已被评测集引用，请先移除引用' : '删除用例',
+                          onClick: (e) => {
+                            e.stopPropagation()
+                            setModal({ type: 'deletecase', benchmarkCaseId: uniqueCaseId })
+                          },
+                        }, '删除'),
                       ),
                     ),
                   )
@@ -2292,6 +2665,8 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         ),
         suites.map((suite) => {
           const isOpen = !!expandedSuites[suite.suiteVersionId]
+          const isDraft = suite.status === 'DRAFT' || suite.versionNo === 0
+          const hasRuns = runs.some((run) => (run.benchmarkSuiteId || run.suiteVersionId) === suite.suiteVersionId)
           return h(
             'article',
             { key: suite.suiteVersionId, className: 'pa-card' },
@@ -2317,6 +2692,21 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                   className: 'pa-btn pa-btn-sm',
                   onClick: () => setModal({ type: 'suite', suiteVersionId: suite.suiteVersionId }),
                 }, '成员清单'),
+                h('button', {
+                  type: 'button',
+                  className: 'pa-btn pa-btn-sm',
+                  'data-suite-edit': suite.suiteVersionId,
+                  title: isDraft ? '编辑草稿评测集' : '编辑并生成新的冻结版本（旧版本保留）',
+                  onClick: () => setModal({ type: 'editsuite', suiteVersionId: suite.suiteVersionId }),
+                }, '编辑'),
+                h('button', {
+                  type: 'button',
+                  className: 'pa-btn pa-btn-sm pa-btn-danger',
+                  'data-suite-delete': suite.suiteVersionId,
+                  disabled: hasRuns,
+                  title: hasRuns ? '已有评测运行引用，无法删除' : '删除评测集',
+                  onClick: () => setModal({ type: 'deletesuite', suiteVersionId: suite.suiteVersionId }),
+                }, '删除'),
                 h('button', {
                   type: 'button',
                   className: 'pa-btn pa-btn-sm pa-btn-primary',
@@ -2779,7 +3169,7 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
             'div',
             null,
             h('h1', { className: 'pa-title' }, '模型设置'),
-            h('p', { className: 'pa-subtitle' }, '配置评测使用的 OpenAI Chat Completions 兼容模型 API；保存后生成不可变模型快照，并在发起评测时冻结使用'),
+            h('p', { className: 'pa-subtitle' }, '配置评测使用的 OpenAI Chat Completions / Responses 模型 API；保存后生成不可变模型快照，并在发起评测时冻结使用'),
           ),
           h(
             'div',
@@ -2845,6 +3235,7 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                     { className: 'pa-model-meta' },
                     h('span', null, `模型 ID：${deployment.modelId || '—'}`),
                     h('span', null, `供应商：${deployment.provider || '—'}`),
+                    h('span', null, `协议：${modelProtocolLabel(deployment)}`),
                     h('span', null, `修订：${deployment.revisionLabel || '—'}`),
                   ),
                   h(
@@ -3376,6 +3767,18 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       if (modal.type === 'newcase') {
         return h(NewCaseModal, { onClose: closeModal, onSubmit: handleCreateCase })
       }
+      if (modal.type === 'importcases') {
+        return h(ImportCasesModal, {
+          onClose: closeModal,
+          onSubmit: handleImportCases,
+          loadSources: () => platformRequest('/paper-agent-platform/benchmark-cases/import-sources'),
+        })
+      }
+      if (modal.type === 'deletecase') {
+        const target = cases.find((c) => (c.benchmarkCaseId || `${c.caseId}@${c.version}`) === modal.benchmarkCaseId)
+        if (!target) return null
+        return h(DeleteCaseModal, { target, onClose: closeModal, onDelete: handleDeleteCase })
+      }
       if (modal.type === 'editcase') {
         const targetId = modal.benchmarkCaseId || modal.caseId
         const item = cases.find((c) => c.benchmarkCaseId === targetId || c.caseId === targetId)
@@ -3389,6 +3792,22 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       }
       if (modal.type === 'newsuite') {
         return h(NewSuiteModal, { cases, onClose: closeModal, onSubmit: handlePublishSuite })
+      }
+      if (modal.type === 'editsuite') {
+        const suite = suites.find((item) => item.suiteVersionId === modal.suiteVersionId)
+        if (!suite) return null
+        return h(NewSuiteModal, {
+          key: `edit-suite-${suite.suiteVersionId}`,
+          cases,
+          initial: suite,
+          onClose: closeModal,
+          onSubmit: handleUpdateSuite,
+        })
+      }
+      if (modal.type === 'deletesuite') {
+        const suite = suites.find((item) => item.suiteVersionId === modal.suiteVersionId)
+        if (!suite) return null
+        return h(DeleteSuiteModal, { target: suite, onClose: closeModal, onDelete: handleDeleteSuite })
       }
       if (modal.type === 'run') {
         const run = currentRunDetail?.runId === modal.runId
@@ -3585,6 +4004,7 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         if (!item) return null
         const uniqueCaseId = item.benchmarkCaseId || item.caseId
         const st = formatCaseStatus(item.status)
+        const caseRefs = suites.filter((s) => s.members.includes(uniqueCaseId))
         return h(
           ModalFrame,
           {
@@ -3592,6 +4012,15 @@ export function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
             subtitle: `${item.type} · ${item.corpusRev} · 作者 ${item.author}`,
             onClose: closeModal,
             footer: [
+              h('button', {
+                key: 'delete',
+                type: 'button',
+                className: 'pa-btn pa-btn-danger',
+                'data-case-delete-modal': uniqueCaseId,
+                disabled: caseRefs.length > 0,
+                title: caseRefs.length > 0 ? '已被评测集引用，请先移除引用' : '删除用例',
+                onClick: () => setModal({ type: 'deletecase', benchmarkCaseId: uniqueCaseId }),
+              }, '删除用例'),
               isCaseEditable(item)
                 ? h('button', {
                     key: 'edit',

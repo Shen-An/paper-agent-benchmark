@@ -126,6 +126,10 @@ public class BenchmarkCaseRepository {
                 """, status, reviewer, reason, id);
     }
 
+    public int deleteById(String id) {
+        return jdbc.update("DELETE FROM benchmark_cases WHERE id = ? AND deleted_at IS NULL", id);
+    }
+
     private BenchmarkCase map(ResultSet rs, int rowNum) throws SQLException {
         return new BenchmarkCase(
                 rs.getString("id"), rs.getString("case_key"), rs.getString("version"),

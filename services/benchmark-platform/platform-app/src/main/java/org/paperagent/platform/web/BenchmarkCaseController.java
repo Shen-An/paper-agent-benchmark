@@ -1,11 +1,13 @@
 package org.paperagent.platform.web;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.paperagent.platform.domain.BenchmarkCase;
 import org.paperagent.platform.service.BenchmarkCaseService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -35,6 +37,23 @@ public class BenchmarkCaseController {
         response.put("items", page.items());
         response.put("nextCursor", page.nextCursor());
         return response;
+    }
+
+    @GetMapping("/import-sources")
+    public Map<String, Object> importSources() {
+        return Map.of("items", service.listImportSources());
+    }
+
+    @PostMapping("/import")
+    public BenchmarkCaseService.ImportResult importCases(@RequestBody BenchmarkCaseService.ImportRequest request,
+                                                         HttpServletRequest http) {
+        return service.importFromDocs(request, actorResolver.userId(http));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable String id) {
+        service.delete(id);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping

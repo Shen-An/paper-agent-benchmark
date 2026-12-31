@@ -48,6 +48,18 @@ public class BenchmarkSuiteService {
     }
 
     @Transactional
+    public void delete(String id) {
+        get(id);
+        String blocker = repository.findBlockingReference(id);
+        if (blocker != null) {
+            throw new ApiException(409, "SUITE_IN_USE", "评测集无法删除：" + blocker);
+        }
+        if (repository.deleteById(id) == 0) {
+            throw new ApiException(404, "BENCHMARK_SUITE_NOT_FOUND", "评测集不存在");
+        }
+    }
+
+    @Transactional
     public BenchmarkSuite createDraft(CreateRequest request, String actor) {
         if (request == null || blank(request.name())) {
             throw new ApiException(422, "INVALID_BENCHMARK_SUITE", "name 必填");
@@ -123,7 +135,10 @@ public class BenchmarkSuiteService {
         int next = repository.nextVersion(base.suiteKey());
         String id = base.suiteKey() + "-v" + next;
         List<String> agents = normalizeCompatibleAgents(request.compatibleAgents());
-        BenchmarkSuite suite = new BenchmarkSuite(id, base.suiteKey(), next, base.name(), base.description(),
+        String versionName = blank(request.name()) ? base.name() : request.name().trim();
+        String versionDescription = request.description() == null ? base.description() : request.description();
+        validateSuiteMetadata(versionName, versionDescription);
+        BenchmarkSuite suite = new BenchmarkSuite(id, base.suiteKey(), next, versionName, versionDescription,
                 purpose, corpusRevisionId, "PUBLISHED", normalized, List.of(),
                 agents, actor, Instant.now(), Instant.now(), Instant.now());
         try {
@@ -189,6 +204,7 @@ public class BenchmarkSuiteService {
     public record UpdateRequest(String name, String description, List<String> caseIds, List<String> compatibleAgents) {
     }
 
-    public record PublishRequest(String purpose, String corpusRevisionId, List<String> caseIds, List<String> compatibleAgents) {
+    public record PublishRequest(String purpose, String corpusRevisionId, List<String> caseIds,
+                                 List<String> compatibleAgents, String name, String description) {
     }
 }
