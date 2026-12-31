@@ -1193,22 +1193,22 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
 
   const createdId = 'C-1039@v1'
   // A submitted case is locked; after a changes-requested decision it becomes editable.
-  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-edit'] === 'C-1039').length, 0,
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-edit'] === createdId).length, 0,
     'in-review case must not expose an edit action')
   const createdCase = platform.cases.get(createdId)
   createdCase.sourceIds = ['source-42']
   createdCase.expectation = { answer: '42' }
-  collectNodes(tree, (n) => n.props?.['data-case-open'] === 'C-1039')[0].props.onClick({ stopPropagation() {} })
+  collectNodes(tree, (n) => n.props?.['data-case-open'] === createdId)[0].props.onClick({ stopPropagation() {} })
   tree = reactRuntime.renderTree(bmMain.component)
-  collectNodes(tree, (n) => n.props?.['data-case-reject'] === 'C-1039')[0].props.onClick()
+  collectNodes(tree, (n) => n.props?.['data-case-reject'] === createdId)[0].props.onClick()
   await new Promise((resolve) => setTimeout(resolve, 0))
   tree = reactRuntime.renderTree(bmMain.component)
   assert.equal(platform.cases.get(createdId).status, 'CHANGES_REQUESTED')
-  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-edit-modal'] === 'C-1039').length, 1,
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-edit-modal'] === createdId).length, 1,
     'changes-requested case detail must expose an edit action')
   winEvents.dispatch('keydown', { key: 'Escape' })
   tree = reactRuntime.renderTree(bmMain.component)
-  const editRowButton = collectNodes(tree, (n) => n.props?.['data-case-edit'] === 'C-1039')[0]
+  const editRowButton = collectNodes(tree, (n) => n.props?.['data-case-edit'] === createdId)[0]
   assert.ok(editRowButton, 'case library row must expose an edit button for an editable case')
   assert.equal(collectText(editRowButton).trim(), '编辑')
   editRowButton.props.onClick({ stopPropagation() {} })
@@ -1245,26 +1245,26 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   assert.match(collectText(tree), /核对定理 3\.2 边界假设（修订）/)
   assert.match(collectText(tree), /引用核查/)
   assert.match(collectText(tree), /已保存用例 C-1039 的修改，当前状态：草稿/)
-  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-edit'] === 'C-1039').length, 1,
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-edit'] === createdId).length, 1,
     'edited case must still expose edit while it is a draft')
   // Resubmit the edited case, approve it, and verify the approved row is read-only.
-  collectNodes(tree, (n) => n.props?.['data-case-open'] === 'C-1039')[0].props.onClick({ stopPropagation() {} })
+  collectNodes(tree, (n) => n.props?.['data-case-open'] === createdId)[0].props.onClick({ stopPropagation() {} })
   tree = reactRuntime.renderTree(bmMain.component)
   collectNodes(tree, (n) => n.type === 'button' && collectText(n).trim() === '提交审核')[0].props.onClick()
   await new Promise((resolve) => setTimeout(resolve, 0))
   tree = reactRuntime.renderTree(bmMain.component)
   assert.equal(platform.cases.get(createdId).status, 'IN_REVIEW')
-  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-edit-modal'] === 'C-1039').length, 0,
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-edit-modal'] === createdId).length, 0,
     'in-review case must not expose an edit action in detail')
-  collectNodes(tree, (n) => n.props?.['data-case-approve'] === 'C-1039')[0].props.onClick()
+  collectNodes(tree, (n) => n.props?.['data-case-approve'] === createdId)[0].props.onClick()
   await new Promise((resolve) => setTimeout(resolve, 0))
   tree = reactRuntime.renderTree(bmMain.component)
   assert.equal(platform.cases.get(createdId).status, 'APPROVED')
-  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-approve'] === 'C-1039').length, 0,
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-approve'] === createdId).length, 0,
     'approved case must not expose a second approve action')
   winEvents.dispatch('keydown', { key: 'Escape' })
   tree = reactRuntime.renderTree(bmMain.component)
-  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-edit'] === 'C-1039').length, 0,
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-case-edit'] === createdId).length, 0,
     'approved case must remain read-only')
 
   // Suites tab: publish new suite
@@ -1274,8 +1274,8 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   tree = reactRuntime.renderTree(bmMain.component)
   const purposeSelect = collectNodes(tree, (n) => n.type === 'select' && n.props?.id === 'pa-ns-purpose')[0]
   assert.ok(purposeSelect, 'suite purpose select must exist')
-  assert.deepEqual(purposeSelect.props.children.map((option) => option.props.value), ['REGRESSION', 'TRAIN', 'VAL', 'TEST'])
-  assert.deepEqual(purposeSelect.props.children.map((option) => collectText(option).trim()), ['回归评测（REGRESSION）', '训练集（TRAIN）', '验证集（VAL）', '测试集（TEST）'])
+  assert.deepEqual(purposeSelect.props.children.map((option) => option.props.value), ['REGRESSION', 'RSI_TRAIN', 'RSI_VAL', 'RSI_TEST', 'TRAIN', 'VAL', 'TEST'])
+  assert.deepEqual(purposeSelect.props.children.map((option) => collectText(option).trim()), ['回归评测（REGRESSION）', 'RSI 训练集（RSI_TRAIN）', 'RSI 验证集（RSI_VAL）', 'RSI 测试集（RSI_TEST）', '训练集（TRAIN）', '验证集（VAL）', '测试集（TEST）'])
   assert.equal(purposeSelect.props.value, 'REGRESSION')
   const suiteNameInput = collectNodes(tree, (n) => n.type === 'input' && n.props?.id === 'pa-ns-name')[0]
   suiteNameInput.props.onChange({ target: { value: '公式与定理复核集' } })
@@ -1795,13 +1795,24 @@ function createFakeIntervals() {
   return {
     setInterval(fn, ms) {
       const id = seq++
-      entries.set(id, { fn, ms })
+      entries.set(id, { fn, ms, once: false })
       return id
     },
     clearInterval(id) { entries.delete(id) },
+    setTimeout(fn, ms) {
+      const id = seq++
+      entries.set(id, { fn, ms, once: true })
+      return id
+    },
+    clearTimeout(id) { entries.delete(id) },
     active() { return entries.size },
     intervals() { return [...entries.values()] },
-    tick() { for (const entry of [...entries.values()]) entry.fn() },
+    tick() {
+      for (const [id, entry] of [...entries.entries()]) {
+        if (entry.once) entries.delete(id)
+        entry.fn()
+      }
+    },
   }
 }
 
@@ -2214,4 +2225,75 @@ test('R06 RSI detail shows H_T equals H_0 and 0.00 pt when no round is selected'
   assert.ok(text.includes('H_T 等于初始基线 H_0'), 'hint must show')
   assert.ok(text.includes('0.00 pt'), '0.00 pt must show')
   assert.ok(text.includes('（无改动）'), 'equal parent/candidate annotated')
+})
+
+test('Batch A: proxy fails closed without connection service, enforces strict method+path allowlist, and forwards evidence headers', async () => {
+  const calls = []
+  const handler = createPlatformProxyHandler(
+    { platformBaseUrl: 'http://127.0.0.1:18080', devAdminUser: 'admin', devAdminRole: 'ADMIN' },
+    {
+      fetchImpl: async (url, options) => {
+        calls.push({ url, options })
+        const headers = new Map([
+          ['content-type', 'application/octet-stream'],
+          ['content-disposition', 'attachment; filename="answer.md"'],
+          ['x-paper-agent-evidence-sha256', 'a'.repeat(64)],
+        ])
+        return {
+          status: 200,
+          headers: { get: (k) => headers.get(String(k).toLowerCase()) ?? null },
+          async arrayBuffer() { return new TextEncoder().encode('hello evidence').buffer },
+        }
+      },
+    },
+  )
+  const makeReq = (url, method = 'GET', body = '') => ({
+    url, method, headers: { 'content-type': 'application/json' },
+    async *[Symbol.asyncIterator]() { if (body) yield Buffer.from(body) },
+  })
+  const makeRes = () => ({ status: 0, headers: {}, body: '', writeHead(s, h) { this.status = s; this.headers = h || {} }, end(b) { this.body = b ? Buffer.from(b).toString('utf8') : '' } })
+  const missingConnCtx = { get: () => undefined }
+  const goodCtx = { get: () => ({ requestRejection: () => undefined }) }
+
+  const r1 = makeRes()
+  await handler(makeReq('/paper-agent-platform/benchmark-runs'), r1, missingConnCtx)
+  assert.ok(r1.status === 403 || r1.status === 503, `expected fail-closed status, got ${r1.status}`)
+  assert.equal(calls.length, 0)
+
+  for (const [method, url] of [
+    ['POST', '/paper-agent-platform/rsi-experiments/RSI-1/tokens'],
+    ['PUT', '/paper-agent-platform/agents/paper-agent/active-release'],
+    ['DELETE', '/paper-agent-platform/benchmark-runs/RUN-1'],
+  ]) {
+    const r = makeRes()
+    await handler(makeReq(url, method, '{}'), r, goodCtx)
+    assert.ok(r.status === 404 || r.status === 405, `${method} ${url} must be blocked, got ${r.status}`)
+  }
+  assert.equal(calls.length, 0)
+
+  const evRes = makeRes()
+  await handler(makeReq('/paper-agent-platform/benchmark-runs/RUN-1/evidence/ev-1'), evRes, goodCtx)
+  assert.equal(evRes.status, 200)
+  assert.equal(evRes.headers['Content-Disposition'] || evRes.headers['content-disposition'], 'attachment; filename="answer.md"')
+  assert.equal(evRes.headers['X-Paper-Agent-Evidence-Sha256'] || evRes.headers['x-paper-agent-evidence-sha256'], 'a'.repeat(64))
+})
+
+test('Batch A: computeRunMetrics uses summary fields when resultsIncluded is false', () => {
+  const m = computeRunMetrics({
+    runId: 'RUN-SUMMARY',
+    resultsIncluded: false,
+    caseResults: [],
+    outcomeCounts: { PASSED: 3, FAILED: 1, PENDING_REVIEW: 1, INFRA_ERROR: 0 },
+    totalCount: 5,
+    decidableCount: 4,
+    passRate: 0.75,
+    coverageRate: 0.8,
+  })
+  assert.equal(m.total, 5)
+  assert.equal(m.decidable, 4)
+  assert.equal(m.passed, 3)
+  assert.equal(m.failed, 1)
+  assert.equal(m.needsReview, 1)
+  assert.equal(m.passRate, 0.75)
+  assert.equal(m.coverage, 0.8)
 })
