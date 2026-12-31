@@ -68,12 +68,34 @@ public final class ModelEndpointValidator {
             throw new ModelChannelException(422, "INVALID_MODEL_DEPLOYMENT",
                     "endpointPolicy.baseUrl 主机名不允许非 ASCII 字符");
         }
-        // Exact host equality only; never endsWith / suffix matching (SSRF defense).
-        if (!effectiveAllowedHosts(additionalAllowedHosts).contains(host)) {
-            throw new ModelChannelException(422, "INVALID_MODEL_DEPLOYMENT",
-                    "endpointPolicy.baseUrl 主机不在安全白名单内: " + host);
+        boolean explicitlyAllowed = effectiveAllowedHosts(additionalAllowedHosts).contains(host);
+        if (!explicitlyAllowed) {
+            // Public model APIs may be configured without a deployment-level host list,
+            // but only over HTTPS and only when every resolved address is public.
+            if (!"https".equalsIgnoreCase(scheme)) {
+                throw new ModelChannelException(422, "INVALID_MODEL_DEPLOYMENT",
+                        "endpointPolicy.baseUrl 非白名单主机仅允许 https 协议: " + host);
+            }
+            try {
+                InetAddress[] resolved = InetAddress.getAllByName(host);
+                if (resolved.length == 0) {
+                    throw new ModelChannelException(422, "INVALID_MODEL_DEPLOYMENT",
+                            "endpointPolicy.baseUrl 主机无法解析: " + host);
+                }
+                for (InetAddress addr : resolved) {
+                    if (!isPublicRoutable(addr)) {
+                        throw new ModelChannelException(422, "INVALID_MODEL_DEPLOYMENT",
+                                "endpointPolicy.baseUrl 解析到非公网地址: " + host);
+                    }
+                }
+            } catch (UnknownHostException ex) {
+                throw new ModelChannelException(422, "INVALID_MODEL_DEPLOYMENT",
+                        "endpointPolicy.baseUrl 主机无法解析: " + host);
+            }
+            return;
         }
-        // Reject link-local (including cloud metadata 169.254.169.254), multicast, and unspecified addresses.
+        // Whitelisted hosts may be local/private, but still reject link-local
+        // (including cloud metadata 169.254.169.254), multicast, and unspecified addresses.
         try {
             InetAddress[] resolved = InetAddress.getAllByName(host);
             for (InetAddress addr : resolved) {
@@ -83,7 +105,7 @@ public final class ModelEndpointValidator {
                 }
             }
         } catch (UnknownHostException ignored) {
-            // Unresolvable host will fail at connection time; whitelist check already passed.
+            // Unresolvable whitelisted host will fail at connection time; whitelist check already passed.
         }
     }
 
@@ -149,5 +171,53 @@ public final class ModelEndpointValidator {
             if (value.charAt(i) > 0x7f) return false;
         }
         return true;
+    }
+
+    /** True only for globally routable unicast addresses; blocks private, loopback, CGNAT and special ranges. */
+    private static boolean isPublicRoutable(InetAddress addr) {
+        if (addr == null || addr.isAnyLocalAddress() || addr.isLoopbackAddress() || addr.isLinkLocalAddress()
+                || addr.isMulticastAddress() || addr.isSiteLocalAddress()) {
+            return false;
+        }
+        byte[] bytes = addr.getAddress();
+        if (addr instanceof Inet4Address) return isPublicIpv4(bytes, 0);
+        if (addr instanceof Inet6Address) {
+            int first = bytes[0] & 0xff;
+            // Transparent local proxies (e.g. Clash fake-IP mode) map public hostnames
+            // into a well-known ULA prefix; keep rejecting other unique-local addresses.
+            if (isProxyFakeIpv6(bytes)) return true;
+            if ((first & 0xfe) == 0xfc) return false; // fc00::/7 unique local
+            boolean v4Mapped = true;
+            for (int i = 0; i < 10; i++) {
+                if (bytes[i] != 0) { v4Mapped = false; break; }
+            }
+            if (v4Mapped && bytes[10] == (byte) 0xff && bytes[11] == (byte) 0xff) {
+                return isPublicIpv4(bytes, 12);
+            }
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean isPublicIpv4(byte[] bytes, int offset) {
+        int b0 = bytes[offset] & 0xff;
+        int b1 = bytes[offset + 1] & 0xff;
+        if (b0 == 0 || b0 == 10 || b0 == 127 || b0 >= 224) return false;
+        if (b0 == 169 && b1 == 254) return false;
+        if (b0 == 172 && b1 >= 16 && b1 <= 31) return false;
+        if (b0 == 192 && b1 == 168) return false;
+        if (b0 == 100 && b1 >= 64 && b1 <= 127) return false; // CGNAT 100.64.0.0/10
+        // 198.18.0.0/15 is commonly used as the fake-IP pool of local transparent
+        // proxies for public hostnames; private/loopback ranges remain blocked above.
+        if (b0 == 198 && (b1 == 18 || b1 == 19)) return true;
+        return true;
+    }
+
+    private static boolean isProxyFakeIpv6(byte[] bytes) {
+        // Clash fake-IPv6 prefix: fdfe:dcba:9876::/48
+        return bytes.length == 16
+                && (bytes[0] & 0xff) == 0xfd && (bytes[1] & 0xff) == 0xfe
+                && (bytes[2] & 0xff) == 0xdc && (bytes[3] & 0xff) == 0xba
+                && (bytes[4] & 0xff) == 0x98 && (bytes[5] & 0xff) == 0x76;
     }
 }

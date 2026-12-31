@@ -101,7 +101,7 @@ class ModelDeploymentScopeApiTest {
                 """;
         for (String bad : new String[]{
                 "{\"baseUrl\":\"file:///etc/passwd\"}",
-                "{\"baseUrl\":\"https://api.openai.com/v1\"}",
+                "{\"baseUrl\":\"https://10.0.0.1/v1\"}",
                 "{\"baseUrl\":\"http://model-stub.evil.com/v1\"}",
                 "{\"loopback\":true}"}) {
             create(String.format(base, "md-uc02-bad-" + Math.abs(bad.hashCode()), "LOCAL_ENDPOINT", bad))
@@ -114,6 +114,49 @@ class ModelDeploymentScopeApiTest {
                 .andExpect(status().isCreated());
         create(String.format(base, "md-uc02-gw-file", "PLATFORM_GATEWAY",
                 "{\"baseUrl\":\"file:///etc/passwd\"}"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVALID_MODEL_DEPLOYMENT"));
+        create(String.format(base, "md-uc02-public", "LOCAL_ENDPOINT",
+                "{\"baseUrl\":\"https://8.8.8.8/v1\"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void apiKeyIsWriteOnlyAndCanBeReusedWhenCreatingNewSnapshot() throws Exception {
+        String secret = "sk-super-secret-1234";
+        String body = """
+                {"id":"md-uc06-key-a","modelMode":"LOCAL_ENDPOINT","provider":"openai-compatible","modelId":"m-key",
+                 "displayName":"带密钥的模型","endpointPolicy":{"baseUrl":"http://model-stub:18099/v1","apiKey":"%s"}}
+                """.formatted(secret);
+        String created = create(body).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.apiKeyConfigured").value(true))
+                .andExpect(jsonPath("$.apiKeyPreview").value("••••1234"))
+                .andExpect(jsonPath("$.endpointPolicy.baseUrl").value(STUB_BASE))
+                .andExpect(jsonPath("$.endpointPolicy.apiKey").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(created).doesNotContain(secret);
+        String fetched = getDeployment("md-uc06-key-a").andExpect(status().isOk())
+                .andExpect(jsonPath("$.endpointPolicy.apiKey").doesNotExist())
+                .andExpect(jsonPath("$.apiKeyConfigured").value(true))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(fetched).doesNotContain(secret);
+        String listed = mvc.perform(get("/api/v1/admin/model-deployments")
+                        .header("X-Paper-Agent-User", "admin").header("X-Paper-Agent-Role", ADMIN))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(listed).doesNotContain(secret).contains("md-uc06-key-a");
+
+        String copy = """
+                {"id":"md-uc06-key-b","modelMode":"LOCAL_ENDPOINT","provider":"openai-compatible","modelId":"m-key-2",
+                 "displayName":"复用密钥的模型","endpointPolicy":{"baseUrl":"http://model-stub:18099/v1"},
+                 "reuseApiKeyFromId":"md-uc06-key-a"}
+                """;
+        create(copy).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.apiKeyConfigured").value(true))
+                .andExpect(jsonPath("$.apiKeyPreview").value("••••1234"));
+        assertThat(service.get("md-uc06-key-b").endpointPolicyJson()).contains(secret);
+
+        create(copy.replace("md-uc06-key-b", "md-uc06-key-missing").replace("md-uc06-key-a", "md-not-found"))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("INVALID_MODEL_DEPLOYMENT"));
     }

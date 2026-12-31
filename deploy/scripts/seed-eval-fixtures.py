@@ -28,7 +28,12 @@ import uuid
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 FIXTURE_TOOL = REPO / "specs/008-benchmark-run-execution/verification-assets/ReleaseFixtureTool.java"
-BUNDLE_DIGEST = "1def47de07847c957baf4e4c7ba6be1904344665f68aff2b69b1a07fd339642b"
+def sandbox_bundle_digest(image_ref):
+    value = docker("image", "inspect", image_ref, "--format",
+                   '{{index .Config.Labels "paper-agent.bundle-digest"}}')
+    if not value or value == "<no value>" or len(value) != 64:
+        raise SystemExit(f"sandbox image missing paper-agent.bundle-digest label: {image_ref} -> {value}")
+    return value
 def _default_corpus_rev():
     """默认跟随 wiki/sources.json 的语料修订（服务器快照目录需同名存在）；可用 E2E_CORPUS_REV 覆盖。"""
     try:
@@ -104,12 +109,13 @@ def main():
 
     raw_id = docker("image", "inspect", args.sandbox_image, "--format", "{{.Id}}")
     image_hex = raw_id.split(":", 1)[1] if raw_id.startswith("sha256:") else raw_id
+    bundle_digest = sandbox_bundle_digest(args.sandbox_image)
     tag = uuid.uuid4().hex[:6]
     release_id = f"paper-agent@0.4.3-e2e-{tag}"
     version = f"0.4.3-e2e-{tag}"
     manifest_path = key_dir / f"manifest-{release_id}.json"
     subprocess.run(["java", str(FIXTURE_TOOL), "write-manifest", str(manifest_path), release_id, version,
-                    BUNDLE_DIGEST, image_hex, "1.0"], check=True, capture_output=True, text=True)
+                    bundle_digest, image_hex, "1.0"], check=True, capture_output=True, text=True)
     sig = subprocess.run(["java", str(FIXTURE_TOOL), "sign", str(priv_file), str(manifest_path)],
                          check=True, capture_output=True, text=True).stdout.strip()
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -170,7 +176,7 @@ def main():
         "releaseId": actual_release_id,
         "modelDeploymentId": model_dep_id,
         "imageDigest": image_hex,
-        "bundleDigest": BUNDLE_DIGEST,
+        "bundleDigest": bundle_digest,
         "uc02SuiteId": uc02_suite,
         "uc03SuiteId": uc03_suite,
         "corpusRevisionId": CORPUS_REV,

@@ -29,7 +29,7 @@ services:
     environment:
       PAPER_AGENT_WORKER_TOKEN: "${PAPER_AGENT_WORKER_TOKEN:?PAPER_AGENT_WORKER_TOKEN required}"
       PAPER_AGENT_DEV_HEADER_AUTH: "true"
-      PAPER_AGENT_MODEL_ALLOWED_HOSTS: "model-stub,127.0.0.1,localhost"
+      PAPER_AGENT_MODEL_ALLOWED_HOSTS: "${PAPER_AGENT_MODEL_ALLOWED_HOSTS:-model-stub,127.0.0.1,localhost,host.docker.internal}"
       PAPER_AGENT_WORKER_MAX_ATTEMPTS: "${PAPER_AGENT_WORKER_MAX_ATTEMPTS:-3}"
       PAPER_AGENT_RSI_TOKEN_SECRET: "${PAPER_AGENT_RSI_TOKEN_SECRET:-}"
       PAPER_AGENT_RSI_MAX_ACTIVE_EXPERIMENTS: "${PAPER_AGENT_RSI_MAX_ACTIVE_EXPERIMENTS:-1}"
@@ -60,7 +60,7 @@ services:
       MODEL_RELAY_BIND_HOST: "0.0.0.0"
       MODEL_RELAY_PORT: "8317"
       MODEL_RELAY_ENDPOINT: "http://model-relay:8317/v1"
-      PAPER_AGENT_MODEL_ALLOWED_HOSTS: "model-stub,127.0.0.1,localhost"
+      PAPER_AGENT_MODEL_ALLOWED_HOSTS: "${PAPER_AGENT_MODEL_ALLOWED_HOSTS:-model-stub,127.0.0.1,localhost,host.docker.internal}"
       CORPUS_STORE_DIR: "/corpora"
       CORPUS_STORE_HOST_DIR: "${CORPUS_STORE_HOST_DIR:-/var/lib/paper-agent/corpora}"
       ARTIFACT_COLLECT_DIR: "/var/lib/pa-worker/artifacts"
@@ -80,6 +80,8 @@ services:
       - "${CORPUS_STORE_HOST_DIR:-/var/lib/paper-agent/corpora}:/corpora:ro"
       - "worker-artifacts:/var/lib/pa-worker/artifacts"
       - "${BUNDLE_STORE_HOST_DIR:-/var/lib/paper-agent/bundles}:/var/lib/pa-worker/bundles"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       platform-net: {}
       sandbox-net:
@@ -112,7 +114,7 @@ services:
       MODEL_RELAY_BIND_HOST: "0.0.0.0"
       MODEL_RELAY_PORT: "8317"
       MODEL_RELAY_ENDPOINT: "http://model-relay-rsi:8317/v1"
-      PAPER_AGENT_MODEL_ALLOWED_HOSTS: "model-stub,127.0.0.1,localhost"
+      PAPER_AGENT_MODEL_ALLOWED_HOSTS: "${PAPER_AGENT_MODEL_ALLOWED_HOSTS:-model-stub,127.0.0.1,localhost,host.docker.internal}"
       CORPUS_STORE_DIR: "/corpora"
       CORPUS_STORE_HOST_DIR: "${CORPUS_STORE_HOST_DIR:-/var/lib/paper-agent/corpora}"
       ARTIFACT_COLLECT_DIR: "/var/lib/pa-worker/artifacts"
@@ -132,6 +134,8 @@ services:
       - "${CORPUS_STORE_HOST_DIR:-/var/lib/paper-agent/corpora}:/corpora:ro"
       - "worker-rsi-artifacts:/var/lib/pa-worker/artifacts"
       - "${BUNDLE_STORE_HOST_DIR:-/var/lib/paper-agent/bundles}:/var/lib/pa-worker/bundles"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       platform-net: {}
       sandbox-net:

@@ -21,6 +21,10 @@ class ModelEndpointValidatorTest {
         }
         assertThatCode(() -> ModelEndpointValidator.validateBaseUrl("http://model-stub:18099/v1",
                 Set.of("model-stub"))).doesNotThrowAnyException();
+        assertThatCode(() -> ModelEndpointValidator.validateBaseUrl("https://8.8.8.8/v1", Set.of()))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> ModelEndpointValidator.validateBaseUrl("https://198.18.0.207/v1", Set.of()))
+                .doesNotThrowAnyException();
         assertThat(ModelEndpointValidator.effectiveAllowedHosts(new java.util.HashSet<>(java.util.Arrays.asList(" Model-Stub ", "", null))))
                 .containsExactlyInAnyOrder("127.0.0.1", "localhost", "host.docker.internal", "model-stub");
     }
@@ -32,7 +36,11 @@ class ModelEndpointValidatorTest {
                 "gopher://127.0.0.1:6379/_INFO",
                 "ftp://127.0.0.1/a",
                 "ws://127.0.0.1/v1",
-                "https://api.openai.com/v1",
+                "http://api.openai.com/v1",
+                "https://10.0.0.1/v1",
+                "https://172.16.0.1/v1",
+                "https://192.168.1.1/v1",
+                "https://169.254.169.254/v1",
                 "http://model-stub.evil.com/v1",
                 "http://127.0.0.1.evil.com/v1",
                 "http://127.0.0.1:password@evil.com/v1",
@@ -61,7 +69,7 @@ class ModelEndpointValidatorTest {
                 snap("LOCAL_ENDPOINT", false, "http://model-stub:18099/v1"),
                 snap("PLATFORM_GATEWAY", true, "http://model-stub:18099/v1"),
                 snap("BYOK", true, "http://model-stub:18099/v1"),
-                snap("LOCAL_ENDPOINT", true, "http://evil.example.com/v1"),
+                snap("LOCAL_ENDPOINT", true, "https://10.0.0.1/v1"),
                 snap("LOCAL_ENDPOINT", true, "file:///etc/passwd")}) {
             assertThatThrownBy(() -> ModelEndpointValidator.requireUsableForCloudRun(bad, Set.of("model-stub")))
                     .isInstanceOf(ModelChannelException.class)

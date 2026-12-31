@@ -503,6 +503,43 @@ class BenchmarkRunApiTest {
     }
 
     @Test
+    void claimResponseCarriesModelSecretButStoredManifestAndAdminViewsDoNot() throws Exception {
+        String rel = releaseId();
+        String secret = "sk-worker-only-secret-9876";
+        String mid = "md-008-key-" + UUID.randomUUID().toString().substring(0, 8);
+        Map<String, Object> model = new LinkedHashMap<>();
+        model.put("id", mid);
+        model.put("modelMode", "LOCAL_ENDPOINT");
+        model.put("provider", "openai-compatible");
+        model.put("modelId", "frozen-model");
+        model.put("displayName", "带密钥模型");
+        model.put("revisionLabel", "stub-v1");
+        model.put("enabled", true);
+        model.put("parameters", Map.of("temperature", 0));
+        model.put("endpointPolicy", Map.of("baseUrl", "http://127.0.0.1:18099/v1", "apiKey", secret));
+        adminPost("/api/v1/admin/model-deployments", model, 201);
+        String suite = publishSuite("REGRESSION", REV, 1);
+        String runId = createRun(rel, mid, suite, null, 202);
+
+        String claimRes = postWorker("/internal/v1/executor/runs/claim",
+                Map.of("workerId", "w-key", "leaseSeconds", 60), WORKER_TOKEN, 200);
+        JsonNode claimed = mapper.readTree(claimRes).path("items");
+        assertThat(claimed.size()).isEqualTo(1);
+        assertThat(claimed.get(0).path("frozenManifest").path("model").path("endpointPolicy").path("apiKey").asText())
+                .isEqualTo(secret);
+
+        String detail = mvc.perform(get("/api/v1/admin/benchmark-runs/" + runId)
+                        .header("X-Paper-Agent-User", "admin").header("X-Paper-Agent-Role", "ADMIN"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(detail).doesNotContain(secret);
+        assertThat(mapper.readTree(detail).path("frozenManifest").path("model").path("endpointPolicy").has("apiKey"))
+                .isFalse();
+        String stored = jdbc.queryForObject("SELECT frozen_manifest_json FROM benchmark_runs WHERE id = ?", String.class, runId);
+        assertThat(stored).doesNotContain(secret);
+    }
+
+    @Test
     void evidenceEndpointOwnershipInlineReadbackAndKeyPrefixGuard() throws Exception {
         String rel = releaseId();
         String md = modelId("LOCAL_ENDPOINT", true);

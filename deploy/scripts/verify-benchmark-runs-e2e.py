@@ -58,7 +58,7 @@ SEED_OUT = pathlib.Path("/home/shenan/.cache/pa-008-e2e/seed.json")
 
 WORKER_CONTAINER = "paper-agent-bench-benchmark-worker-1"
 PLATFORM_CONTAINER = "paper-agent-bench-platform-app-1"
-BUNDLE_DIGEST = "1def47de07847c957baf4e4c7ba6be1904344665f68aff2b69b1a07fd339642b"
+BUNDLE_DIGEST = None
 
 ADMIN_HEADERS = {"X-Paper-Agent-User": "admin", "X-Paper-Agent-Role": "ADMIN"}
 
@@ -146,6 +146,14 @@ def compose_worker_container():
 def image_id_hex(ref="paper-agent-sandbox:0.2.2-rc.5"):
     raw = docker("image", "inspect", ref, "--format", "{{.Id}}")
     return raw.split(":", 1)[1] if raw.startswith("sha256:") else raw
+
+
+def sandbox_bundle_digest(ref="paper-agent-sandbox:0.2.2-rc.5"):
+    value = docker("image", "inspect", ref, "--format",
+                   '{{index .Config.Labels "paper-agent.bundle-digest"}}')
+    if not value or value == "<no value>" or len(value) != 64:
+        raise AssertionError(f"sandbox image missing paper-agent.bundle-digest label: {ref} -> {value}")
+    return value
 
 
 def register_release(image_digest_hex):
@@ -263,7 +271,9 @@ def verdict_counts(items):
 
 
 def main():
+    global BUNDLE_DIGEST
     started = time.time()
+    BUNDLE_DIGEST = sandbox_bundle_digest()
     assert PRIV_KEY_FILE.exists(), f"Missing signing private key {PRIV_KEY_FILE}"
     for _ in range(40):
         st, _, h = req("GET", f"{BASE_URL}/actuator/health")

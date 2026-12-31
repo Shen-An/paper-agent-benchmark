@@ -18,6 +18,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @Service
 public class ModelDeploymentService {
@@ -65,6 +66,27 @@ public class ModelDeploymentService {
 
         JsonNode parametersTree = toJsonNode(request.parameters());
         JsonNode endpointPolicyTree = toJsonNode(request.endpointPolicy());
+        if (!blank(request.reuseApiKeyFromId())) {
+            if (endpointPolicyTree == null || !endpointPolicyTree.isObject()) {
+                endpointPolicyTree = mapper.createObjectNode();
+            }
+            ObjectNode policy = (ObjectNode) endpointPolicyTree;
+            if (policy.path("apiKey").asText("").isBlank()) {
+                ModelDeployment source = repository.findById(request.reuseApiKeyFromId().trim());
+                if (source == null) {
+                    throw new ApiException(422, "INVALID_MODEL_DEPLOYMENT",
+                            "reuseApiKeyFromId 指向的模型部署不存在: " + request.reuseApiKeyFromId().trim());
+                }
+                JsonNode sourcePolicy = source.endpointPolicyJson() == null
+                        ? null : toJsonNode(source.endpointPolicyJson());
+                String sourceKey = sourcePolicy == null ? "" : sourcePolicy.path("apiKey").asText("");
+                if (sourceKey.isBlank()) {
+                    throw new ApiException(422, "INVALID_MODEL_DEPLOYMENT",
+                            "源模型部署未配置 API 密钥: " + source.id());
+                }
+                policy.put("apiKey", sourceKey.trim());
+            }
+        }
         String parameters = parametersTree == null ? null : mapper.writeValueAsString(parametersTree);
         String endpointPolicy = endpointPolicyTree == null ? null : mapper.writeValueAsString(endpointPolicyTree);
 
@@ -175,6 +197,7 @@ public class ModelDeploymentService {
 
     public record CreateRequest(String id, String modelMode, String provider, String modelId,
                                 String displayName, String revisionLabel, String fingerprint,
-                                Object parameters, Object endpointPolicy, Boolean enabled) {
+                                Object parameters, Object endpointPolicy, Boolean enabled,
+                                String reuseApiKeyFromId) {
     }
 }

@@ -979,6 +979,7 @@ public class BenchmarkRunService {
             int claimed = runs.markClaimed(row.id(), workerId, epoch, attempt, now, leaseUntil, claimPurposes);
             if (claimed != 1) continue; // purpose/state guard rejected the update
             Map<String, Object> manifest = parseManifest(row.frozenManifestJson());
+            injectModelSecretForWorker(row, manifest);
             List<String> order = manifestCaseIds(manifest);
             Map<String, RunCaseRow> byCase = new LinkedHashMap<>();
             for (RunCaseRow r : results.findByRunId(row.id(), false)) byCase.put(r.caseId(), r);
@@ -993,6 +994,41 @@ public class BenchmarkRunService {
             items.add(new RunSummary.ClaimedRun(row.id(), epoch, attempt, RunJson.iso(leaseUntil), manifest, pending));
         }
         return new RunSummary.ClaimResponse(items);
+    }
+
+    /**
+     * The persisted frozen manifest is always redacted. Only the authenticated worker claim
+     * response receives the model endpoint secret in memory so its local relay can authenticate
+     * upstream; admin run detail, reruns and stored manifests never contain the plaintext key.
+     */
+    @SuppressWarnings("unchecked")
+    private void injectModelSecretForWorker(RunRecord row, Map<String, Object> manifest) {
+        if (row == null || blank(row.modelDeploymentId()) || manifest == null) return;
+        ModelDeployment deployment;
+        try {
+            deployment = modelDeployments.get(row.modelDeploymentId());
+        } catch (RuntimeException ignored) {
+            return;
+        }
+        if (deployment == null || blank(deployment.endpointPolicyJson())) return;
+        try {
+            JsonNode policy = mapper.readTree(deployment.endpointPolicyJson());
+            if (policy == null || !policy.isObject()) return;
+            String apiKey = policy.path("apiKey").asText("");
+            if (apiKey.isBlank()) return;
+            Object modelValue = manifest.get("model");
+            if (!(modelValue instanceof Map<?, ?> modelRaw)) return;
+            Map<String, Object> model = (Map<String, Object>) modelRaw;
+            Map<String, Object> endpointPolicy = new LinkedHashMap<>();
+            Object existing = model.get("endpointPolicy");
+            if (existing instanceof Map<?, ?> existingMap) {
+                endpointPolicy.putAll((Map<String, Object>) existingMap);
+            }
+            endpointPolicy.put("apiKey", apiKey.trim());
+            model.put("endpointPolicy", endpointPolicy);
+        } catch (RuntimeException ignored) {
+            // Missing/malformed model metadata is handled by the worker's existing validation.
+        }
     }
 
     @Transactional

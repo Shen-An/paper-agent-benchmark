@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import org.paperagent.platform.domain.ModelDeployment;
 import org.paperagent.platform.service.CanonicalJson;
+import org.paperagent.platform.service.FrozenManifestBuilder;
 import org.paperagent.platform.service.ModelDeploymentService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -51,6 +53,9 @@ public class ModelDeploymentController {
 
     private Map<String, Object> view(ModelDeployment d) {
         boolean unpinned = "UNPINNED".equals(d.revisionStatus());
+        Map<String, Object> rawPolicy = parseObjectMap(d.endpointPolicyJson());
+        Map<String, Object> safePolicy = FrozenManifestBuilder.redactEndpointPolicy(rawPolicy);
+        String apiKey = rawPolicy.get("apiKey") == null ? "" : String.valueOf(rawPolicy.get("apiKey")).trim();
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", d.id());
         out.put("displayName", d.displayName());
@@ -61,13 +66,15 @@ public class ModelDeploymentController {
         out.put("revisionStatus", d.revisionStatus());
         out.put("modelFingerprint", d.modelFingerprint());
         out.put("parametersJson", d.parametersJson());
-        out.put("endpointPolicyJson", d.endpointPolicyJson());
+        out.put("endpointPolicyJson", writeObject(safePolicy));
         out.put("enabled", d.enabled());
         out.put("createdAt", d.createdAt());
         out.put("updatedAt", d.updatedAt());
         out.put("modelDeploymentId", d.id());
         out.put("parameters", parseObject(d.parametersJson()));
-        out.put("endpointPolicy", parseObject(d.endpointPolicyJson()));
+        out.put("endpointPolicy", safePolicy);
+        out.put("apiKeyConfigured", !apiKey.isEmpty());
+        out.put("apiKeyPreview", apiKeyPreview(apiKey));
         out.put("unpinnedWarning", unpinned);
         out.put("unpinnedWarningMessage", unpinned ? UNPINNED_WARNING_MESSAGE : null);
         return out;
@@ -77,5 +84,19 @@ public class ModelDeploymentController {
         if (json == null || json.isBlank()) return mapper.createObjectNode();
         JsonNode node = CanonicalJson.parse(mapper, json);
         return node.isObject() ? node : mapper.createObjectNode();
+    }
+
+    private Map<String, Object> parseObjectMap(String json) {
+        return mapper.convertValue(parseObject(json), new TypeReference<Map<String, Object>>() {});
+    }
+
+    private String writeObject(Map<String, Object> value) {
+        return mapper.writeValueAsString(value);
+    }
+
+    private static String apiKeyPreview(String apiKey) {
+        if (apiKey == null || apiKey.isEmpty()) return null;
+        if (apiKey.length() <= 4) return "••••";
+        return "••••" + apiKey.substring(apiKey.length() - 4);
     }
 }
