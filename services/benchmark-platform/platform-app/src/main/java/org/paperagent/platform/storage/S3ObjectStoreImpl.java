@@ -242,8 +242,14 @@ public class S3ObjectStoreImpl implements S3ObjectStore, InitializingBean {
                 }
                 for (int i = 0; i < batch.size(); i += 1000) {
                     List<ObjectIdentifier> chunk = batch.subList(i, Math.min(i + 1000, batch.size()));
-                    s3.deleteObjects(DeleteObjectsRequest.builder().bucket(bucket)
+                    var resp = s3.deleteObjects(DeleteObjectsRequest.builder().bucket(bucket)
                             .delete(Delete.builder().objects(chunk).quiet(true).build()).build());
+                    if (resp != null && resp.hasErrors() && !resp.errors().isEmpty()) {
+                        var first = resp.errors().get(0);
+                        throw new StorageException("S3 deleteObjects failed for prefix " + prefix
+                                + " (" + resp.errors().size() + " errors), first key=" + first.key()
+                                + " code=" + first.code() + " message=" + first.message());
+                    }
                     deleted += chunk.size();
                 }
             }

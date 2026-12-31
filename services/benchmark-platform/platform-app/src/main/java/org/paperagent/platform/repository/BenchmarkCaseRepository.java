@@ -72,11 +72,18 @@ public class BenchmarkCaseRepository {
     }
 
     public int nextVersion(String caseKey) {
-        Integer max = jdbc.queryForObject("""
-                SELECT COALESCE(MAX(CAST(SUBSTRING(version, 2) AS INTEGER)), 0)
-                FROM benchmark_cases WHERE case_key = ?
-                """, Integer.class, caseKey);
-        return (max == null ? 0 : max) + 1;
+        List<String> versions = jdbc.queryForList(
+                "SELECT version FROM benchmark_cases WHERE case_key = ?", String.class, caseKey);
+        int max = 0;
+        for (String v : versions) {
+            if (v != null && v.length() > 1 && (v.charAt(0) == 'v' || v.charAt(0) == 'V')) {
+                try {
+                    int parsed = Integer.parseInt(v.substring(1));
+                    if (parsed > max) max = parsed;
+                } catch (NumberFormatException ignored) { }
+            }
+        }
+        return max + 1;
     }
 
     public void insert(BenchmarkCase value) {

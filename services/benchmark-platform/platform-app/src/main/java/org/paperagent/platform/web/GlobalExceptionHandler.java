@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
@@ -57,10 +59,22 @@ public class GlobalExceptionHandler {
         return problem(HttpStatus.NOT_FOUND, "NOT_FOUND", "资源不存在", "请求路径不存在");
     }
 
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> uploadTooLarge(MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        return problem(HttpStatus.PAYLOAD_TOO_LARGE, "PAYLOAD_TOO_LARGE", "上传文件过大", "上传内容超过平台允许的大小限制");
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiError> unexpected(Exception ex, HttpServletRequest request) {
-        if (ex instanceof org.springframework.web.ErrorResponse er) {
-            log.warn("Handled HTTP error status {} [{}]: {}", er.getStatusCode().value(), ex.getClass().getSimpleName(), ex.getMessage());
+        if (ex instanceof ErrorResponse er) {
+            int rawStatus = er.getStatusCode().value();
+            HttpStatus status = HttpStatus.resolve(rawStatus);
+            if (status != null && status.is4xxClientError()) {
+                log.warn("Handled HTTP error status {} [{}]: {}", rawStatus, ex.getClass().getSimpleName(), ex.getMessage());
+                String code = status.name();
+                return problem(status, code, status.getReasonPhrase(), "请求无法处理，请检查方法、请求头或参数");
+            }
+            log.warn("Handled HTTP error status {} [{}]: {}", rawStatus, ex.getClass().getSimpleName(), ex.getMessage());
         } else {
             log.error("Unhandled platform exception [{}]: {}", ex.getClass().getSimpleName(), ex.getMessage(), ex);
         }

@@ -1,9 +1,11 @@
 package org.paperagent.platform.web;
 
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Map;
 import org.paperagent.platform.domain.AgentSummary;
 import org.paperagent.platform.domain.PublicAgent;
+import org.paperagent.platform.security.ActorResolver;
 import org.paperagent.platform.service.AgentService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,9 +19,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class AgentController {
     private final AgentService service;
+    private final ActorResolver actors;
 
-    public AgentController(AgentService service) {
+    public AgentController(AgentService service, ActorResolver actors) {
         this.service = service;
+        this.actors = actors;
     }
 
     @GetMapping("/api/v1/admin/agents")
@@ -34,8 +38,9 @@ public class AgentController {
 
     @PostMapping("/api/v1/admin/agents/{agentKey}/releases")
     public ResponseEntity<AgentSummary.ReleaseView> register(@PathVariable String agentKey,
-                                                              @RequestBody AgentService.ReleaseRequest request) {
-        return ResponseEntity.status(201).body(service.registerRelease(agentKey, request));
+                                                              @RequestBody AgentService.ReleaseRequest request,
+                                                              HttpServletRequest httpRequest) {
+        return ResponseEntity.status(201).body(service.registerRelease(agentKey, request, actors.userId(httpRequest)));
     }
 
     @PutMapping("/api/v1/admin/agents/{agentKey}/availability")

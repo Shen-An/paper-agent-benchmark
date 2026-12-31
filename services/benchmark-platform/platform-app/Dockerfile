@@ -15,10 +15,9 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -N -s /tmp/maven-settings.xml -f 
 RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f services/benchmark-platform/model-channel/pom.xml dependency:go-offline -DskipTests
 COPY services/benchmark-platform/model-channel/src services/benchmark-platform/model-channel/src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f services/benchmark-platform/model-channel/pom.xml install -DskipTests
-RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f services/benchmark-platform/platform-app/pom.xml dependency:go-offline -DskipTests
-
 COPY services/benchmark-platform/sandbox-runner/src services/benchmark-platform/sandbox-runner/src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f services/benchmark-platform/sandbox-runner/pom.xml install -DskipTests
+RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f services/benchmark-platform/platform-app/pom.xml dependency:go-offline -DskipTests
 COPY services/benchmark-platform/platform-app/src services/benchmark-platform/platform-app/src
 RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f services/benchmark-platform/platform-app/pom.xml package -DskipTests
 
@@ -33,4 +32,4 @@ ENV JAVA_TOOL_OPTIONS="-Xmx512m"
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --start-period=60s --retries=6 \
   CMD curl -fsS http://127.0.0.1:8080/actuator/health | grep -q '"UP"' || exit 1
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_TOOL_OPTIONS -jar /app/app.jar"]
+ENTRYPOINT ["java", "-jar", "/app/app.jar"]

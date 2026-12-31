@@ -82,6 +82,11 @@ public class RsiExperimentRepository {
                 + " WHERE id = ? AND deleted_at IS NULL", status, summary, ts(now), id);
     }
 
+    public int updateStatusAndSummaryIfStatus(String id, String expectedStatus, String status, String summary, Instant now) {
+        return jdbc.update("UPDATE rsi_experiments SET execution_status = ?, summary = ?, updated_at = ?"
+                + " WHERE id = ? AND deleted_at IS NULL AND execution_status = ?", status, summary, ts(now), id, expectedStatus);
+    }
+
     public int updateStatusResourceAndSummary(String id, String status, String optimizerResource, String summary,
                                               Instant now) {
         return jdbc.update("UPDATE rsi_experiments SET execution_status = ?, optimizer_resource = ?, summary = ?,"

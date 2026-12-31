@@ -85,7 +85,7 @@ public class BenchmarkRunService {
                                BenchmarkCaseRepository cases, ModelDeploymentService modelDeployments,
                                ObjectProvider<S3ObjectStore> s3Provider, ObjectMapper mapper, JdbcTemplate jdbc,
                                Clock clock, PlatformTransactionManager txManager,
-                               @Value("${paper-agent.corpus.store-dir:/home/shenan/paper-agent-corpora}") String corpusStoreDir,
+                               @Value("${paper-agent.corpus.store-dir:/var/lib/paper-agent/corpora}") String corpusStoreDir,
                                @Value("${paper-agent.run.cancel-fallback-seconds:30}") int cancelFallbackSeconds,
                                @Value("${paper-agent.worker.max-attempts:3}") int maxAttempts,
                                @Value("${paper-agent.worker.lease-seconds:60}") int defaultLeaseSeconds) {
@@ -374,7 +374,9 @@ public class BenchmarkRunService {
         }
         manifest.put("model", modelMap);
         Map<String, Object> agentMap = new LinkedHashMap<>();
-        agentMap.put("version", releaseVersions.get(row.agentReleaseId()));
+        String ver = releaseVersions.get(row.agentReleaseId());
+        if (ver == null && row.agentReleaseId() == null) ver = row.candidateVersion();
+        agentMap.put("version", ver);
         manifest.put("agent", agentMap);
         manifest.put("comparisonScopeKey", ComparisonScopeSupport.comparisonScopeKey(
                 row.agentKey(), row.suiteId(), row.modelDeploymentId(), row.runtimeProfileDigest(), row.evaluatorVersion()));
@@ -387,7 +389,7 @@ public class BenchmarkRunService {
         if (ids.isEmpty()) return Map.of();
         String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
         Map<String, ModelDeployment> out = new HashMap<>();
-        jdbc.query("SELECT id, display_name, provider, model_id, model_mode, revision_label, revision_status, fingerprint, parameters, endpoint_policy, enabled, created_at, updated_at FROM model_deployments WHERE id IN (" + placeholders + ") AND deleted_at IS NULL",
+        jdbc.query("SELECT id, display_name, provider, model_id, model_mode, revision_label, revision_status, fingerprint, parameters, endpoint_policy, enabled, created_at, updated_at FROM model_deployments WHERE id IN (" + placeholders + ")",
                 rs -> {
                     out.put(rs.getString("id"), new ModelDeployment(rs.getString("id"), rs.getString("display_name"),
                             rs.getString("provider"), rs.getString("model_id"), rs.getString("model_mode"),
@@ -404,7 +406,7 @@ public class BenchmarkRunService {
         if (ids.isEmpty()) return Map.of();
         String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
         Map<String, String> out = new HashMap<>();
-        jdbc.query("SELECT id, version FROM agent_releases WHERE id IN (" + placeholders + ") AND deleted_at IS NULL",
+        jdbc.query("SELECT id, version FROM agent_releases WHERE id IN (" + placeholders + ")",
                 rs -> { out.put(rs.getString("id"), rs.getString("version")); }, ids.toArray());
         return out;
     }
@@ -699,7 +701,6 @@ public class BenchmarkRunService {
         return detailView(saved, false);
     }
 
-    @Transactional
     public CreateOutcome rerun(String id, String bodyIdempotencyKey, String headerIdempotencyKey, String actor) {
         String idemKey;
         try {
@@ -707,6 +708,21 @@ public class BenchmarkRunService {
         } catch (RequestValidationException ex) {
             throw new ApiException(ex.status(), ex.code(), ex.getMessage());
         }
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        try {
+            return tx.execute(txStatus -> doRerunInTransaction(id, idemKey, actor));
+        } catch (DuplicateKeyException ex) {
+            if (idemKey != null) {
+                RunRecord existing = runs.findByIdempotencyKey(actor, idemKey);
+                if (existing != null && id.equals(existing.rerunOfRunId())) {
+                    return new CreateOutcome(false, detailView(existing, true));
+                }
+            }
+            throw new ApiException(409, "IDEMPOTENCY_CONFLICT", "相同幂等键对应了不同的创建请求参数");
+        }
+    }
+
+    private CreateOutcome doRerunInTransaction(String id, String idemKey, String actor) {
         if (idemKey != null) {
             RunRecord existing = runs.findByIdempotencyKey(actor, idemKey);
             if (existing != null && id.equals(existing.rerunOfRunId())) {
@@ -723,9 +739,6 @@ public class BenchmarkRunService {
                     "RSI 运行不可通过公开复跑接口复制，请走 POST /internal/v1/rsi/runs");
         }
         Map<String, Object> manifest = parseManifest(source.frozenManifestJson());
-        Map<String, Object> model = subMap(manifest, "model");
-        Map<String, Object> agent = subMap(manifest, "agent");
-        Map<String, Object> suite = subMap(manifest, "suite");
         List<RunSummary.MissingDependency> missing = new ArrayList<>();
         String corpusRev = source.corpusRev();
         if (corpusSnapshotProblem(corpusRev) != null) {
@@ -758,18 +771,8 @@ public class BenchmarkRunService {
                 source.modelDeploymentId(), corpusRev, source.runtimeProfileDigest(), source.evaluatorVersion(),
                 "QUEUED", actor, source.id(), manifestJson, 1L, 0, null, null, idemKey, source.requestDigest(),
                 now, null, null, now);
-        try {
-            runs.insert(row, now);
-            results.insertNotRunRows(newResultIds(caseIds.size()), newId, caseIds, now);
-        } catch (DuplicateKeyException ex) {
-            if (idemKey != null) {
-                RunRecord existing = runs.findByIdempotencyKey(actor, idemKey);
-                if (existing != null && id.equals(existing.rerunOfRunId())) {
-                    return new CreateOutcome(false, detailView(existing, true));
-                }
-            }
-            throw new ApiException(409, "IDEMPOTENCY_CONFLICT", "相同幂等键对应了不同的创建请求参数");
-        }
+        runs.insert(row, now);
+        results.insertNotRunRows(newResultIds(caseIds.size()), newId, caseIds, now);
         return new CreateOutcome(true, detailView(runs.findById(newId), true));
     }
 
@@ -846,8 +849,9 @@ public class BenchmarkRunService {
                 String disposition = INLINE_TYPES.contains(contentType) ? "inline" : "attachment";
                 return ResponseEntity.ok()
                         .header(HttpHeaders.CONTENT_TYPE, contentType)
+                        .header("X-Content-Type-Options", "nosniff")
                         .header(HttpHeaders.CONTENT_DISPOSITION, disposition + "; filename=\"" + safeName + "\"")
-                        .header("X-Paper-Agent-Evidence-Sha256", sha)
+                        .header("X-Paper-Agent-Evidence-Sha256", stored.sha256())
                         .body(stored.bytes());
             } catch (ApiException ex) {
                 throw ex;
@@ -863,6 +867,7 @@ public class BenchmarkRunService {
         }
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)
+                .header("X-Content-Type-Options", "nosniff")
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + sanitizeFilename(evidenceId) + ".json\"")
                 .header("X-Paper-Agent-Evidence-Sha256", sha)
                 .body(bytes);
@@ -1057,8 +1062,15 @@ public class BenchmarkRunService {
                         throw new ApiException(422, "INVALID_REQUEST_BODY", "证据项 evidenceId 或 type 非法");
                     }
                     String objectKey = e.objectKey() == null ? "" : e.objectKey().trim();
-                    if (!objectKey.isEmpty() && !objectKey.startsWith("evidence/runs/" + runId + "/")) {
-                        throw new ApiException(422, "INVALID_REQUEST_BODY", "证据 objectKey 不属于该运行");
+                    if (!objectKey.isEmpty()) {
+                        try {
+                            org.paperagent.platform.storage.S3ObjectStoreImpl.validateKey(objectKey);
+                        } catch (RuntimeException ex) {
+                            throw new ApiException(422, "INVALID_REQUEST_BODY", "证据 objectKey 非法");
+                        }
+                        if (!objectKey.startsWith("evidence/runs/" + runId + "/")) {
+                            throw new ApiException(422, "INVALID_REQUEST_BODY", "证据 objectKey 不属于该运行");
+                        }
                     }
                     String summary = e.summary() == null ? "" : e.summary();
                     if (summary.length() > 1000) summary = summary.substring(0, 1000);
@@ -1094,6 +1106,9 @@ public class BenchmarkRunService {
         if (!req.workerId().trim().equals(row.leaseOwner())) {
             throw new ApiException(403, "FORBIDDEN", "当前 Worker 不持有该运行租约");
         }
+        if ("RUNNING".equals(row.status()) && (row.leaseExpiresAt() == null || row.leaseExpiresAt().isBefore(now))) {
+            throw new ApiException(409, "STALE_EXECUTION_EPOCH", "租约已过期，不得继续提交结果");
+        }
         int accepted = 0;
         int skipped = 0;
         for (Map<String, Object> item : validated) {
@@ -1125,7 +1140,7 @@ public class BenchmarkRunService {
             throw new ApiException(409, "STALE_EXECUTION_EPOCH", "执行代次已失效");
         }
         if ("CANCELLED".equals(req.outcome()) && "CANCELLED".equals(row.status())
-                && req.workerId().trim().equals(row.leaseOwner())) {
+                && (row.leaseOwner() == null || req.workerId().trim().equals(row.leaseOwner()))) {
             return new RunSummary.CompleteResponse(runId, "CANCELLED",
                     outcomeCountsOnly(row.id()), RunJson.iso(row.finishedAt()));
         }
@@ -1134,6 +1149,9 @@ public class BenchmarkRunService {
         }
         if (!req.workerId().trim().equals(row.leaseOwner())) {
             throw new ApiException(403, "FORBIDDEN", "当前 Worker 不持有该运行租约");
+        }
+        if ("RUNNING".equals(row.status()) && (row.leaseExpiresAt() == null || row.leaseExpiresAt().isBefore(now))) {
+            throw new ApiException(409, "STALE_EXECUTION_EPOCH", "租约已过期，不得完成运行");
         }
         String target;
         switch (req.outcome()) {

@@ -97,7 +97,7 @@ public class RsiExperimentService {
                                 ModelDeploymentService modelDeployments, RsiTokenService tokens, RsiBundleService bundleService,
                                 ObjectMapper mapper, JdbcTemplate jdbc, Clock clock,
                                 PlatformTransactionManager txManager,
-                                @Value("${paper-agent.corpus.store-dir:/home/shenan/paper-agent-corpora}") String corpusStoreDir,
+                                @Value("${paper-agent.corpus.store-dir:/var/lib/paper-agent/corpora}") String corpusStoreDir,
                                 @Value("${paper-agent.rsi.max-active-experiments:1}") int maxActiveExperiments,
                                 @Value("${paper-agent.rsi.cancel-fallback-seconds:30}") int cancelFallbackSeconds) {
         this.rsi = rsi;
@@ -316,7 +316,10 @@ public class RsiExperimentService {
                 rounds.insert(row, now);
             }
             if (accepted) {
-                rsi.updateSelectedRound(id, roundNo, now);
+                Integer currentSel = rsi.findById(id).selectedRoundNo();
+                if (currentSel == null || roundNo >= currentSel) {
+                    rsi.updateSelectedRound(id, roundNo, now);
+                }
             }
             Integer sel = rsi.findById(id).selectedRoundNo();
             Map<String, Object> resp = new LinkedHashMap<>();
@@ -1109,35 +1112,39 @@ public class RsiExperimentService {
     }
 
     public Map<String, Object> cancel(String id, String reason) {
-        RsiExperiment e = rsi.findById(id);
-        if (e == null) throw new ApiException(404, "RSI_EXPERIMENT_NOT_FOUND", "RSI 实验不存在: " + id);
-        String current = e.executionStatus();
-        if ("CANCELLING".equals(current)) {
-            reconcileCancelling(id);
-            return detailView(rsi.findById(id));
-        }
-        if (TERMINAL_STATUSES.contains(current)) {
-            return detailView(e);
-        }
-        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-        Map<String, Object> summary = parseSummary(e.summary());
-        String trimmedReason = trimToNull(reason);
-        if (trimmedReason != null) summary.put("cancelReason", trimmedReason);
-        summary.put("cancelledAt", RunJson.iso(now));
-        String summaryJson = json(summary);
-        String targetStatus = "QUEUED".equals(current) ? "CANCELLED" : "CANCELLING";
-        rsi.updateStatusAndSummary(id, targetStatus, summaryJson, now);
-        for (RunRecord child : runs.findActiveByExperiment(id)) {
-            try {
-                runService.cancel(child.id());
-            } catch (ApiException ex) {
-                log.warn("RSI cancel child run {} failed: {} {}", child.id(), ex.code(), ex.getMessage());
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        String targetStatus = tx.execute(txStatus -> {
+            RsiExperiment e = rsi.lockById(id);
+            if (e == null) throw new ApiException(404, "RSI_EXPERIMENT_NOT_FOUND", "RSI 实验不存在: " + id);
+            String current = e.executionStatus();
+            if ("CANCELLING".equals(current)) {
+                return "CANCELLING";
+            }
+            if (TERMINAL_STATUSES.contains(current)) {
+                return current;
+            }
+            Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+            Map<String, Object> summary = parseSummary(e.summary());
+            String trimmedReason = trimToNull(reason);
+            if (trimmedReason != null) summary.put("cancelReason", trimmedReason);
+            summary.put("cancelledAt", RunJson.iso(now));
+            String summaryJson = json(summary);
+            String next = "QUEUED".equals(current) ? "CANCELLED" : "CANCELLING";
+            rsi.updateStatusAndSummaryIfStatus(id, current, next, summaryJson, now);
+            return next;
+        });
+        if (!TERMINAL_STATUSES.contains(targetStatus) || "CANCELLED".equals(targetStatus)) {
+            for (RunRecord child : runs.findActiveByExperiment(id)) {
+                try {
+                    runService.cancel(child.id());
+                } catch (ApiException ex) {
+                    log.warn("RSI cancel child run {} failed: {} {}", child.id(), ex.code(), ex.getMessage());
+                }
             }
         }
-        if ("CANCELLED".equals(targetStatus)) {
-            return detailView(rsi.findById(id));
+        if ("CANCELLING".equals(targetStatus)) {
+            reconcileCancelling(id);
         }
-        reconcileCancelling(id);
         return detailView(rsi.findById(id));
     }
 
@@ -1188,12 +1195,28 @@ public class RsiExperimentService {
                 decoded == null ? null : decoded.createdAt(), decoded == null ? null : decoded.id(), size + 1);
         boolean hasMore = rows.size() > size;
         List<RunRecord> page = hasMore ? rows.subList(0, size) : rows;
+        List<String> pageRunIds = page.stream().map(RunRecord::id).toList();
+        Map<String, Map<String, Integer>> countsByRun = results.countByRunIds(pageRunIds);
+        Map<String, String> releaseDigests = new HashMap<>();
+        Set<String> releaseIds = new java.util.LinkedHashSet<>();
+        for (RunRecord r : page) if (r.agentReleaseId() != null) releaseIds.add(r.agentReleaseId());
+        for (String relId : releaseIds) {
+            AgentRelease rel = agents.findRelease(relId);
+            if (rel != null && rel.bundleDigest() != null) releaseDigests.put(relId, rel.bundleDigest());
+        }
+        Map<String, String> candidateDigests = new HashMap<>();
+        for (RsiRound rd : rounds.listByExperiment(experimentId)) {
+            if (rd.candidateVersion() != null && rd.bundleDigest() != null) {
+                candidateDigests.put(rd.candidateVersion(), rd.bundleDigest());
+            }
+        }
         List<Map<String, Object>> items = new ArrayList<>();
         for (RunRecord row : page) {
-            Map<String, Integer> counts = results.countByRunId(row.id());
+            Map<String, Integer> counts = countsByRun.getOrDefault(row.id(), Map.of());
             Map<String, Object> metrics = BenchmarkRunMetrics.compute(counts);
-            Map<String, Object> manifest = parseObject(row.frozenManifestJson());
-            Map<String, Object> agent = subMap(manifest, "agent");
+            String digest = row.agentReleaseId() != null
+                    ? releaseDigests.get(row.agentReleaseId())
+                    : candidateDigests.get(row.candidateVersion());
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("runId", row.id());
             item.put("id", row.id());
@@ -1202,7 +1225,7 @@ public class RsiExperimentService {
             item.put("rsiRoundNo", row.rsiRoundNo());
             item.put("agentReleaseId", row.agentReleaseId());
             item.put("candidateVersion", row.candidateVersion());
-            item.put("bundleDigest", text(agent.get("bundleDigest")));
+            item.put("bundleDigest", digest);
             item.put("outcomeCounts", metrics.get("outcomeCounts"));
             item.put("passRate", metrics.get("passRate"));
             item.put("coverageRate", metrics.get("coverageRate"));
@@ -1225,6 +1248,7 @@ public class RsiExperimentService {
     public Map<String, Object> internalGetExperiment(String id, RsiTokenService.RsiAuth auth) {
         requireRole(auth, RsiTokenService.ROLE_RUNNER, RsiTokenService.ROLE_OPTIMIZER);
         if (id == null || !id.equals(auth.experimentId())) throw forbidden();
+        reconcileCancelling(id);
         RsiExperiment e = rsi.findById(id);
         if (e == null) throw new ApiException(404, "RSI_EXPERIMENT_NOT_FOUND", "RSI 实验不存在: " + id);
         Map<String, Object> summary = parseSummary(e.summary());
@@ -1340,6 +1364,10 @@ public class RsiExperimentService {
         if (id == null || !id.equals(auth.experimentId())) throw forbidden();
         RsiExperiment e = rsi.findById(id);
         if (e == null) throw new ApiException(404, "RSI_EXPERIMENT_NOT_FOUND", "RSI 实验不存在: " + id);
+        if (TERMINAL_STATUSES.contains(e.executionStatus()) || "CANCELLING".equals(e.executionStatus())) {
+            throw new ApiException(409, "INVALID_RSI_TRANSITION",
+                    "实验当前状态 " + e.executionStatus() + " 不能登记或修改轮次");
+        }
         if (body == null) throw new ApiException(422, "INVALID_REQUEST_BODY", "请求体必填");
         Map<String, Object> budget = parseObject(e.budgetJson());
         Integer maxRounds = intValue(budget.get("maxRounds"));
@@ -1375,6 +1403,12 @@ public class RsiExperimentService {
         String memoryVersion = trimToNull(str(body, "memoryVersion"));
         String reflectionVersion = trimToNull(str(body, "reflectionVersion"));
         String selectorReasonCode = trimToNull(str(body, "selectorReasonCode"));
+        if ((memoryVersion != null && memoryVersion.length() > 64)
+                || (reflectionVersion != null && reflectionVersion.length() > 64)
+                || (selectorReasonCode != null && selectorReasonCode.length() > 64)) {
+            throw new ApiException(422, "INVALID_ROUND_REQUEST",
+                    "memoryVersion、reflectionVersion、selectorReasonCode 长度不能超过 64");
+        }
 
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         RsiRound existing = rounds.find(id, roundNo);
@@ -1529,6 +1563,15 @@ public class RsiExperimentService {
             throw new ApiException(422, "INVALID_IDEMPOTENCY_KEY", "idempotencyKey 必填且长度 1..128");
         }
         String rerunOfRunId = trimToNull(str(body, "rerunOfRunId"));
+        if (rerunOfRunId != null) {
+            if (rerunOfRunId.length() > 64) {
+                throw new ApiException(422, "INVALID_REQUEST_BODY", "rerunOfRunId 长度不能超过 64");
+            }
+            RunRecord rerunSource = runs.findById(rerunOfRunId);
+            if (rerunSource == null || !experimentId.equals(rerunSource.rsiExperimentId())) {
+                throw new ApiException(422, "INVALID_REQUEST_BODY", "rerunOfRunId 不属于本实验: " + rerunOfRunId);
+            }
+        }
 
         Map<String, Object> budget = parseObject(e.budgetJson());
         Integer maxRounds = intValue(budget.get("maxRounds"));
@@ -1652,14 +1695,32 @@ public class RsiExperimentService {
             throw new ApiException(ex.status(), ex.code(), ex.getMessage());
         }
         String manifestJson = FrozenManifestBuilder.toJson(manifest);
+        final String finalPurpose = purpose;
         RunRecord row = new RunRecord(runId, e.agentKey(), storedAgentReleaseId, suite.benchmarkSuiteId(),
                 model.id(), suite.corpusRevisionId(), e.runtimeProfileDigest(), e.evaluatorVersion(), "QUEUED",
                 createdBy, rerunOfRunId, manifestJson, 1L, 0, null, null, idemKey, digest, now, null, null, now,
-                storedCandidateVersion, experimentId, rsiRoundNo, purpose);
+                storedCandidateVersion, experimentId, rsiRoundNo, finalPurpose);
         List<String> caseIds = orderedCases.stream().map(BenchmarkCase::benchmarkCaseId).toList();
         try {
             TransactionTemplate tx = new TransactionTemplate(txManager);
             tx.executeWithoutResult(status -> {
+                RsiExperiment locked = rsi.lockById(experimentId);
+                if (locked == null) {
+                    throw new ApiException(404, "RSI_EXPERIMENT_NOT_FOUND", "RSI 实验不存在: " + experimentId);
+                }
+                String lockedStatus = locked.executionStatus();
+                if ("RUNNING".equals(lockedStatus)) {
+                    if ("RSI_TEST".equals(finalPurpose)) {
+                        throw new ApiException(409, "INVALID_RSI_TRANSITION", "实验处于 RUNNING，尚不能受理 RSI_TEST");
+                    }
+                } else if ("INDEPENDENT_TESTING".equals(lockedStatus)) {
+                    if (!"RSI_TEST".equals(finalPurpose)) {
+                        throw new ApiException(409, "INVALID_RSI_TRANSITION", "实验处于 INDEPENDENT_TESTING，仅受理 RSI_TEST");
+                    }
+                } else {
+                    throw new ApiException(409, "INVALID_RSI_TRANSITION",
+                            "实验当前状态 " + lockedStatus + " 不受理新运行");
+                }
                 runs.insert(row, now);
                 results.insertNotRunRows(newResultIds(caseIds.size()), runId, caseIds, now);
             });
@@ -1796,18 +1857,21 @@ public class RsiExperimentService {
     }
 
     private void reconcileCancelling(String id) {
-        RsiExperiment e = rsi.findById(id);
-        if (e == null || !"CANCELLING".equals(e.executionStatus())) return;
-        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
-        Instant updated = e.updatedAt() == null ? e.createdAt() : e.updatedAt();
-        boolean fallbackExpired = updated != null && !now.isBefore(updated.plusSeconds(cancelFallbackSeconds));
-        boolean noActiveChildren = runs.countActiveByExperiment(id) == 0;
-        if (noActiveChildren || fallbackExpired) {
-            Map<String, Object> summary = parseSummary(e.summary());
-            summary.put("cancelConfirmedAt", RunJson.iso(now));
-            if (!noActiveChildren) summary.put("cancelFallback", true);
-            rsi.updateStatusAndSummary(id, "CANCELLED", json(summary), now);
-        }
+        TransactionTemplate tx = new TransactionTemplate(txManager);
+        tx.executeWithoutResult(txStatus -> {
+            RsiExperiment e = rsi.lockById(id);
+            if (e == null || !"CANCELLING".equals(e.executionStatus())) return;
+            Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
+            Instant updated = e.updatedAt() == null ? e.createdAt() : e.updatedAt();
+            boolean fallbackExpired = updated != null && !now.isBefore(updated.plusSeconds(cancelFallbackSeconds));
+            boolean noActiveChildren = runs.countActiveByExperiment(id) == 0;
+            if (noActiveChildren || fallbackExpired) {
+                Map<String, Object> summary = parseSummary(e.summary());
+                summary.put("cancelConfirmedAt", RunJson.iso(now));
+                if (!noActiveChildren) summary.put("cancelFallback", true);
+                rsi.updateStatusAndSummaryIfStatus(id, "CANCELLING", "CANCELLED", json(summary), now);
+            }
+        });
     }
 
     private Map<String, Object> parseSummary(String raw) {
