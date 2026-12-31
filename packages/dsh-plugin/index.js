@@ -17,7 +17,7 @@ const LOOPBACK_HOSTS = new Set(['127.0.0.1', 'localhost', '::1', '[::1]'])
 const PROXY_ALLOWLIST = [
   { methods: new Set(['GET', 'HEAD']), pattern: /^\/agents$/ },
   { methods: new Set(['GET', 'HEAD']), pattern: /^\/agents\/[^/]+\/releases$/ },
-  { methods: new Set(['GET', 'HEAD']), pattern: /^\/model-deployments$/ },
+  { methods: new Set(['GET', 'HEAD', 'POST']), pattern: /^\/model-deployments$/ },
   { methods: new Set(['GET', 'HEAD']), pattern: /^\/model-deployments\/[^/]+$/ },
   { methods: new Set(['GET', 'HEAD', 'POST']), pattern: /^\/benchmark-cases$/ },
   { methods: new Set(['GET', 'HEAD', 'PUT']), pattern: /^\/benchmark-cases\/[^/]+$/ },

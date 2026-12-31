@@ -538,7 +538,7 @@ function createPlatformFetchMock() {
   ]
   const runs = new Map()
   const rsiExperiments = new Map()
-  const hooks = { createRun: null, rerun: null, review: null, listRuns: null, rsiExperiments: null }
+  const hooks = { createRun: null, createModel: null, rerun: null, review: null, listRuns: null, rsiExperiments: null }
 
   function mockRunView(run, includeResults = true) {
     const cr = run._caseResults || []
@@ -719,7 +719,47 @@ function createPlatformFetchMock() {
       return json(200, { items: agents })
     }
     if (path.endsWith('/model-deployments') && method === 'GET') {
-      return json(200, { items: [...models.values()] })
+      return json(200, {
+        items: [...models.values()].map((item) => {
+          const { _rawKey, ...safe } = item
+          return safe
+        }),
+      })
+    }
+    if (path.endsWith('/model-deployments') && method === 'POST') {
+      const body = JSON.parse(typeof options.body === 'string' ? options.body : Buffer.from(options.body || '').toString('utf8'))
+      if (hooks.createModel) {
+        const custom = hooks.createModel(body, models, json)
+        if (custom) return custom
+      }
+      if (!body.modelMode || !body.provider || !body.modelId || !body.endpointPolicy?.baseUrl) {
+        return json(422, { status: 422, code: 'INVALID_MODEL_DEPLOYMENT', detail: 'modelMode、provider、modelId 必填' })
+      }
+      const id = body.id || `md-model-new-${models.size + 1}`
+      if (models.has(id)) {
+        return json(409, { status: 409, code: 'MODEL_DEPLOYMENT_ALREADY_EXISTS', detail: '模型部署 ID 已存在' })
+      }
+      const source = body.reuseApiKeyFromId ? models.get(body.reuseApiKeyFromId) : null
+      const rawKey = body.endpointPolicy.apiKey || source?._rawKey || ''
+      const created = {
+        id,
+        modelDeploymentId: id,
+        displayName: body.displayName || body.modelId,
+        provider: body.provider,
+        modelId: body.modelId,
+        modelMode: body.modelMode,
+        revisionLabel: body.revisionLabel || 'UNPINNED',
+        revisionStatus: body.revisionLabel && body.revisionLabel !== 'UNPINNED' ? 'PINNED' : 'UNPINNED',
+        modelFingerprint: 'd'.repeat(64),
+        enabled: body.enabled !== false,
+        parameters: body.parameters || {},
+        endpointPolicy: { baseUrl: body.endpointPolicy.baseUrl },
+        apiKeyConfigured: Boolean(rawKey),
+        apiKeyPreview: rawKey ? `••••${rawKey.slice(-4)}` : null,
+        createdAt: '2026-12-31T12:00:00Z',
+      }
+      models.set(id, { ...created, _rawKey: rawKey })
+      return json(201, created)
     }
     if (path.endsWith('/benchmark-runs') && method === 'GET') {
       if (hooks.listRuns) return hooks.listRuns(target, runs, mockRunView, json)
@@ -1350,6 +1390,99 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   instance.disposeAll()
 })
 
+test('模型设置页支持新增、密钥显示切换、复制复用密钥并设为当前评测模型', async () => {
+  const reactRuntime = createMockReact()
+  const platform = createPlatformFetchMock()
+  const { pluginExports } = loadClientBundle(reactRuntime, { withDocument: false, fetchImpl: platform.fetchMock })
+  const instance = createFakeCtx()
+  pluginExports.apply(instance.ctx)
+  const bmMain = instance.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'models')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-benchmark-page'] === 'models').length, 1)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-model-card']).length, 2, 'only enabled LOCAL_ENDPOINT models are listed')
+  assert.match(collectText(tree), /模型设置/)
+
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'models-new')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const setField = (id, value) => {
+    collectNodes(tree, (n) => n.props?.id === id)[0].props.onChange({ target: { value } })
+  }
+  setField('pa-nm-display-name', '测试云端模型')
+  setField('pa-nm-base-url', 'https://api.deepseek.com/v1')
+  setField('pa-nm-model-id', 'deepseek-chat')
+  setField('pa-nm-api-key', 'sk-test-secret-9999')
+  setField('pa-nm-temperature', '0.2')
+  tree = reactRuntime.renderTree(bmMain.component)
+  const keyInput = () => collectNodes(tree, (n) => n.props?.id === 'pa-nm-api-key')[0]
+  assert.equal(keyInput().props.type, 'password')
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'toggle-model-key')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.equal(keyInput().props.type, 'text')
+  assert.equal(keyInput().props.value, 'sk-test-secret-9999')
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'toggle-model-key')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.equal(keyInput().props.type, 'password')
+
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-model-config')[0].props.onClick()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const modelPosts = () => platform.requests.filter((r) => r.method === 'POST' && r.url === '/paper-agent-platform/model-deployments')
+  assert.equal(modelPosts().length, 1)
+  const firstBody = JSON.parse(modelPosts()[0].body)
+  assert.equal(firstBody.modelMode, 'LOCAL_ENDPOINT')
+  assert.equal(firstBody.provider, 'openai-compatible')
+  assert.equal(firstBody.modelId, 'deepseek-chat')
+  assert.equal(firstBody.displayName, '测试云端模型')
+  assert.equal(firstBody.parameters.temperature, 0.2)
+  assert.equal(firstBody.endpointPolicy.baseUrl, 'https://api.deepseek.com/v1')
+  assert.equal(firstBody.endpointPolicy.apiKey, 'sk-test-secret-9999')
+  assert.equal(firstBody.reuseApiKeyFromId, undefined)
+  const newCard = collectNodes(tree, (n) => n.props?.['data-model-card'] === 'md-model-new-4')[0]
+  assert.ok(newCard, 'new model card must appear after save')
+  assert.equal(newCard.props['data-model-selected'], 'true')
+  const text = collectText(tree)
+  assert.match(text, /测试云端模型/)
+  assert.match(text, /API 密钥已配置/)
+  assert.match(text, /••••9999/)
+  assert.doesNotMatch(text, /sk-test-secret-9999/, 'saved API key must not be rendered')
+
+  // Newly saved model becomes the default selection in the evaluation run modal.
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'runs')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'runs-new-run')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  const modelSelect = collectNodes(tree, (n) => n.props?.id === 'pa-nr-model')[0]
+  assert.equal(modelSelect.props.value, 'md-model-new-4')
+  assert.ok(modelSelect.props.children.some((opt) => opt.props?.value === 'md-model-new-4'))
+  assert.equal(collectNodes(tree, (n) => n.props?.id === 'pa-nr-memory')[0].props.value, '2048', 'run modal defaults to a host-safe 2048 MiB sandbox memory limit')
+
+  // Copying an existing configuration with a blank key reuses the stored secret.
+  collectNodes(tree, (n) => n.props?.['aria-label'] === '关闭弹窗')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'models')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-model-edit'] === 'md-model-new-4')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.match(collectNodes(tree, (n) => n.props?.id === 'pa-nm-api-key')[0].props.placeholder, /已保存/)
+  setField('pa-nm-display-name', '测试云端模型副本')
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-model-config')[0].props.onClick()
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.equal(modelPosts().length, 2)
+  const secondBody = JSON.parse(modelPosts()[1].body)
+  assert.equal(secondBody.reuseApiKeyFromId, 'md-model-new-4')
+  assert.equal(secondBody.endpointPolicy.apiKey, undefined)
+  assert.match(collectText(tree), /测试云端模型副本/)
+  reactRuntime.unmountTree()
+  instance.disposeAll()
+})
+
 test('host platform proxy rejects untrusted callers, forwards allow-listed API paths with injected dev admin headers, and blocks body overflow', async () => {
   const calls = []
   const handler = createPlatformProxyHandler(
@@ -1580,6 +1713,39 @@ test('host platform proxy allows /benchmark-runs and rejects internal and traver
     assert.equal(r.status, 404, `${bad} must be rejected with 404`)
   }
   assert.equal(calls.length, 1, 'no non-whitelisted path may reach platform')
+})
+
+test('host platform proxy allows POST /model-deployments for model settings and keeps admin headers host-side', async () => {
+  const calls = []
+  const handler = createPlatformProxyHandler(
+    { platformBaseUrl: 'http://127.0.0.1:18080', devAdminUser: 'admin', devAdminRole: 'ADMIN' },
+    {
+      fetchImpl: async (url, options) => {
+        calls.push({ url, options })
+        return {
+          status: 201,
+          headers: { get: () => 'application/json' },
+          async arrayBuffer() { return new TextEncoder().encode('{"id":"md-new"}').buffer },
+        }
+      },
+    },
+  )
+  const makeReq = (url, method = 'GET', body = '') => ({
+    url, method, headers: { 'content-type': 'application/json' },
+    async *[Symbol.asyncIterator]() { if (body) yield Buffer.from(body) },
+  })
+  const makeRes = () => ({ status: 0, headers: {}, body: '', writeHead(s, h) { this.status = s; this.headers = h || {} }, end(b) { this.body = b ? Buffer.from(b).toString('utf8') : '' } })
+  const webCtx = { get: () => ({ requestRejection: () => undefined }) }
+  const body = JSON.stringify({ modelMode: 'LOCAL_ENDPOINT', provider: 'openai-compatible', modelId: 'm', endpointPolicy: { baseUrl: 'https://api.deepseek.com/v1' } })
+  const res = makeRes()
+  await handler(makeReq('/paper-agent-platform/model-deployments', 'POST', body), res, webCtx)
+  assert.equal(res.status, 201)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, 'http://127.0.0.1:18080/api/v1/admin/model-deployments')
+  assert.equal(calls[0].options.method, 'POST')
+  assert.equal(calls[0].options.headers['X-Paper-Agent-User'], 'admin')
+  assert.equal(calls[0].options.headers['X-Paper-Agent-Role'], 'ADMIN')
+  assert.equal(calls[0].options.body.toString('utf8'), body)
 })
 
 test('run dropdowns filter published REGRESSION suites and LOCAL_ENDPOINT models and show honest empty hints', async () => {

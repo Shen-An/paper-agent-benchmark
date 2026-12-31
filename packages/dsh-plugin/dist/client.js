@@ -667,6 +667,73 @@
   color: var(--dsw-alias-label-secondary);
 }
 
+.pa-key-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pa-key-row .pa-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pa-model-advanced {
+  padding-top: 4px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+}
+
+.pa-model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.pa-model-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-card-fill);
+  min-width: 0;
+}
+
+.pa-model-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pa-model-title {
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+
+.pa-model-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 0.88em;
+}
+
+.pa-model-endpoint {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pa-model-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
 .pa-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -2714,10 +2781,17 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       ...m,
       modelDeploymentId: m.modelDeploymentId || m.id || '',
       displayName: m.displayName || m.modelId || '未命名模型',
+      provider: m.provider || '',
       modelId: m.modelId || '',
       revisionLabel: m.revisionLabel || (m.revisionStatus === 'UNPINNED' ? 'UNPINNED' : '默认'),
       revisionStatus: m.revisionStatus || 'PINNED',
       unpinnedWarning: m.revisionStatus === 'UNPINNED' || m.unpinnedWarning === true,
+      baseUrl: m.endpointPolicy?.baseUrl || m.baseUrl || '',
+      apiKeyConfigured: m.apiKeyConfigured === true,
+      apiKeyPreview: m.apiKeyPreview || null,
+      modelFingerprint: m.modelFingerprint || '',
+      createdAt: m.createdAt || '',
+      parameters: m.parameters || {},
     }))
   }
 
@@ -2844,6 +2918,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       enabledModels.some((m) => m.modelDeploymentId === initialModelDeploymentId)
         ? initialModelDeploymentId : (enabledModels[0]?.modelDeploymentId || ''),
     )
+    const [mMemoryMb, setMMemoryMb] = useState('2048')
     useEffect(() => {
       if (!runnableAgents.some((a) => a.agentKey === mAgentKey)) {
         setMAgentKey(runnableAgents[0]?.agentKey || '')
@@ -2872,6 +2947,8 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     const [submitting, setSubmitting] = useState(false)
     const idemStateRef = useRef({ fingerprint: '', key: '' })
     const fingerprint = [mAgentKey, mReleaseId, mSuiteId, mModelDeploymentId].join('|')
+    const memoryValue = Number(mMemoryMb)
+    const memoryValid = Number.isInteger(memoryValue) && memoryValue >= 256 && memoryValue <= 8192
     if (idemStateRef.current.fingerprint !== fingerprint || !idemStateRef.current.key) {
       idemStateRef.current = { fingerprint, key: newIdempotencyKey() }
     }
@@ -2884,9 +2961,9 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       emptyHints.push('暂无已发布的 REGRESSION 评测集，请先在评测集页发布评测集')
     }
     if (enabledModels.length === 0) {
-      emptyHints.push('暂无可用 LOCAL_ENDPOINT 模型快照，请先登记模型部署')
+      emptyHints.push('暂无可用模型配置，请先到「模型设置」添加模型')
     }
-    const canSubmit = !submitting && Boolean(mReleaseId && mSuiteId && mModelDeploymentId) && emptyHints.length === 0
+    const canSubmit = !submitting && memoryValid && Boolean(mReleaseId && mSuiteId && mModelDeploymentId) && emptyHints.length === 0
 
     async function handleSubmit() {
       if (!canSubmit) return
@@ -2898,6 +2975,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
           benchmarkSuiteId: mSuiteId,
           modelDeploymentId: mModelDeploymentId,
           idempotencyKey: idemStateRef.current.key,
+          runtimeProfile: { memoryMb: memoryValue },
         })
       } catch (error) {
         setFormError(formatPlatformError(error))
@@ -3015,6 +3093,22 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
           selectedDeployment && isUnpinned(selectedDeployment)
             ? h('div', { className: 'pa-card-meta', 'data-unpinned': 'true' }, 'UNPINNED · 不可完全复现')
             : null,
+        ),
+        h(
+          'div',
+          { className: 'pa-field' },
+          h('label', { className: 'pa-field-label', htmlFor: 'pa-nr-memory' }, '沙箱内存上限（MiB）'),
+          h('input', {
+            id: 'pa-nr-memory',
+            className: 'pa-input',
+            type: 'number',
+            min: '256',
+            max: '8192',
+            step: '256',
+            value: mMemoryMb,
+            onChange: (e) => setMMemoryMb(e.target.value),
+          }),
+          h('span', { className: 'pa-card-meta' }, '默认 2048 MiB，适配本机 8GB 内存环境；范围 256–8192，超过宿主可用内存保护预算会被拒绝'),
         ),
         formError ? h('div', { className: 'pa-badge pa-badge-error', role: 'alert', 'data-testid': 'new-run-error' }, formError) : null,
       ),
@@ -3147,6 +3241,194 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
             }),
           ),
         ),
+      ),
+    )
+  }
+
+  function NewModelModal({ initial = null, sourceId = '', onClose, onSubmit }) {
+    const copying = Boolean(sourceId)
+    const savedKey = initial?.apiKeyConfigured === true
+    const [displayName, setDisplayName] = useState(initial?.displayName || '')
+    const [provider, setProvider] = useState(initial?.provider || 'openai-compatible')
+    const [modelId, setModelId] = useState(initial?.modelId || '')
+    const [baseUrl, setBaseUrl] = useState(initial?.baseUrl || '')
+    const [apiKey, setApiKey] = useState('')
+    const [showKey, setShowKey] = useState(false)
+    const [temperature, setTemperature] = useState(String(initial?.parameters?.temperature ?? 0))
+    const [revisionLabel, setRevisionLabel] = useState(
+      initial?.revisionLabel && initial.revisionLabel !== 'UNPINNED' ? initial.revisionLabel : '',
+    )
+    const [formError, setFormError] = useState('')
+    const [submitting, setSubmitting] = useState(false)
+    const canSubmit = !submitting && Boolean(modelId.trim() && baseUrl.trim())
+
+    async function handleSubmit() {
+      if (!canSubmit) return
+      const trimmedBase = baseUrl.trim()
+      if (!/^https?:\/\//i.test(trimmedBase)) {
+        setFormError('API Base URL 需以 http:// 或 https:// 开头')
+        return
+      }
+      const temp = Number(temperature)
+      if (String(temperature).trim() === '' || Number.isNaN(temp) || temp < 0 || temp > 2) {
+        setFormError('temperature 需为 0–2 之间的数字')
+        return
+      }
+      const payload = {
+        modelMode: 'LOCAL_ENDPOINT',
+        provider: provider.trim() || 'openai-compatible',
+        modelId: modelId.trim(),
+        displayName: displayName.trim() || modelId.trim(),
+        revisionLabel: revisionLabel.trim() || 'UNPINNED',
+        parameters: { temperature: temp },
+        endpointPolicy: { baseUrl: trimmedBase },
+        enabled: true,
+      }
+      if (apiKey.trim()) payload.endpointPolicy.apiKey = apiKey.trim()
+      else if (copying && sourceId && savedKey) payload.reuseApiKeyFromId = sourceId
+      setSubmitting(true)
+      setFormError('')
+      try {
+        await onSubmit(payload)
+      } catch (error) {
+        setFormError(formatPlatformError(error))
+        setSubmitting(false)
+      }
+    }
+
+    return h(
+      ModalFrame,
+      {
+        title: copying ? '复制为新模型配置' : '添加模型配置',
+        subtitle: '支持 OpenAI Chat Completions 兼容接口；保存后生成不可变模型快照，评测运行会冻结该配置',
+        onClose,
+        footer: [
+          h('button', { key: 'c', type: 'button', className: 'pa-btn', onClick: onClose }, '取消'),
+          h('button', {
+            key: 'ok',
+            type: 'button',
+            className: 'pa-btn pa-btn-primary',
+            'data-action': 'confirm-model-config',
+            disabled: !canSubmit,
+            onClick: handleSubmit,
+          }, submitting ? '保存中…' : '保存模型配置'),
+        ],
+      },
+      h(
+        'div',
+        { className: 'pa-form-grid' },
+        h(
+          'div',
+          { className: 'pa-field' },
+          h('label', { className: 'pa-field-label', htmlFor: 'pa-nm-display-name' }, '模型名称（展示用）'),
+          h('input', {
+            id: 'pa-nm-display-name',
+            className: 'pa-input',
+            placeholder: '例如：DeepSeek Chat',
+            value: displayName,
+            onChange: (e) => setDisplayName(e.target.value),
+          }),
+        ),
+        h(
+          'div',
+          { className: 'pa-field' },
+          h('label', { className: 'pa-field-label', htmlFor: 'pa-nm-base-url' }, 'API Base URL'),
+          h('input', {
+            id: 'pa-nm-base-url',
+            className: 'pa-input',
+            placeholder: 'https://api.deepseek.com/v1 或 http://host.docker.internal:11434/v1',
+            value: baseUrl,
+            onChange: (e) => setBaseUrl(e.target.value),
+            autoComplete: 'off',
+          }),
+          h('span', { className: 'pa-card-meta' }, '公网地址需使用 HTTPS；本地/内网地址需部署时加入 PAPER_AGENT_MODEL_ALLOWED_HOSTS'),
+        ),
+        h(
+          'div',
+          { className: 'pa-field' },
+          h('label', { className: 'pa-field-label', htmlFor: 'pa-nm-model-id' }, '模型 ID'),
+          h('input', {
+            id: 'pa-nm-model-id',
+            className: 'pa-input',
+            placeholder: '例如：deepseek-chat 或 qwen2.5:32b',
+            value: modelId,
+            onChange: (e) => setModelId(e.target.value),
+            autoComplete: 'off',
+          }),
+        ),
+        h(
+          'div',
+          { className: 'pa-field' },
+          h('label', { className: 'pa-field-label', htmlFor: 'pa-nm-api-key' }, 'API 密钥'),
+          h(
+            'div',
+            { className: 'pa-key-row' },
+            h('input', {
+              id: 'pa-nm-api-key',
+              className: 'pa-input',
+              type: showKey ? 'text' : 'password',
+              placeholder: copying && savedKey
+                ? `已保存 ${initial?.apiKeyPreview || 'API 密钥'}，留空则沿用`
+                : '留空表示该端点不需要 API 密钥',
+              value: apiKey,
+              onChange: (e) => setApiKey(e.target.value),
+              autoComplete: 'new-password',
+              spellCheck: false,
+            }),
+            h('button', {
+              type: 'button',
+              className: 'pa-btn pa-btn-sm',
+              'data-action': 'toggle-model-key',
+              'aria-pressed': showKey,
+              onClick: () => setShowKey((prev) => !prev),
+            }, showKey ? '隐藏密钥' : '显示密钥'),
+          ),
+          h('span', { className: 'pa-card-meta' }, '密钥只写不读：保存后服务端仅返回脱敏预览，不会回显明文'),
+        ),
+        h(
+          'div',
+          { className: 'pa-form-grid pa-model-advanced' },
+          h(
+            'div',
+            { className: 'pa-field' },
+            h('label', { className: 'pa-field-label', htmlFor: 'pa-nm-provider' }, '供应商标识'),
+            h('input', {
+              id: 'pa-nm-provider',
+              className: 'pa-input',
+              placeholder: 'openai-compatible',
+              value: provider,
+              onChange: (e) => setProvider(e.target.value),
+            }),
+          ),
+          h(
+            'div',
+            { className: 'pa-field' },
+            h('label', { className: 'pa-field-label', htmlFor: 'pa-nm-temperature' }, 'temperature（固定生成参数）'),
+            h('input', {
+              id: 'pa-nm-temperature',
+              className: 'pa-input',
+              type: 'number',
+              min: '0',
+              max: '2',
+              step: '0.1',
+              value: temperature,
+              onChange: (e) => setTemperature(e.target.value),
+            }),
+          ),
+          h(
+            'div',
+            { className: 'pa-field' },
+            h('label', { className: 'pa-field-label', htmlFor: 'pa-nm-revision' }, '修订标签（可选）'),
+            h('input', {
+              id: 'pa-nm-revision',
+              className: 'pa-input',
+              placeholder: '留空标记为 UNPINNED',
+              value: revisionLabel,
+              onChange: (e) => setRevisionLabel(e.target.value),
+            }),
+          ),
+        ),
+        formError ? h('div', { className: 'pa-badge pa-badge-error', role: 'alert', 'data-testid': 'model-config-error' }, formError) : null,
       ),
     )
   }
@@ -3642,11 +3924,17 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
 
     // ── Mutation Handlers (In-Memory Stage 1 State) ──
 
-    async function handleCreateRun({ agentReleaseId, modelDeploymentId, benchmarkSuiteId, idempotencyKey }) {
+    async function handleCreateRun({ agentReleaseId, modelDeploymentId, benchmarkSuiteId, idempotencyKey, runtimeProfile }) {
       try {
         const created = await platformRequest('/paper-agent-platform/benchmark-runs', {
           method: 'POST',
-          body: JSON.stringify({ agentReleaseId, modelDeploymentId, benchmarkSuiteId, idempotencyKey }),
+          body: JSON.stringify({
+            agentReleaseId,
+            modelDeploymentId,
+            benchmarkSuiteId,
+            idempotencyKey,
+            ...(runtimeProfile ? { runtimeProfile } : {}),
+          }),
         })
         const createdId = created?.id || created?.runId
         await loadRuns().catch(() => {})
@@ -3656,6 +3944,29 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         if (createdId) setModal({ type: 'run', runId: createdId })
         else setModal(null)
         showToast(`已提交评测运行 ${createdId}（状态：${created?.status || 'QUEUED'}）`)
+        return created
+      } catch (error) {
+        showToast(formatPlatformError(error))
+        throw error
+      }
+    }
+
+    async function handleCreateModel(payload) {
+      try {
+        const created = await platformRequest('/paper-agent-platform/model-deployments', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        })
+        const normalized = normalizeModelDeployments([created])[0]
+        if (normalized) {
+          setModelDeployments((prev) => [
+            normalized,
+            ...prev.filter((item) => item.modelDeploymentId !== normalized.modelDeploymentId),
+          ])
+          setSelectedModelDeploymentId(normalized.modelDeploymentId)
+        }
+        setModal(null)
+        showToast(`模型配置已保存：${normalized?.displayName || payload.displayName || payload.modelId}，已设为当前评测模型`)
         return created
       } catch (error) {
         showToast(formatPlatformError(error))
@@ -4971,6 +5282,126 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       )
     }
 
+    function renderModelSettings() {
+      const activeId = activeModelDeployment.modelDeploymentId
+      return h(
+        'div',
+        { className: 'pa-container', 'data-benchmark-page': 'models' },
+        h(
+          'div',
+          { className: 'pa-page-head' },
+          h(
+            'div',
+            null,
+            h('h1', { className: 'pa-title' }, '模型设置'),
+            h('p', { className: 'pa-subtitle' }, '配置评测使用的 OpenAI Chat Completions 兼容模型 API；保存后生成不可变模型快照，并在发起评测时冻结使用'),
+          ),
+          h(
+            'div',
+            { className: 'pa-actions' },
+            h('button', {
+              type: 'button',
+              className: 'pa-btn pa-btn-primary',
+              'data-action': 'models-new',
+              onClick: () => setModal({ type: 'newmodel' }),
+            }, '添加模型配置'),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'pa-notice' },
+          h(
+            'div',
+            { className: 'pa-notice-left' },
+            h('span', { className: 'pa-badge pa-badge-business' }, 'API 密钥只写不读'),
+            h('span', null, '保存后列表只显示脱敏预览；复制已有配置时留空密钥可沿用原密钥，修改其他字段会生成新的模型快照。'),
+          ),
+        ),
+        modelDeployments.length === 0
+          ? h(
+              'article',
+              { className: 'pa-card', 'data-testid': 'models-empty' },
+              h('div', { className: 'pa-card-title' }, '还没有模型配置'),
+              h('p', { className: 'pa-card-meta' }, '点击右上角「添加模型配置」，填写 API Base URL、模型 ID 和 API 密钥即可开始评测。'),
+            )
+          : h(
+              'div',
+              { className: 'pa-model-grid' },
+              modelDeployments.map((deployment) => {
+                const selected = deployment.modelDeploymentId === activeId
+                return h(
+                  'article',
+                  {
+                    key: deployment.modelDeploymentId,
+                    className: 'pa-model-card',
+                    'data-model-card': deployment.modelDeploymentId,
+                    'data-model-selected': selected ? 'true' : 'false',
+                  },
+                  h(
+                    'div',
+                    { className: 'pa-model-card-head' },
+                    h('div', { className: 'pa-model-title' }, deployment.displayName),
+                    h(
+                      'div',
+                      { className: 'pa-actions' },
+                      selected ? h('span', { className: 'pa-badge pa-badge-business' }, '当前评测模型') : null,
+                      h(
+                        'span',
+                        { className: deployment.apiKeyConfigured ? 'pa-badge pa-badge-success' : 'pa-badge pa-badge-neutral' },
+                        deployment.apiKeyConfigured ? 'API 密钥已配置' : '未配置 API 密钥',
+                      ),
+                      deployment.unpinnedWarning
+                        ? h('span', { className: 'pa-badge pa-badge-warn' }, 'UNPINNED · 不可完全复现')
+                        : h('span', { className: 'pa-badge pa-badge-neutral' }, 'PINNED'),
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { className: 'pa-model-meta' },
+                    h('span', null, `模型 ID：${deployment.modelId || '—'}`),
+                    h('span', null, `供应商：${deployment.provider || '—'}`),
+                    h('span', null, `修订：${deployment.revisionLabel || '—'}`),
+                  ),
+                  h(
+                    'div',
+                    { className: 'pa-model-meta' },
+                    h('span', { className: 'pa-model-endpoint' }, 'API Base URL：', h('code', { className: 'pa-mono' }, deployment.baseUrl || '—')),
+                  ),
+                  h(
+                    'div',
+                    { className: 'pa-model-meta' },
+                    h('span', null, `配置指纹：${deployment.modelFingerprint ? `${deployment.modelFingerprint.slice(0, 12)}…` : '—'}`),
+                    deployment.apiKeyPreview ? h('span', null, `密钥预览：${deployment.apiKeyPreview}`) : null,
+                    deployment.createdAt ? h('span', null, `创建：${deployment.createdAt}`) : null,
+                  ),
+                  h(
+                    'div',
+                    { className: 'pa-model-actions' },
+                    h('button', {
+                      type: 'button',
+                      className: selected ? 'pa-btn pa-btn-sm' : 'pa-btn pa-btn-sm pa-btn-primary',
+                      'data-action': 'use-model',
+                      'data-model-use': deployment.modelDeploymentId,
+                      disabled: selected,
+                      onClick: () => {
+                        setSelectedModelDeploymentId(deployment.modelDeploymentId)
+                        showToast(`已选择模型：${deployment.displayName}`)
+                      },
+                    }, selected ? '当前评测模型' : '用于评测'),
+                    h('button', {
+                      type: 'button',
+                      className: 'pa-btn pa-btn-sm',
+                      'data-action': 'copy-model',
+                      'data-model-edit': deployment.modelDeploymentId,
+                      onClick: () => setModal({ type: 'newmodel', sourceId: deployment.modelDeploymentId, initial: deployment }),
+                    }, '复制为新配置'),
+                  ),
+                )
+              }),
+            ),
+      )
+    }
+
     function rsiRoundProgress(exp) {
       const rounds = Array.isArray(exp?.rounds) ? exp.rounds.length : null
       const done = rounds !== null ? rounds : rsiField(exp, 'roundCount', 'round_count') ?? rsiField(exp, 'currentRoundNo', 'current_round_no')
@@ -5437,6 +5868,14 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     function renderModal() {
       if (!modal) return null
       const closeModal = () => setModal(null)
+      if (modal.type === 'newmodel') {
+        return h(NewModelModal, {
+          initial: modal.initial || null,
+          sourceId: modal.sourceId || '',
+          onClose: closeModal,
+          onSubmit: handleCreateModel,
+        })
+      }
       if (modal.type === 'newrun') {
         return h(NewRunModal, {
           agents,
@@ -5786,6 +6225,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       { id: 'runs', label: '评测运行', count: filterRegressionRuns(runs).length },
       { id: 'report', label: '结果与对照', count: null },
       { id: 'rsi', label: '反馈与 RSI', count: pendingFeedbackCount },
+      { id: 'models', label: '模型设置', count: modelDeployments.length },
     ]
 
     return h(
@@ -5874,7 +6314,9 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                 ? renderRuns()
                 : activeTab === 'report'
                   ? renderReport()
-                  : renderRsi(),
+                  : activeTab === 'rsi'
+                    ? renderRsi()
+                    : renderModelSettings(),
       ),
       renderModal(),
       toast ? h('div', { className: 'pa-toast', role: 'status', 'data-testid': 'benchmark-toast' }, toast) : null,

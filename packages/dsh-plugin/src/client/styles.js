@@ -658,6 +658,73 @@ export const PLUGIN_CSS = `
   color: var(--dsw-alias-label-secondary);
 }
 
+.pa-key-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pa-key-row .pa-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.pa-model-advanced {
+  padding-top: 4px;
+  border-top: 1px solid var(--dsw-alias-border-l2);
+}
+
+.pa-model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.pa-model-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background: var(--dsw-alias-card-fill);
+  min-width: 0;
+}
+
+.pa-model-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pa-model-title {
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+
+.pa-model-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 0.88em;
+}
+
+.pa-model-endpoint {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pa-model-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
 .pa-modal-backdrop {
   position: fixed;
   inset: 0;
