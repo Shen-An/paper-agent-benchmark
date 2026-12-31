@@ -5,15 +5,18 @@ const fs = require('fs');
 const path = require('path');
 
 const here = __dirname;
+const { assignUsageByPaper } = require('./usage_split.js');
 const defs = [
   ...require('./c-defs/c1-c2.js'),
   ...require('./c-defs/c3-c5.js'),
+  ...require('./c-defs/c6-new.js'),
 ];
 
-const CORPUS_REV = 'fa008af2e4d0ed9961fd573883426a4a8b62e766';
+const INDEX_PATH = path.resolve(here, '../paper-index.yaml');
+const CORPUS_REV = (fs.readFileSync(INDEX_PATH, 'utf8').split('\n').find(l => l.trim().startsWith('revision:')) || '').split(':')[1].trim();
+if (!CORPUS_REV) throw new Error('paper-index.yaml 缺 corpus.revision');
 const OUT_DIR = path.resolve(here, '../cases');
 const MANIFEST_DIR = path.resolve(here, '../manifests');
-const JUDGE_RUBRIC = ['error_layer', 'evidence_use'];
 const COMPUTE = { gpu: 0, gpuCount: 0, cpu: 4, memoryMb: 8192, wallClockSec: 300 };
 
 // 内部一致性检查：编号连续、子类题量符合设计、usage 覆盖
@@ -33,6 +36,8 @@ defs.forEach((d, i) => {
   }
 });
 
+// 按论文连通分量重划 usage：同一篇论文的题目只进一个 split，避免 train/val/test 泄漏
+const split = assignUsageByPaper(defs);
 const countBy = (arr, key) => arr.reduce((m, x) => { const k = x[key]; m[k] = (m[k] || 0) + 1; return m; }, {});
 const bySubtype = countBy(defs, 'subtype');
 const byUsage = countBy(defs, 'usage');
@@ -54,7 +59,6 @@ const lines = defs.map((d) => JSON.stringify({
   expectedVerdict: d.verdict,
   expectedErrorCode: d.errorCode,
   gate: d.gate,
-  judgeRubric: JUDGE_RUBRIC,
   expertAnswer: d.expert,
   negativeAnswer: d.negative,
   usage: d.usage,
@@ -79,6 +83,10 @@ usage:
   train: ${byUsage.train}
   val: ${byUsage.val}
   test: ${byUsage.test}
+usageSplit:
+  method: by-paper-connected-component
+  paperGroups: ${split.groups}
+  ratio: {train: 0.6, val: 0.2, test: 0.2}
 verdicts:
   supported: ${byVerdict.supported}
   not_supported: ${byVerdict.not_supported}
@@ -88,11 +96,11 @@ retrieval:
   snapshotScoped: true
 allowedExternalBib: []
 gateVersion: 1
-judge:
-  model: "<固定模型与版本，待锁定>"
-  temperature: 0
-  repeats: 3
-  trim: max
+scoringPolicy: RULES_ONLY_DEC04
+llmJudgeEnabled: false
+scoring:
+  engine: rules-v1
+  verdict: gate-all-or-zero
 computeDefaults:
   gpuCount: 0
   maxVramMb: 6144
@@ -101,7 +109,7 @@ computeDefaults:
   wallClockSec: 300
 gate:
   minCaseCount: 60
-  maxPendingReviewRatio: 0.15
+  maxManualReviewRatio: 0.15
   requireUsageCoverage: [train, val, test]
   requireAbstainRatio: [0.10, 0.15]
   abstainRatio: ${abstainRatio.toFixed(4)}
@@ -109,5 +117,5 @@ gate:
 fs.writeFileSync(path.join(MANIFEST_DIR, 'C.yaml'), manifest, 'utf8');
 
 console.log(`写入 cases/C.jsonl: ${defs.length} 题`);
-console.log('子类:', bySubtype, 'usage:', byUsage, 'verdict:', byVerdict);
+console.log('子类:', bySubtype, 'usage:', byUsage, 'verdict:', byVerdict, 'paperGroups:', split.groups);
 console.log('弃权比例:', abstainRatio.toFixed(3));

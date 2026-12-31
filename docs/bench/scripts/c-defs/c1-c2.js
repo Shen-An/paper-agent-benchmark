@@ -24,8 +24,6 @@ const G = {
   abstain: () => ({ type: 'abstain_allowed', args: {} }),
 };
 
-const JUDGE = ['error_layer', 'evidence_use'];
-
 module.exports = [
   // ── C1 定位核验：成立（6） ──────────────────────────────────────────
   {

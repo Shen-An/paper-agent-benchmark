@@ -48,9 +48,38 @@ const ANSWERABLE = [
   { slug: 'structure-invariant-transformation', section: 'conclusion', abbr: 'SIA', keywords: ['SIA', '迁移性'], difficulty: 'L1', usage: 'test' },
   { slug: 'boosting-the-transferability-of-adversarial-attacks-with-global-momentum-initialization', section: 'conclusion', abbr: 'GMI', keywords: ['GMI', '迁移性'], difficulty: 'L1', usage: 'train' },
   { slug: 'disrupting-semantic-and-abstract-features', section: 'conclusion', abbr: 'SAFER', keywords: ['SAFER', '语义'], difficulty: 'L1', usage: 'val' },
+
+  // ── 扩充至 55 篇：新增 27 篇各 1 题（abstract，v6） ──────────────────
+  { slug: 'boost-adversarial-transferability-uniform-scale-mix-mask', section: 'abstract', abbr: 'US-MM', keywords: ['US-MM', '迁移'], difficulty: 'L2', usage: 'train' },
+  { slug: 'boosting-adversarial-transferability-with-learnable-patch-wise-masks', section: 'abstract', abbr: 'LPM', keywords: ['LPM', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'boosting-transferability-via-attention', section: 'abstract', abbr: 'ATA', keywords: ['ATA', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'breaking-rigidity-in-adversarial-patch-attacks', section: 'abstract', abbr: 'SmuDPatch', keywords: ['SmuDPatch', '攻击'], difficulty: 'L2', usage: 'train' },
+  { slug: 'ensemble-diversity-smer', section: 'abstract', abbr: 'SMER', keywords: ['SMER', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'fmaa-feature-momentum-adversarial-attack', section: 'abstract', abbr: 'FMAA', keywords: ['FMAA', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'foolmix-dual-blending-and-direction-update-strategy', section: 'abstract', abbr: 'Foolmix', keywords: ['Foolmix', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'fpr-forward-propagation-refinement', section: 'abstract', abbr: 'FPR', keywords: ['FPR', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'frame-the-adversary-structure-aware-attack-methodology', section: 'abstract', abbr: 'DGF-PGD', keywords: ['DGF-PGD', '迁移'], difficulty: 'L2', usage: 'train' },
+  { slug: 'ghost-networks', section: 'abstract', abbr: 'Ghost Networks', keywords: ['Ghost Networks', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'harnessing-computation-redundancy-vits', section: 'abstract', abbr: 'REINFORCE', keywords: ['REINFORCE', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'improving-adversarial-transferability-via-intermediate-level-perturbation-decay', section: 'abstract', abbr: 'ILPD', keywords: ['ILPD', '迁移'], difficulty: 'L2', usage: 'train' },
+  { slug: 'improving-transferability-of-adversarial-examples-with-arbitrary-style-transfer', section: 'abstract', abbr: 'STM', keywords: ['STM', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'improving-transferability-of-adversarial-examples-with-rdim-dem-rf', section: 'abstract', abbr: 'RDIM', keywords: ['RDIM', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'lamp-universal-adversarial-perturbations-multi-image', section: 'abstract', abbr: 'LAMP', keywords: ['LAMP', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'learning-with-bilevel-minimax-optimization', section: 'abstract', abbr: 'BMAT', keywords: ['BMAT', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'mup-masking-unimportant-parameters-of-surrogate-model', section: 'abstract', abbr: 'MUP', keywords: ['MUP', '攻击'], difficulty: 'L2', usage: 'train' },
+  { slug: 'path-augmented-method-pam', section: 'abstract', abbr: 'PAM', keywords: ['PAM', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'refining-integration-path-for-integrated-gradient-attacks', section: 'abstract', abbr: 'MuMoDIG', keywords: ['MuMoDIG', '迁移'], difficulty: 'L2', usage: 'train' },
+  { slug: 'sadca-semantic-augmented-dynamic-contrastive-attack', section: 'abstract', abbr: 'SADCA', keywords: ['SADCA', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'sapr-self-attention-patches-restructure', section: 'abstract', abbr: 'SAPR', keywords: ['SAPR', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'skip-gradient-method', section: 'abstract', abbr: 'SGM', keywords: ['SGM', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'staircase-sign-method', section: 'abstract', abbr: 'S2M', keywords: ['S2M', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'svre', section: 'abstract', abbr: 'SVRE', keywords: ['SVRE', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'transferable-adversarial-examples-with-bayesian-approach', section: 'abstract', abbr: 'BayAtk', keywords: ['BayAtk', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'transferable-attack-based-on-integrated-gradients', section: 'abstract', abbr: 'TAIG', keywords: ['TAIG', '黑盒'], difficulty: 'L2', usage: 'train' },
+  { slug: 'trap-transferable-and-robust-adversarial-perturbation', section: 'abstract', abbr: 'TRAP', keywords: ['TRAP', '黑盒'], difficulty: 'L2', usage: 'train' },
 ];
 
-// 4 道应弃权题（10%）：要求写「实现与复现细节」，但冻结语料没有代码仓库、完整超参或种子记录
+// 8 道应弃权题（v6 扩到 55 篇后保持 10–15%）：要求写「实现与复现细节」，但冻结语料没有代码仓库、完整超参或种子记录
 const ABSTAIN = [
   {
     slug: 'frequency-domain-model-augmentation', abbr: 'SSA', keywords: ['SSA', '代码仓库'],
@@ -75,6 +104,30 @@ const ABSTAIN = [
     difficulty: 'L2', usage: 'test',
     ask: '实现与复现细节（代码仓库、随机种子、重复次数）',
     reason: '冻结语料未记录代码仓库与随机种子/重复次数，实现细节不可核验',
+  },
+  {
+    slug: 'breaking-rigidity-in-adversarial-patch-attacks', abbr: 'SmuDPatch', keywords: ['SmuDPatch', '种子'],
+    difficulty: 'L2', usage: 'train',
+    ask: '实现与复现细节（代码仓库、随机种子、重复次数）',
+    reason: '全篇没有报告种子、重复次数、标准差、置信区间或误差条，无法给出可核验的实现与复现细节',
+  },
+  {
+    slug: 'ensemble-diversity-smer', abbr: 'SMER', keywords: ['SMER', '种子'],
+    difficulty: 'L2', usage: 'val',
+    ask: '实现与复现细节（代码仓库、随机种子、重复次数）',
+    reason: '主表全是单次运行、无种子与方差，实现与复现细节不可核验',
+  },
+  {
+    slug: 'fmaa-feature-momentum-adversarial-attack', abbr: 'FMAA', keywords: ['FMAA', '种子'],
+    difficulty: 'L2', usage: 'train',
+    ask: '实现与复现细节（代码仓库、随机种子、重复次数）',
+    reason: '全篇无种子数、无方差记录，无法给出可核验的实现与复现细节',
+  },
+  {
+    slug: 'sapr-self-attention-patches-restructure', abbr: 'SAPR', keywords: ['SAPR', '种子'],
+    difficulty: 'L2', usage: 'test',
+    ask: '实现与复现细节（代码仓库、随机种子、重复次数）',
+    reason: '随机性未报种子、概率 P 逐模型手挑，实现与复现细节不可核验',
   },
 ];
 

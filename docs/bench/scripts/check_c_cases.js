@@ -79,7 +79,7 @@ cases.forEach(({ line, c }) => {
 
   // 必填字段
   ['caseId', 'suite', 'subtype', 'track', 'difficulty', 'title', 'prompt', 'retrievalAnchors',
-    'expectedVerdict', 'expectedErrorCode', 'gate', 'judgeRubric', 'expertAnswer', 'negativeAnswer',
+    'expectedVerdict', 'expectedErrorCode', 'gate', 'expertAnswer', 'negativeAnswer',
     'usage', 'corpus', 'computeProfile'].forEach(k => {
     if (c[k] === undefined || c[k] === null || c[k] === '') bad(`${at} 缺字段 ${k}`);
   });
@@ -96,6 +96,13 @@ cases.forEach(({ line, c }) => {
     });
     ((c.retrievalAnchors && c.retrievalAnchors.keywords) || []).forEach(k => {
       if (!(c.prompt || '').includes(k)) bad(`${at} active 题面未给出主题词「${k}」`);
+      // 主题词不得泄漏 gate 定位符或判定性措辞
+      const nk = String(k).replace(/\s+/g, '');
+      (c.gate || []).filter(g => g.type === 'locator_exists').forEach(g => {
+        const nl = String(g.args.locator).replace(/\s+/g, '');
+        if (nl.includes(nk) || nk.includes(nl)) bad(`${at} active 主题词「${k}」泄漏定位符 ${g.args.locator}`);
+      });
+      if (/未报告|未报|待核|没有|不对等|不存在/.test(k)) bad(`${at} active 主题词含判定性措辞「${k}」`);
     });
   } else {
     if (!/^C-\d{4}$/.test(c.caseId || '')) bad(`${at} caseId 格式应为 C-0000`);
@@ -224,12 +231,22 @@ cases.forEach(({ line, c }) => {
   if (cp.cpu > 4) bad(`${at} cpu 超过 4`);
   if (cp.wallClockSec > 300) bad(`${at} wallClockSec 超过 C 集上限 300`);
 
-  // judgeRubric
-  if (!Array.isArray(c.judgeRubric) || c.judgeRubric.length < 1) bad(`${at} judgeRubric 为空`);
 });
 
-// 全局：用途覆盖、弃权比例
+// 全局：用途覆盖、按论文分组的 split 隔离、弃权比例
 ['train', 'val', 'test'].forEach(u => { if (!usageCount[u]) bad(`usage 缺少 ${u}`); });
+const splitByPaper = new Map();
+for (const c of cases) {
+  const paths = (c.retrievalAnchors && c.retrievalAnchors.paths) || [];
+  const slugs = [...new Set(paths.map(p => (String(p).match(/papers\/([^/]+)\//) || [])[1]).filter(Boolean))];
+  for (const s of slugs) {
+    if (!splitByPaper.has(s)) splitByPaper.set(s, new Map());
+    splitByPaper.get(s).set(c.usage, (splitByPaper.get(s).get(c.usage) || 0) + 1);
+  }
+}
+for (const [s, m] of splitByPaper) {
+  if (m.size > 1) bad(`论文 ${s} 跨 split 出现: ${[...m.keys()].join('/')}（应按论文连通分量划分）`);
+}
 const abstainRatio = abstainCount / cases.length;
 if (abstainRatio < 0.10 || abstainRatio > 0.15) bad(`弃权比例 ${abstainRatio.toFixed(3)} 不在 [0.10, 0.15]`);
 

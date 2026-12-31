@@ -30,7 +30,6 @@ const G = {
   ],
 };
 
-const JUDGE = ['error_layer', 'evidence_use'];
 const BIB_ANCHORS = ['paper-index.yaml'];
 
 module.exports = [

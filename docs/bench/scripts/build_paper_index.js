@@ -21,6 +21,20 @@ const corpus = path.resolve(opt('--corpus', path.join(here, '../../../wiki/trans
 const yearsFile = path.resolve(opt('--years', path.join(here, '../paper-years.yaml')));
 const outFile = path.resolve(opt('--out', path.join(here, '../paper-index.yaml')));
 
+// 语料修订：默认读仓库 wiki/sources.json 的 gitSha，可用 --revision 覆盖
+function defaultRevision() {
+  try {
+    const repoRoot = path.resolve(here, '../../..');
+    const src = JSON.parse(fs.readFileSync(path.join(repoRoot, 'wiki/sources.json'), 'utf8'));
+    return src[0] && src[0].gitSha ? src[0].gitSha : '';
+  } catch { return ''; }
+}
+const revision = opt('--revision', defaultRevision());
+if (!revision) {
+  console.error('无法确定 corpus revision：请传 --revision <sha> 或先更新 wiki/sources.json');
+  process.exit(2);
+}
+
 function walk(dir) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -95,14 +109,14 @@ const digests = walk(corpus).map((file) => {
 }).sort((a, b) => a.slug.localeCompare(b.slug));
 
 const lines = [];
-lines.push('# 论文索引（冻结语料内 28 篇）');
+lines.push(`# 论文索引（冻结语料内 ${digests.length} 篇）`);
 lines.push('#');
 lines.push('# 用途：G4 参考文献门控与 C5 子类的唯一核验依据。索引外的条目一律不通过。');
 lines.push('# 生成：node scripts/build_paper_index.js --corpus <wiki 根目录>');
 lines.push('# 字段：slug / title / direction / year / arxivId（去版本号）/ doi / venue / path');
 lines.push(`corpus:`);
 lines.push(`  knowledgeBaseId: transferattack-wiki`);
-lines.push(`  revision: fa008af2e4d0ed9961fd573883426a4a8b62e766`);
+lines.push(`  revision: ${revision}`);
 lines.push(`  paperCount: ${digests.length}`);
 lines.push(`papers:`);
 for (const p of digests) {

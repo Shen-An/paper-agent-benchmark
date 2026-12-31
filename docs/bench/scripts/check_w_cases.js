@@ -78,7 +78,7 @@ console.log(`W 集校验（${cases.length} 题，语料 ${corpusBase}）`);
 cases.forEach(({ line, c }) => {
   const at = c.caseId || `第 ${line} 行`;
   ['caseId', 'suite', 'section', 'track', 'difficulty', 'title', 'prompt', 'retrievalAnchors',
-    'expectedVerdict', 'expectedErrorCode', 'expectedPoints', 'gate', 'judgeRubric',
+    'expectedVerdict', 'expectedErrorCode', 'expectedPoints', 'gate',
     'expertAnswer', 'negativeAnswer', 'usage', 'corpus', 'computeProfile'].forEach(k => {
     if (c[k] === undefined || c[k] === null || c[k] === '') bad(`${at} 缺字段 ${k}`);
   });
@@ -143,6 +143,22 @@ cases.forEach(({ line, c }) => {
     if (c.expectedErrorCode !== 'none') bad(`${at} supported 题 errorCode 应为 none`);
     if (gate.some(g => g.type === 'abstain_allowed')) bad(`${at} 非弃权题不应挂 abstain_allowed`);
     if (!Array.isArray(c.expectedPoints) || c.expectedPoints.length < 3) bad(`${at} expectedPoints 少于 3 条`);
+    // expectedPoints 口径：只是题库侧提示（提炼自 human/zh-CN），只作二级指标「要点覆盖率」的参照，判分以冻结语料页面为准；
+    // 但其中出现的小数/百分数/分数必须能在该论文的语料页面找到，避免把 human 里的改写数值当标准。
+    const epTexts = [];
+    paths.forEach(p => {
+      const dir = path.dirname(path.join(corpusBase, p.replace(/^wiki\//, '')));
+      if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (f.endsWith('.md')) epTexts.push(fs.readFileSync(path.join(dir, f), 'utf8'));
+    });
+    const epSource = epTexts.join('\n');
+    for (const pt of c.expectedPoints || []) {
+      for (const num of [...new Set(String(pt).match(/\d+\.\d+%?|\d+\/\d+|\d+%/g) || [])]) {
+        const raw = num.replace(/%$/, '');
+        if (!epSource.includes(num) && !epSource.includes(raw)) {
+          bad(`${at} expectedPoints 数值「${num}」在该论文语料页面找不到`);
+        }
+      }
+    }
 
     // section_present
     const sp = gate.find(g => g.type === 'section_present');
@@ -236,7 +252,6 @@ cases.forEach(({ line, c }) => {
     }
   }
 
-  if (!Array.isArray(c.judgeRubric) || c.judgeRubric.length < 1) bad(`${at} judgeRubric 为空`);
   const rev = c.corpus && c.corpus.revision;
   if (indexRevision && rev !== indexRevision) bad(`${at} corpus.revision 与索引不一致`);
 
@@ -248,6 +263,19 @@ cases.forEach(({ line, c }) => {
 });
 
 ['train', 'val', 'test'].forEach(u => { if (!usageCount[u]) bad(`usage 缺少 ${u}`); });
+// 按论文分组的 split 隔离：同一篇论文的题目只能出现在一个 split
+const splitByPaper = new Map();
+for (const c of cases) {
+  const paths = (c.retrievalAnchors && c.retrievalAnchors.paths) || [];
+  const slugs = [...new Set(paths.map(p => (String(p).match(/papers\/([^/]+)\//) || [])[1]).filter(Boolean))];
+  for (const s of slugs) {
+    if (!splitByPaper.has(s)) splitByPaper.set(s, new Map());
+    splitByPaper.get(s).set(c.usage, (splitByPaper.get(s).get(c.usage) || 0) + 1);
+  }
+}
+for (const [s, m] of splitByPaper) {
+  if (m.size > 1) bad(`论文 ${s} 跨 split 出现: ${[...m.keys()].join('/')}（应按论文连通分量划分）`);
+}
 const abstainRatio = abstainCount / cases.length;
 if (abstainRatio < 0.10 || abstainRatio > 0.15) bad(`弃权比例 ${abstainRatio.toFixed(3)} 不在 [0.10, 0.15]`);
 

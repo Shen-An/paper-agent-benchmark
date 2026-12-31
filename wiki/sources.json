@@ -3,7 +3,7 @@
     "corpusId": "transferattack-wiki",
     "adapterType": "okf-git",
     "repository": "https://github.com/vjp2964ztn-cyber/transferattack-wiki.git",
-    "gitSha": "706a2d470bbd97b020012b603d1b82994de0d2ca",
+    "gitSha": "d34620c9b4553320dbc8cdff7209536d16b19d33",
     "checkoutPath": "wiki/transferattack-wiki",
     "contentRoot": "wiki"
   }

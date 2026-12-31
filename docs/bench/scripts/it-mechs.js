@@ -180,6 +180,64 @@ const PAPERS = {
       ['把预热得到的动量方向投影成初始扰动作为首步方向先验，后续更新独立', ['动量方向当初始扰动', '首步方向先验', '投影初始化']],
     ],
   },
+  'fpr-forward-propagation-refinement': {
+    year: 2025, direction: 'model-related',
+    abbr: 'FPR', titles: ['Improving Adversarial Transferability on Vision Transformers via Forward Propagation Refinement'], arxiv: '2503.15404',
+    mechs: [
+      ['在指定 transformer 块的注意力图上逐元素乘一个随机多样性矩阵后再做 softmax，只改前向的注意力计算', ['注意力图乘多样性矩阵', '注意力 logits 乘随机矩阵', '前向注意力图扰动']],
+      ['对全部注意力与前馈块的输出 token 嵌入做时间维动量累积，把上一步的嵌入按衰减与尺度因子混入当前步', ['token 嵌入动量累积', '输出嵌入跨步平滑', '嵌入时间维动量']],
+      ['两者只精修代理模型的前向中间量，损失、步长与符号更新沿用标准动量迭代', ['前向精修不改反向', '只改前向中间量', '沿用动量更新']],
+    ],
+  },
+  'harnessing-computation-redundancy-vits': {
+    year: 2025, direction: 'model-related',
+    abbr: 'REINFORCE', titles: ['Harnessing the Computation Redundancy in ViTs to Boost Adversarial Transferability'], arxiv: '2504.10804',
+    mechs: [
+      ['在代理视觉 transformer 内部把注意力权重随机稀疏化、置换注意力头，并混入干净样本 token 或给前馈层加随机 dropout 子网，把架构冗余当作攻击面', ['注意力稀疏化', '注意力头置换', '干净 token 与随机子网']],
+      ['用策略梯度在线为每一层选择施加哪些冗余操作，以最大化期望对抗损失来更新逐层采样矩阵', ['在线策略选择逐层操作', '策略梯度学采样矩阵', '按层选冗余操作']],
+      ['外层仍是标准符号梯度更新与投影，目标函数不变，只改代理内部的前向计算', ['外层更新规则不变', '只改代理内部计算', '目标函数不变']],
+    ],
+  },
+  'breaking-rigidity-in-adversarial-patch-attacks': {
+    year: 2026, direction: 'advanced-objective',
+    abbr: 'SmuDPatch', titles: ['Breaking Rigidity in Adversarial Patch Attacks'],
+    mechs: [
+      ['把补丁支撑从固定方形或圆形换成可变形平滑轮廓：用等角锚点的径向向量和向心样条生成闭合轮廓，再按固定面积归一化', ['可变形平滑补丁轮廓', '径向向量加样条轮廓', '面积归一化轮廓补丁']],
+      ['用进化搜索优化轮廓形状，再固定形状对补丁纹理做梯度优化，目标是对随机仿射与多代理模型取期望的有目标交叉熵', ['进化搜索形状再优化纹理', '形状与纹理两阶段', '随机仿射期望目标']],
+    ],
+  },
+  'frame-the-adversary-structure-aware-attack-methodology': {
+    year: 2026, direction: 'advanced-objective',
+    abbr: 'DGF-PGD', titles: ['Frame the adversary: a structure-aware attack methodology'], arxiv: '2609.31128',
+    mechs: [
+      ['把扰动约束从 ℓp 球换成由过完备离散 Gabor 帧几何定义的加权椭球，用帧的平均相干性构造权重矩阵', ['加权 Gabor 帧椭球约束', '用帧几何定义扰动范数', '空频局部化的椭球扰动集']],
+      ['在该度量下取最速上升方向并做椭球投影，投影中的拉格朗日乘子用二分求解，按等体积匹配扰动预算', ['椭球度量下投影梯度上升', '二分求投影乘子', '等体积匹配扰动预算']],
+    ],
+  },
+  'lamp-universal-adversarial-perturbations-multi-image': {
+    year: 2026, direction: 'advanced-objective',
+    abbr: 'LAMP', titles: ['LAMP: Learning Universal Adversarial Perturbations for Multi-Image Tasks via Pre-trained Models'], arxiv: '2601.21220',
+    mechs: [
+      ['在冻结的多模态大模型上联合优化多个通用扰动，损失由语言建模、隐状态余弦、注意力分布 Hausdorff 距离、跨图传染与索引注意力抑制五项加权组成', ['多模态五项损失学通用扰动', '冻结大模型上学通用扰动', '语言建模加隐状态加注意力联合损失']],
+      ['用传染项抬高干净 token 对扰动图像 token 的注意力，让少量受扰图影响未受扰图；同时压低图像 token 对位置索引 token 的注意力', ['跨图注意力传染', '抑制位置索引注意力', '让扰动图影响干净图']],
+    ],
+  },
+  'sadca-semantic-augmented-dynamic-contrastive-attack': {
+    year: 2026, direction: 'advanced-objective',
+    abbr: 'SADCA', titles: ['Towards Highly Transferable Vision-Language Attack via Semantic-Augmented Dynamic Contrastive Interaction'], arxiv: '2603.04839',
+    mechs: [
+      ['用配对的图文正样本与随机不配对的负样本构造对比损失，同时在图像端和文本端拉开与负样本的余弦相似度', ['图文对比损失', '正负样本对比交互', '拉开负样本文图相似度']],
+      ['交替更新对抗图像与对抗文本，每轮用当前对抗文本与对抗图像重算对比损失，并叠加随机裁剪、旋转、翻转与文本拼接等语义增强视图', ['图文交替动态更新', '循环内语义增强视图', '对抗文本与图像交替优化']],
+    ],
+  },
+  'learning-with-bilevel-minimax-optimization': {
+    year: 2026, direction: 'gradient-based',
+    abbr: 'BMAT', titles: ['Learning with Bilevel-Minimax Optimization for Efficient and Reliable Transfer Attacks'], arxiv: '2608.11815',
+    mechs: [
+      ['把迁移攻击写成双层极小极大问题：外层学初始扰动，内层同时更新扰动与代理模型的软权重做局部适配，再用隐函数定理近似超梯度', ['双层极小极大重述', '内层软权重适配代理', '隐函数超梯度近似']],
+      ['外层学到的初始扰动作为种子热启动后续标准符号梯度迭代，内层软权重每步从预训练权重恢复、不跨批累积', ['学初始扰动热启动', '代理软权重每步恢复', '种子初始化加标准迭代']],
+    ],
+  },
 };
 
 function forbiddenOf(slug) {

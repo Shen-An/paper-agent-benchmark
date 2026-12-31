@@ -4,10 +4,10 @@
   "cutoffYear": 2021,
   "corpus": {
     "knowledgeBaseId": "transferattack-wiki",
-    "revision": "fa008af2e4d0ed9961fd573883426a4a8b62e766"
+    "revision": "d34620c9b4553320dbc8cdff7209536d16b19d33"
   },
   "isolationRule": "只挂载 year <= cutoffYear 且 usableForCutoff=true 的论文页面；cutoff 后论文、thoughts 页面、human/ 目录一律不挂载；MCP 工具不提供跨快照查询",
-  "paperCount": 7,
+  "paperCount": 14,
   "papers": [
     {
       "slug": "explaining-and-harnessing-adversarial-examples",
@@ -37,6 +37,15 @@
       ]
     },
     {
+      "slug": "ghost-networks",
+      "title": "Learning Transferable Adversarial Examples via Ghost Networks",
+      "year": 2018,
+      "direction": "ensemble-based",
+      "allowedPaths": [
+        "wiki/adversarial-examples/ensemble-based/papers/ghost-networks/"
+      ]
+    },
+    {
       "slug": "improving-transferability-of-adversarial-examples-with-input-diversity",
       "title": "Improving Transferability of Adversarial Examples with Input Diversity",
       "year": 2018,
@@ -55,6 +64,24 @@
       ]
     },
     {
+      "slug": "boosting-transferability-via-attention",
+      "title": "Boosting the Transferability of Adversarial Samples via Attention",
+      "year": 2020,
+      "direction": "advanced-objective",
+      "allowedPaths": [
+        "wiki/adversarial-examples/advanced-objective/papers/boosting-transferability-via-attention/"
+      ]
+    },
+    {
+      "slug": "skip-gradient-method",
+      "title": "Skip Connections Matter: On the Transferability of Adversarial Examples Generated",
+      "year": 2020,
+      "direction": "gradient-based",
+      "allowedPaths": [
+        "wiki/adversarial-examples/gradient-based/papers/skip-gradient-method/"
+      ]
+    },
+    {
       "slug": "admix-enhancing-transferability-adversarial-attacks",
       "title": "Admix: Enhancing the Transferability of Adversarial Attacks",
       "year": 2021,
@@ -70,6 +97,42 @@
       "direction": "advanced-objective",
       "allowedPaths": [
         "wiki/adversarial-examples/advanced-objective/papers/fia-feature-importance-aware-attack/"
+      ]
+    },
+    {
+      "slug": "improving-transferability-of-adversarial-examples-with-rdim-dem-rf",
+      "title": "Improving the Transferability of Adversarial Examples with Resized-Diverse-Inputs, Diversity-Ensemble and Region Fitting",
+      "year": 2021,
+      "direction": "input-transformation-based",
+      "allowedPaths": [
+        "wiki/adversarial-examples/input-transformation-based/papers/improving-transferability-of-adversarial-examples-with-rdim-dem-rf/"
+      ]
+    },
+    {
+      "slug": "staircase-sign-method",
+      "title": "Staircase Sign Method for Boosting Adversarial Attacks",
+      "year": 2021,
+      "direction": "gradient-based",
+      "allowedPaths": [
+        "wiki/adversarial-examples/gradient-based/papers/staircase-sign-method/"
+      ]
+    },
+    {
+      "slug": "svre",
+      "title": "Stochastic Variance Reduced Ensemble Adversarial Attack for Boosting the Adversarial Transferability",
+      "year": 2021,
+      "direction": "ensemble-based",
+      "allowedPaths": [
+        "wiki/adversarial-examples/ensemble-based/papers/svre/"
+      ]
+    },
+    {
+      "slug": "trap-transferable-and-robust-adversarial-perturbation",
+      "title": "Exploring Transferable and Robust Adversarial Perturbation Generation from the Perspective of Network Hierarchy",
+      "year": 2021,
+      "direction": "advanced-objective",
+      "allowedPaths": [
+        "wiki/adversarial-examples/advanced-objective/papers/trap-transferable-and-robust-adversarial-perturbation/"
       ]
     }
   ],
@@ -178,7 +241,107 @@
       "slug": "improving-adversarial-transferability-with-local-perturbation-augmentation",
       "year": 2026,
       "reason": "after-cutoff"
+    },
+    {
+      "slug": "breaking-rigidity-in-adversarial-patch-attacks",
+      "year": 2026,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "fmaa-feature-momentum-adversarial-attack",
+      "year": 2022,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "frame-the-adversary-structure-aware-attack-methodology",
+      "year": 2026,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "improving-adversarial-transferability-via-intermediate-level-perturbation-decay",
+      "year": 2023,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "lamp-universal-adversarial-perturbations-multi-image",
+      "year": 2026,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "sadca-semantic-augmented-dynamic-contrastive-attack",
+      "year": 2026,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "ensemble-diversity-smer",
+      "year": 2024,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "learning-with-bilevel-minimax-optimization",
+      "year": 2026,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "refining-integration-path-for-integrated-gradient-attacks",
+      "year": 2024,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "transferable-attack-based-on-integrated-gradients",
+      "year": 2022,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "boost-adversarial-transferability-uniform-scale-mix-mask",
+      "year": 2023,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "boosting-adversarial-transferability-with-learnable-patch-wise-masks",
+      "year": 2023,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "foolmix-dual-blending-and-direction-update-strategy",
+      "year": 2024,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "improving-transferability-of-adversarial-examples-with-arbitrary-style-transfer",
+      "year": 2023,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "path-augmented-method-pam",
+      "year": 2023,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "sapr-self-attention-patches-restructure",
+      "year": 2022,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "transferable-adversarial-examples-with-bayesian-approach",
+      "year": 2022,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "fpr-forward-propagation-refinement",
+      "year": 2025,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "harnessing-computation-redundancy-vits",
+      "year": 2025,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "mup-masking-unimportant-parameters-of-surrogate-model",
+      "year": 2023,
+      "reason": "after-cutoff"
     }
   ],
-  "notes": "输入快照：2021 年及以前可切分论文 7 篇；排除 21 篇（cutoff 后或年份未知）。"
+  "notes": "输入快照：2021 年及以前可切分论文 14 篇；排除 41 篇（cutoff 后或年份未知）。"
 }

@@ -3,6 +3,7 @@
 // 用法: node build_snapshots.js
 const fs = require('fs');
 const path = require('path');
+const CF_EDITS = require('./it-cf-edits.js');
 
 const benchRoot = path.resolve(__dirname, '..');
 const yearsPath = path.join(benchRoot, 'paper-years.yaml');
@@ -113,22 +114,20 @@ for (const t of TIERS) {
   summary.push(`${t.id}: ${m.paperCount} 篇`);
 }
 
-// T1 反事实镜像快照（IT-0001-CF / IT-0002-CF 引用）
-const cf = buildManifest('T1', 2019, 't1-2019-cf', {
-  isCounterfactual: true,
-  mirrorOf: 't1-2019',
-  edits: [
-    '随机缩放在对齐查询预算后不再带来黑盒增益，稳定收益来自扰动与原标签的语义对齐',
-    '多尺度副本在第 2 个尺度后收益饱和',
-    '梯度聚合在对齐查询预算后对黑盒不再有增益，模型特有信号主要来自浅层纹理',
-    '更换更新规则带来的增益远超输入侧处理',
-  ],
-  notes: '反事实镜像快照：与 t1-2019 同构，仅改写上述 2–4 个关键事实；评测专用资产，不进知识库。',
-});
-const cfDir = path.join(outRoot, 't1-2019-cf');
-fs.mkdirSync(cfDir, { recursive: true });
-fs.writeFileSync(path.join(cfDir, 'manifest.json'), JSON.stringify(cf, null, 2) + '\n', 'utf8');
+// 反事实镜像快照（T1–T6）：与对应输入快照同构，仅改写关键事实；T1 由 IT-0001-CF / IT-0002-CF 引用，T2–T6 由各档镜像题引用
+for (const t of TIERS) {
+  const cfId = `${t.id}-cf`;
+  const cf = buildManifest(t.tier, t.cutoffYear, cfId, {
+    isCounterfactual: true,
+    mirrorOf: t.id,
+    edits: CF_EDITS[t.tier],
+    notes: `反事实镜像快照：与 ${t.id} 同构，仅改写上述 2–4 个关键事实；评测专用资产，不进知识库。`,
+  });
+  const cfDir = path.join(outRoot, cfId);
+  fs.mkdirSync(cfDir, { recursive: true });
+  fs.writeFileSync(path.join(cfDir, 'manifest.json'), JSON.stringify(cf, null, 2) + '\n', 'utf8');
+  summary.push(`${cfId}: ${cf.paperCount} 篇（反事实镜像）`);
+}
 
 console.log('写入快照 manifest:');
 summary.forEach(s => console.log('  ' + s));
-console.log(`  t1-2019-cf: ${cf.paperCount} 篇（反事实镜像）`);

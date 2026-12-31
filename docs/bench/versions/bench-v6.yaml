@@ -1,0 +1,35 @@
+# bench 冻结版本记录 —— 发布后不得修改本文件；扩库或改用例只能新建版本
+benchVersion: v6
+corpusRevision: d34620c9b4553320dbc8cdff7209536d16b19d33
+frozen: true
+frozenAt: "2026-12-30"
+note: "扩题：C 91 / W 71 / I 57 / I-T 34（T5 5 题、T6 6 题、T2–T6 反事实镜像 5 对），新增 7 篇目标论文机制库"
+previousVersion: v5
+fileCount: 26
+digests:
+  cases/C-active.jsonl: accaaac691777bfa511ad9cdc424d097ce791b22731048f50503cac1370f7fd2
+  cases/C.jsonl: 37928bda3f55d1a5905b159d2f99e92a27235d5f8e0b634cc407373565f4a1ed
+  cases/I.jsonl: d494b6559a17d3839d695c8fbfacec057ae692e8eb3c3405ed93743307c1fcae
+  cases/W-active.jsonl: 091e42412d3bf521e9fbb479197bd69a9fe03a33f0a045d16ee10f4b2b581a2c
+  cases/W.jsonl: b69a6367c3d0890f22586c5d56fa184e2bbeeb803479b495af0caf5c2c13f6ef
+  it-cases-t1.jsonl: 81d5a831357ef9976418848fe0e4c34264ee098a8f3ccae0f064a89294af9549
+  it-cases-t2-t6.jsonl: faf5710991b266479934b27b3bfb861ded898139bcf5e7aba0b2fb95aa29aa1e
+  manifests/C-active.yaml: 0c8525447e3347f1e7b78a893e44790fc4a1457c6f106f53aeab20535df1d8cc
+  manifests/C.yaml: 73b4485c0a84b4a913593101546f7bc2588789c8776e9e523a107182aeb038dd
+  manifests/I.yaml: e8de0054256294a882e8f952235d13b20ca8138db049adf4560e1dbcd3811f6b
+  manifests/W-active.yaml: b9ae5211faa868fdb7ad61ede7ae23e203e0b98f662e1806e93fc7c55d2125c8
+  manifests/W.yaml: ecadea17472fa7712a95024b80212c06f99a5a89810e8c348f5f55c536162d84
+  paper-index.yaml: f5e29f609fa08950e42449681f3b94c3ec9e4e25ffdc7a2a0185afbf72604ac3
+  paper-years.yaml: 0b025bb72e30690fccf591951d2b04f8b68820651839fe683d8101412a31aade
+  snapshots/t1-2019-cf/manifest.json: d1083fe3a697008d6d7d826c7050e90ab5b77fb899ee949138705a0d4cba451e
+  snapshots/t1-2019/manifest.json: 582610cbe601437648e64e2987b514d1d3a5b56158b98643ac5de45a16ed4443
+  snapshots/t2-2021-cf/manifest.json: f15e9692e37fd7110d291e38bb7bb89cc058b28d36334ffe3014a5017cf96548
+  snapshots/t2-2021/manifest.json: 8b19dd370d8cf6a9621b9c23e265a9ee95f37b5e88c8e84bd1d8606bc55dcab7
+  snapshots/t3-2022-cf/manifest.json: 25e8551cf52e0ba8ded3627ee61a3f4e9066d7f7fb5b1e93e1f37cd1cbd1b119
+  snapshots/t3-2022/manifest.json: 55e3cdf6b0102f258d1be3578d7f054776f9eefc7014e2ea4302da22405ac844
+  snapshots/t4-2023-cf/manifest.json: 28009f4ae845c61a98148e0bfeabec24b8e3c2a9ec6829d15975bc03d3c67607
+  snapshots/t4-2023/manifest.json: 36d5eeb5b67e7af5192a8132c9092a1987f6f8b6f5b3280fe9f28b3770e9aca2
+  snapshots/t5-2024-cf/manifest.json: c360e30f2cc31b13425466003d5402ec4b7d97bbc971d62f2dd1d0149626a409
+  snapshots/t5-2024/manifest.json: fea6d4038fbcaae0cc76ca48a0c984b060acfeef6406ad78f90202619988aef8
+  snapshots/t6-2025-cf/manifest.json: 46977d0cf66c138f52f14e681023002bb1f2787bab4426d3950f33fbd03cd864
+  snapshots/t6-2025/manifest.json: 42db9fc6f140bcc82b2f633d7946c42f627ea3041d889f9fce6b2123b0519f9a

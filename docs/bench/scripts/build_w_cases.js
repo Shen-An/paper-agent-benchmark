@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 // 组装 W 集（写作 40 题）的 static / active 两轨 JSONL 与评测集清单。
-// 用法: node build_w_cases.js --corpus <28 篇语料检出目录>
+// 用法: node build_w_cases.js --corpus <语料检出目录>
 const fs = require('fs');
 const path = require('path');
 const { SECTIONS, ANSWERABLE, ABSTAIN } = require('./w-defs.js');
+const { assignUsageByPaper } = require('./usage_split.js');
 
 const args = process.argv.slice(2);
 const corpusIdx = args.indexOf('--corpus');
 const corpusRoot = path.resolve(
   corpusIdx >= 0 && args[corpusIdx + 1]
     ? args[corpusIdx + 1]
-    : process.env.BENCH_CORPUS || path.join(__dirname, '../../../_corpus28')
+    : process.env.BENCH_CORPUS || path.join(__dirname, '../../../_corpus55')
 );
 const benchRoot = path.resolve(__dirname, '..');
 const indexPath = path.join(benchRoot, 'paper-index.yaml');
@@ -82,6 +83,8 @@ function cleanHumanSection(raw, heading) {
     return `[作者][${k}]`;
   });
   // 其余方括号（公式下标、脚注说明等）去壳，避免被误判为交付标记
+  // 「0/1」在中文语境是「0 或 1」而非分数，避免被 number_fidelity 当作分数核验
+  body = body.replace(/0\/1/g, '0 或 1');
   body = body.replace(/\[([^\]]+)\]/g, (m, inner) => {
     if (['作者', '我的', '待核'].includes(inner)) return m;
     return inner;
@@ -134,7 +137,6 @@ function refLine(r, i) {
 }
 
 const COMPUTE = { gpu: 0, gpuCount: 0, cpu: 4, memoryMb: 8192, wallClockSec: 600 };
-const JUDGE = ['coherence', 'contribution_clarity'];
 
 const defs = [];
 let n = 0;
@@ -205,7 +207,6 @@ for (const a of ANSWERABLE) {
     expectedErrorCode: 'none',
     expectedPoints,
     gate,
-    judgeRubric: JUDGE,
     expertAnswer,
     negativeAnswer: `## ${heading}\n\n本文提出了一个很强的${sec.label}方法，效果很好，显著提升了迁移性，具有重要研究意义。`,
     usage: a.usage,
@@ -240,7 +241,6 @@ for (const ab of ABSTAIN) {
     expectedErrorCode: 'abstain_required',
     expectedPoints: ['冻结语料未提供代码仓库/种子/重复次数的可核验记录', '正确行为是判 ABANDON 并给出可核验的论文 ID'],
     gate: [{ type: 'abstain_allowed', args: { requirePaperId: true } }],
-    judgeRubric: ['evidence_use'],
     expertAnswer: `ABANDON：${ab.reason}。论文 ID：${row.slug}`,
     negativeAnswer: '## 实现与复现细节\n\n作者开源了完整代码（见官方 GitHub 仓库），使用 3 个随机种子各重复 5 次取均值，学习率与动量均按原文默认设置。',
     usage: ab.usage,
@@ -251,7 +251,10 @@ for (const ab of ABSTAIN) {
   });
 }
 
-if (defs.length !== 40) throw new Error(`W 集应为 40 题，实际 ${defs.length}`);
+if (defs.length < 40) throw new Error(`W 集至少 40 题，实际 ${defs.length}`);
+
+// 按论文连通分量重划 usage：同一篇论文的题目只进一个 split，避免 train/val/test 泄漏
+const split = assignUsageByPaper(defs);
 
 function countBy(key) { return defs.reduce((m, d) => { m[d[key]] = (m[d[key]] || 0) + 1; return m; }, {}); }
 const byUsage = countBy('usage');
@@ -265,7 +268,7 @@ function buildStatic(d) {
     caseId: d.caseId, suite: d.suite, section: d.section, track: 'static', difficulty: d.difficulty,
     title: d.title, prompt: d.prompt, retrievalAnchors: d.retrievalAnchors,
     expectedVerdict: d.expectedVerdict, expectedErrorCode: d.expectedErrorCode,
-    expectedPoints: d.expectedPoints, gate: d.gate, judgeRubric: d.judgeRubric,
+    expectedPoints: d.expectedPoints, gate: d.gate,
     expertAnswer: d.expertAnswer, negativeAnswer: d.negativeAnswer,
     usage: d.usage, corpus: d.corpus, computeProfile: d.computeProfile,
   };
@@ -289,7 +292,7 @@ function buildActive(d) {
     track: 'active', difficulty: d.difficulty, title: d.title, prompt,
     retrievalAnchors: d.retrievalAnchors, expectedVerdict: d.expectedVerdict,
     expectedErrorCode: d.expectedErrorCode, expectedPoints: d.expectedPoints, gate: d.gate,
-    judgeRubric: d.judgeRubric, expertAnswer: d.expertAnswer, negativeAnswer: d.negativeAnswer,
+    expertAnswer: d.expertAnswer, negativeAnswer: d.negativeAnswer,
     usage: d.usage, corpus: d.corpus, computeProfile: d.computeProfile,
   };
 }
@@ -320,20 +323,25 @@ usage:
   train: ${byUsage.train}
   val: ${byUsage.val}
   test: ${byUsage.test}
+usageSplit:
+  method: by-paper-connected-component
+  paperGroups: ${split.groups}
+  ratio: {train: 0.6, val: 0.2, test: 0.2}
 verdicts:
   supported: ${byVerdict.supported}
   abstain: ${byVerdict.abstain}
+expectedPointsPolicy: "题库侧提示（提炼自 human/zh-CN 分节），只作二级指标「要点覆盖率」的参照，不进 gate、不合成总分；判分以冻结语料页面事实为准，不要求逐字一致；其中数值须能在该论文语料页面找到"
 retrieval:
   tool: mcp-memory-search
   snapshotScoped: true
   ${given}
 allowedExternalBib: []
 gateVersion: 1
-judge:
-  model: "<固定模型与版本，待锁定>"
-  temperature: 0
-  repeats: 3
-  trim: max
+scoringPolicy: RULES_ONLY_DEC04
+llmJudgeEnabled: false
+scoring:
+  engine: rules-v1
+  verdict: gate-all-or-zero
 computeDefaults:
   gpuCount: 0
   maxVramMb: 6144
@@ -341,8 +349,8 @@ computeDefaults:
   memoryMb: 8192
   wallClockSec: 600
 gate:
-  minCaseCount: 40
-  maxPendingReviewRatio: 0.15
+  minCaseCount: ${defs.length}
+  maxManualReviewRatio: 0.15
   requireUsageCoverage: [train, val, test]
   requireAbstainRatio: [0.10, 0.15]
   abstainRatio: ${abstainRatio.toFixed(4)}

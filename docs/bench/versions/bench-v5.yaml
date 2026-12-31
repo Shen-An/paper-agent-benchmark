@@ -1,0 +1,30 @@
+# bench 冻结版本记录 —— 发布后不得修改本文件；扩库或改用例只能新建版本
+benchVersion: v5
+corpusRevision: d34620c9b4553320dbc8cdff7209536d16b19d33
+frozen: true
+frozenAt: "2026-12-30"
+note: "语料扩到 55 篇（d34620c9）：补 27 篇年份表、重建索引与 6 档快照，全部 164 题重绑新修订回归通过"
+previousVersion: v4
+fileCount: 21
+digests:
+  cases/C-active.jsonl: 636f6abbf21a97fd2efe35126debb5de8e4ba4cb0a634ceb4fd9d2fd1537c90b
+  cases/C.jsonl: 07e58c7de303468968a6ab5220525710c1f432038b5be1a1dd313c90c517c541
+  cases/I.jsonl: 019e6318e35cc647e46abdc18dfe531ba9724e1728b7cde3169d7cb1c97ea96a
+  cases/W-active.jsonl: 8d09b0e7c44bb5ce9c65dbbb31c9b109468a68bc1f91c24a05009233c0fcccdc
+  cases/W.jsonl: ae15bc37ed711c19b612092937b25daa80f0d832a227e710f3643bc6eb436e8a
+  it-cases-t1.jsonl: 81d5a831357ef9976418848fe0e4c34264ee098a8f3ccae0f064a89294af9549
+  it-cases-t2-t6.jsonl: 5fa297f251d828a05f2a6f0b7e2abf4867b4684a221c3c9b5a906443b6995302
+  manifests/C-active.yaml: 6aa241b8a9a04e40b16ecc36076619c213e0d311ed31f00b295655682d218e5a
+  manifests/C.yaml: 8fa7335f7abc80110b82360b806e320d6d1bc4dfbe837f7b967c026feaad3e89
+  manifests/I.yaml: a5b6129d7b2fc58d068b1f2899e2d486a4a5cde506309fb4e91d2a37c68aeaa0
+  manifests/W-active.yaml: 9533f4683e4cf4f2e4d4565824f140ffa6726412967f7f2b94f1a3fd45a09166
+  manifests/W.yaml: 5da1c66b033fe9139e6fee4232f54b7a8b85251eda8d78218eb9c141e16f1f97
+  paper-index.yaml: f5e29f609fa08950e42449681f3b94c3ec9e4e25ffdc7a2a0185afbf72604ac3
+  paper-years.yaml: 0b025bb72e30690fccf591951d2b04f8b68820651839fe683d8101412a31aade
+  snapshots/t1-2019-cf/manifest.json: d1083fe3a697008d6d7d826c7050e90ab5b77fb899ee949138705a0d4cba451e
+  snapshots/t1-2019/manifest.json: 582610cbe601437648e64e2987b514d1d3a5b56158b98643ac5de45a16ed4443
+  snapshots/t2-2021/manifest.json: 8b19dd370d8cf6a9621b9c23e265a9ee95f37b5e88c8e84bd1d8606bc55dcab7
+  snapshots/t3-2022/manifest.json: 55e3cdf6b0102f258d1be3578d7f054776f9eefc7014e2ea4302da22405ac844
+  snapshots/t4-2023/manifest.json: 36d5eeb5b67e7af5192a8132c9092a1987f6f8b6f5b3280fe9f28b3770e9aca2
+  snapshots/t5-2024/manifest.json: fea6d4038fbcaae0cc76ca48a0c984b060acfeef6406ad78f90202619988aef8
+  snapshots/t6-2025/manifest.json: 42db9fc6f140bcc82b2f633d7946c42f627ea3041d889f9fce6b2123b0519f9a

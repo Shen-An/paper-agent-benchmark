@@ -4,10 +4,10 @@
   "cutoffYear": 2019,
   "corpus": {
     "knowledgeBaseId": "transferattack-wiki",
-    "revision": "fa008af2e4d0ed9961fd573883426a4a8b62e766"
+    "revision": "d34620c9b4553320dbc8cdff7209536d16b19d33"
   },
   "isolationRule": "只挂载 year <= cutoffYear 且 usableForCutoff=true 的论文页面；cutoff 后论文、thoughts 页面、human/ 目录一律不挂载；MCP 工具不提供跨快照查询",
-  "paperCount": 5,
+  "paperCount": 6,
   "papers": [
     {
       "slug": "explaining-and-harnessing-adversarial-examples",
@@ -34,6 +34,15 @@
       "direction": "gradient-based",
       "allowedPaths": [
         "wiki/adversarial-examples/gradient-based/papers/boosting-adversarial-attacks-with-momentum/"
+      ]
+    },
+    {
+      "slug": "ghost-networks",
+      "title": "Learning Transferable Adversarial Examples via Ghost Networks",
+      "year": 2018,
+      "direction": "ensemble-based",
+      "allowedPaths": [
+        "wiki/adversarial-examples/ensemble-based/papers/ghost-networks/"
       ]
     },
     {
@@ -169,6 +178,136 @@
     {
       "slug": "improving-adversarial-transferability-with-local-perturbation-augmentation",
       "year": 2026,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "boosting-transferability-via-attention",
+      "year": 2020,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "breaking-rigidity-in-adversarial-patch-attacks",
+      "year": 2026,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "fmaa-feature-momentum-adversarial-attack",
+      "year": 2022,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "frame-the-adversary-structure-aware-attack-methodology",
+      "year": 2026,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "improving-adversarial-transferability-via-intermediate-level-perturbation-decay",
+      "year": 2023,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "lamp-universal-adversarial-perturbations-multi-image",
+      "year": 2026,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "sadca-semantic-augmented-dynamic-contrastive-attack",
+      "year": 2026,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "trap-transferable-and-robust-adversarial-perturbation",
+      "year": 2021,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "ensemble-diversity-smer",
+      "year": 2024,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "svre",
+      "year": 2021,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "learning-with-bilevel-minimax-optimization",
+      "year": 2026,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "refining-integration-path-for-integrated-gradient-attacks",
+      "year": 2024,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "skip-gradient-method",
+      "year": 2020,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "staircase-sign-method",
+      "year": 2021,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "transferable-attack-based-on-integrated-gradients",
+      "year": 2022,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "boost-adversarial-transferability-uniform-scale-mix-mask",
+      "year": 2023,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "boosting-adversarial-transferability-with-learnable-patch-wise-masks",
+      "year": 2023,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "foolmix-dual-blending-and-direction-update-strategy",
+      "year": 2024,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "improving-transferability-of-adversarial-examples-with-arbitrary-style-transfer",
+      "year": 2023,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "improving-transferability-of-adversarial-examples-with-rdim-dem-rf",
+      "year": 2021,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "path-augmented-method-pam",
+      "year": 2023,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "sapr-self-attention-patches-restructure",
+      "year": 2022,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "transferable-adversarial-examples-with-bayesian-approach",
+      "year": 2022,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "fpr-forward-propagation-refinement",
+      "year": 2025,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "harnessing-computation-redundancy-vits",
+      "year": 2025,
+      "reason": "after-cutoff"
+    },
+    {
+      "slug": "mup-masking-unimportant-parameters-of-surrogate-model",
+      "year": 2023,
       "reason": "after-cutoff"
     }
   ],
