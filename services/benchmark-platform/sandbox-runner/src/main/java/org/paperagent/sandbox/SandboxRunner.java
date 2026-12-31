@@ -64,7 +64,8 @@ public final class SandboxRunner {
     static final String BUNDLE_ATTRIBUTION_FILE = "bundle-attribution.json";
 
     private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9._-]{1,128}");
-    private static final Pattern CORPUS_REV = Pattern.compile("[A-Za-z0-9._-]{1,128}");
+    /** R2/I-T: 允许 corpusRev 指向 store 下的嵌套快照目录（如 <rev>/snapshots/t1-2019），仍禁止 ".."。 */
+    private static final Pattern CORPUS_REV = Pattern.compile("[A-Za-z0-9._-]{1,128}(/[A-Za-z0-9._-]{1,128}){0,4}");
     private static final Pattern MODEL_ID = Pattern.compile("[A-Za-z0-9._:-]{1,128}");
     private static final Pattern DSH_HOME_SUBDIR = Pattern.compile("[A-Za-z0-9._-]{1,128}");
     private static final Pattern SHA256_HEX = Pattern.compile("[0-9a-f]{64}");
@@ -427,7 +428,7 @@ public final class SandboxRunner {
         if (corpusRev == null || corpusRev.isBlank() || !CORPUS_REV.matcher(corpusRev).matches()
                 || corpusRev.equals(".") || corpusRev.equals("..") || corpusRev.contains("..")) {
             throw new SandboxValidationException(SandboxErrorCode.INVALID_CORPUS_REV,
-                    "corpusRev must match [A-Za-z0-9._-]{1,128} without '..', path separators or control characters");
+                    "corpusRev must match [A-Za-z0-9._-]{1,128}(/[A-Za-z0-9._-]{1,128}){0,4} without '..' or control characters");
         }
         Path store = Paths.get(config.corpusStoreDir()).toAbsolutePath().normalize();
         Path wikiReal;

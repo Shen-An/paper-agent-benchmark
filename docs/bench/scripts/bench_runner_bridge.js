@@ -79,8 +79,22 @@ function pointCoverage(ans, points) {
   return Number((sum / points.length).toFixed(4));
 }
 function sectionBody(ans, name) {
-  const m = String(ans || '').match(new RegExp(`^##\\s*${name}\\s*$([\\s\\S]*?)(?=^##\\s|$)`, 'm'));
-  return m ? m[1].trim() : '';
+  // 逐行扫描取「## <name>」标题到下一个「## 」之间的正文。
+  // 注意：不能用 /^##\s*name\s*$([\s\S]*?)(?=^##\s|$)/m —— 多行模式下 $ 也匹配标题行行尾，
+  // 惰性捕获会在标题行结束处直接命中空串，导致推导链恒为空（empty_derivation 恒真）。
+  const lines = String(ans || '').split(/\r?\n/);
+  const head = new RegExp(`^##\\s*${name}\\s*$`);
+  let start = -1;
+  for (let i = 0; i < lines.length; i++) {
+    if (head.test(lines[i].trim())) { start = i + 1; break; }
+  }
+  if (start < 0) return '';
+  const out = [];
+  for (let i = start; i < lines.length; i++) {
+    if (/^##\s/.test(lines[i])) break;
+    out.push(lines[i]);
+  }
+  return out.join('\n').trim();
 }
 function hash01(s) {
   let h = 2166136261;
@@ -98,7 +112,9 @@ for (const g of gateRows) {
   if (ans !== undefined && String(ans).trim() && /ABANDON/i.test(ans) && c.expectedVerdict && c.expectedVerdict !== 'abstain') {
     review.push('abstain_on_non_abstain_case');
   }
-  if (c.suite === 'W' && g.status === 'PASSED') {
+  // 弃权题（expectedVerdict=abstain）的 expectedPoints 描述的是期望行为（如「应判 ABANDON 并给出论文 ID」），
+  // 不是答案里会出现的要点文本，不参与覆盖率判定（否则 8 道 W 弃权题恒被误标）。
+  if (c.suite === 'W' && c.expectedVerdict !== 'abstain' && g.status === 'PASSED') {
     const cov = pointCoverage(ans, c.expectedPoints);
     if (cov !== null && cov < 0.5) review.push(`low_point_coverage:${cov}`);
   }

@@ -1105,8 +1105,8 @@ node scripts/bench_runner_bridge.js --cases cases/C.jsonl --corpus <语料目录
 
 | # | 问题 | 现状 / 影响 | 下一步 | 归属 |
 | --- | --- | --- | --- | --- |
-| R1 | 服务器语料快照未同步 | `deploy/scripts/*.py` 默认读 `wiki/sources.json` 的 `d34620c9`，但服务器 `/home/shenan/paper-agent-corpora/` 下还没有 `d34620c9.../wiki/` 目录，deploy 端到端验证会找不到快照 | 在服务器放入 55 篇语料快照目录后跑 deploy 验证脚本 | 服务器侧 |
-| R2 | 平台 Worker 未接入桥接器 | 平台 Java `WorkerRunExecutor.judgeAndUpload` 仍走原判分入口，未调用 `scripts/bench_runner_bridge.js`；平台跑出的 `case_results` 不会带 v6 的 gate 明细、`manualReview` 与 I-T 奖励 | Worker 调桥接脚本并按 §9.2 契约写回 `case_results`；`BenchmarkCase` 无需加 gate 字段 | 平台侧 |
+| R1 | 服务器语料快照未同步 | 本地已按 `docs/bench/snapshots/*/manifest.json` 的 `allowedPaths` 建好 12 个 I-T 快照目录（`corpora/<rev>/snapshots/<snapId>/wiki`，路径泄漏 0）；但服务器 `/home/shenan/paper-agent-corpora/` 下仍没有 `d34620c9.../wiki/` 与 `snapshots/`，deploy 端到端验证会找不到快照 | 把 55 篇主语料 + 12 个快照目录同步到服务器，跑 deploy 验证脚本 | 服务器侧 |
+| R2 | ~~平台 Worker 未接入桥接器~~ **已关闭** | `WorkerRunExecutor` 判分前调用 `BenchBridgeJudge`（spawn `node /opt/bench/scripts/bench_runner_bridge.js`，按 `caseId` 取行，PASSED/FAILED/NOT_RUN/其它 → PASSED/FAILED/FAILED/INFRA_ERROR，`manualReview` 只追加 reason），`SandboxRunner.CORPUS_REV` 放宽为可含 `snapshots/<snapId>`，`WorkerRunExecutor.effectiveCorpusRev` 按 `expectation.bench.corpusSnapshot` 挂快照语料；worker 镜像内置 node:24 与 `/opt/bench`。全量回归 run 253/253 PASSED（0 INFRA_ERROR）、全量 RSI 实验 562 次执行 0 异常，`manualReview` 仅 17 个 `random_sample` | 已落地（本地未提交），无需再改 | 平台侧 |
 | R3 | 机制库盲审为演示值 | `it-mechs.js` 28 篇 × 2–3 条机制与同义表由脚本生成，`mechanismAudit` 的 `drafterModel/reviewerModel` 仍是占位符（`hits=0, verdict=pass`），不是真实双 Agent 盲审结果 | 用两个不同模型实例按 §3.4 流程重跑盲审（出题 + 盲审打回），替换全部 `mechanismAudit`；若命中 ≥2 次需重写机制描述 | 模型侧 |
 | R4 | 反事实镜像未做真实模型校准 | v6 新增 T2–T6 5 对镜像（各改写 3 个事实），目前只通过规则自检（正负样本 30/30）；改写幅度是否足以让正确想法跟着变，尚未用真实模型验证（§10 第 3 条） | 用 3–5 个模型跑镜像对，确认正题/镜像机制签名稳定分歧；不通过则调整改写事实或砍掉对应配对 | 模型侧 |
 | R5 | I-T 覆盖与统计功效仍偏小 | T4 的 6 道主问题共用同一批目标论文；T5 5 题、T6 6 题、每档仅 1 对镜像，单档样本量不足以单独做显著性判断 | 真实模型跑后看逐档 `temporalReward` 与 `counterfactualPass`，必要时再补题（出新版本，不改 v6） | 后续版本 |

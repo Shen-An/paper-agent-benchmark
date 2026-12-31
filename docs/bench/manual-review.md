@@ -9,8 +9,8 @@
 | 触发 | 判定条件 | 标记 |
 | --- | --- | --- |
 | gate 边界（弃权） | 非弃权题（`expectedVerdict != abstain`）却输出 `ABANDON` 且给了可核验论文 ID | `abstain_on_non_abstain_case` |
-| W 要点覆盖偏低 | `PASSED` 但 `expectedPoints` 5-gram 覆盖率 < 0.5 | `low_point_coverage:<值>` |
-| I-T 推导链空壳 | `PASSED` 但「## 推导链」正文 < 20 字 | `empty_derivation` |
+| W 要点覆盖偏低 | 非弃权题（`expectedVerdict != abstain`）`PASSED` 但 `expectedPoints` 5-gram 覆盖率 < 0.5 | `low_point_coverage:<值>` |
+| I-T 推导链空壳 | `PASSED` 但「## 推导链」标题到下一个 `## ` 标题之间的正文 < 20 字 | `empty_derivation` |
 | 随机抽样 | 每轮按 caseId 哈希抽 5%（`--sample-rate` 可调） | `random_sample` |
 
 另有两种人工指定情形（不进自动标记，由评审人自行加抽）：

@@ -15,7 +15,8 @@ Thumbs.db
 .dsh-meow
 .aws
 .specify
-docs
+docs/*
+!docs/bench
 specs
 openspec
 vendor
