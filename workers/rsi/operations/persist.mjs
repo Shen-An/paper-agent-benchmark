@@ -106,8 +106,10 @@ export async function resolveVersions(context, _input = {}) {
     try {
       const calls = await facts.list('calls');
       if (Array.isArray(calls)) {
-        for (const rec of calls) {
-          if (!rec || typeof rec !== 'object') continue;
+        const sortedCalls = calls
+          .filter((rec) => rec && typeof rec === 'object')
+          .sort((a, b) => String(a.startedAt || '').localeCompare(String(b.startedAt || '')));
+        for (const rec of sortedCalls) {
           if ((rec.bindingId || rec.binding) !== 'proposer') continue;
           if (rec.status !== 'succeeded') continue;
           proposeCallId = String(rec.callId || rec.id || '');
@@ -173,6 +175,7 @@ export async function resolveVersions(context, _input = {}) {
           let changes = [];
           let sawChanges = false;
           for (const rec of memoryRuns) {
+            if (!TERMINAL_EVOLUTION_STATUSES.has(rec.status)) continue;
             if (Array.isArray(rec.changes)) {
               sawChanges = true;
               changes = changes.concat(rec.changes);

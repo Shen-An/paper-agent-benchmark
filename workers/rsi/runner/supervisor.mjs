@@ -53,9 +53,12 @@ export function createSupervisor(options = {}, deps = {}) {
   let running = false;
   let loopPromise = null;
 
-  function writeState() {
-    const payload = { activeExperimentIds: [...active.keys()], updatedAt: new Date().toISOString() };
-    fs.writeFileSync(stateFile, JSON.stringify(payload, null, 2), 'utf8');
+  function writeState(idsOverride) {
+    const ids = idsOverride ? [...idsOverride] : [...active.keys()];
+    const payload = { activeExperimentIds: ids, updatedAt: new Date().toISOString() };
+    const tmp = stateFile + '.tmp-' + process.pid + '-' + Date.now();
+    fs.writeFileSync(tmp, JSON.stringify(payload, null, 2), 'utf8');
+    fs.renameSync(tmp, stateFile);
   }
 
   function readState() {
@@ -70,6 +73,7 @@ export function createSupervisor(options = {}, deps = {}) {
 
   async function cancelRestartOrphans() {
     const state = readState();
+    const remaining = new Set(active.keys());
     for (const id of state.activeExperimentIds) {
       if (active.has(id)) continue;
       const expClient = createPlatformClient({ platformBaseUrl, tokenProvider: () => tokenFor(id) });
@@ -78,10 +82,16 @@ export function createSupervisor(options = {}, deps = {}) {
         await expClient.transitionStatus(id, { targetStatus: 'CANCELLED', reason: 'RSI_RUNNER_RESTART_NO_RESUME' });
         logger('info', 'rsi-runner restart cancelled orphan experiment', { experimentId: id });
       } catch (err) {
-        logger('warn', 'rsi-runner restart cancel failed', { experimentId: id, error: sanitizeErrorText(err?.message || err) });
+        const code = err?.code || '';
+        if (code === 'INVALID_RSI_TRANSITION' || code === 'RSI_EXPERIMENT_NOT_FOUND') {
+          logger('info', 'rsi-runner restart orphan already terminal/absent', { experimentId: id, code });
+        } else {
+          remaining.add(id);
+          logger('warn', 'rsi-runner restart cancel failed; retaining for retry', { experimentId: id, error: sanitizeErrorText(err?.message || err) });
+        }
       }
     }
-    writeState();
+    writeState(remaining);
   }
 
   function attachChild(experimentId, child, token) {
@@ -103,12 +113,22 @@ export function createSupervisor(options = {}, deps = {}) {
         }
       });
       child.on('exit', async (code) => {
-        active.delete(experimentId);
-        writeState();
-        if (!gotDone && code !== 0) {
-          const expClient = createPlatformClient({ platformBaseUrl, tokenProvider: () => tokenFor(experimentId) });
-          const recovery = await handleChildFailure({ client: expClient, experimentId, error: 'CHILD_EXIT_' + code });
-          logger('warn', 'rsi-runner child crashed; converged platform state', { experimentId, code, recovery });
+        try {
+          if (!gotDone && code !== 0) {
+            const expClient = createPlatformClient({ platformBaseUrl, tokenProvider: () => tokenFor(experimentId) });
+            const recovery = await handleChildFailure({
+              client: expClient,
+              experimentId,
+              error: 'CHILD_EXIT_' + code,
+              signal: AbortSignal.timeout(30000),
+            });
+            logger('warn', 'rsi-runner child crashed; converged platform state', { experimentId, code, recovery });
+          }
+        } catch (err) {
+          logger('warn', 'rsi-runner child exit handler failed', { experimentId, code, error: sanitizeErrorText(err?.message || err) });
+        } finally {
+          active.delete(experimentId);
+          writeState();
         }
       });
       child.on('error', (err) => {
@@ -119,24 +139,39 @@ export function createSupervisor(options = {}, deps = {}) {
   }
 
   async function launchExperiment(expId) {
-    const expClient = createPlatformClient({ platformBaseUrl, tokenProvider: () => tokenFor(expId) });
-    const exp = await expClient.getExperiment(expId);
-    const ws = await prepareWorkspaceImpl({
-      workRoot, exp: { ...exp, platformBaseUrl }, seedBaselineDir,
-    });
-    const token = tokenFor(expId);
-    const childEnv = buildChildEnv(process.env);
-    const child = await spawnChildImpl(childEnv);
-    attachChild(expId, child, token);
-
-    if (child && typeof child.send === 'function') {
-      child.send({
-        type: 'start', experimentId: expId, platformBaseUrl,
-        workDir: ws.expDir, recipePath: ws.recipePath, policyYamlPath: ws.policyYamlPath,
-        runnerToken: token,
+    active.set(expId, { child: null, token: null, startedAt: Date.now(), finished: false });
+    writeState();
+    try {
+      const expClient = createPlatformClient({ platformBaseUrl, tokenProvider: () => tokenFor(expId) });
+      const exp = await expClient.getExperiment(expId);
+      const ws = await prepareWorkspaceImpl({
+        workRoot, exp: { ...exp, platformBaseUrl }, seedBaselineDir,
       });
+      const token = tokenFor(expId);
+      const childEnv = buildChildEnv(process.env);
+      const child = await spawnChildImpl(childEnv);
+      attachChild(expId, child, token);
+
+      if (child && typeof child.send === 'function') {
+        child.send({
+          type: 'start', experimentId: expId, platformBaseUrl,
+          workDir: ws.expDir, recipePath: ws.recipePath, policyYamlPath: ws.policyYamlPath,
+          runnerToken: token,
+        });
+      }
+      logger('info', 'rsi-runner launched experiment', { experimentId: expId, expDir: ws.expDir });
+    } catch (err) {
+      active.delete(expId);
+      writeState();
+      try {
+        const expClient = createPlatformClient({ platformBaseUrl, tokenProvider: () => tokenFor(expId) });
+        await expClient.transitionStatus(expId, {
+          targetStatus: 'FAILED',
+          reason: 'LAUNCH_FAILED: ' + sanitizeErrorText(err?.message || err).slice(0, 240),
+        });
+      } catch { /* best-effort convergence */ }
+      throw err;
     }
-    logger('info', 'rsi-runner launched experiment', { experimentId: expId, expDir: ws.expDir });
   }
 
   async function tick() {

@@ -1,13 +1,13 @@
 // Per-experiment child process: runs ARSI Runtime with token held only in memory.
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { createRuntime } from '../.upstream/arsi-source/dist/src/index.js';
 import { registerPaperEvaluators, clearExperimentRunnerToken } from '../extension/index.mjs';
 import { registerPaperOperations } from '../operations/index.mjs';
 import { createPlatformClient } from './platform-client.mjs';
 import { sanitizeErrorText } from './rsitok.mjs';
 
-const HERE = path.dirname(new URL(import.meta.url).pathname);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 export async function runExperimentInChild(options, deps = {}) {
   const {
@@ -67,16 +67,30 @@ export async function runExperimentInChild(options, deps = {}) {
 // IPC main entry (child_process.fork)
 if (process.send) {
   let running = false;
+  let activeToken = '';
   const controller = new AbortController();
+  const handleSignal = (sig) => {
+    controller.abort(new Error('RSI_RUNNER_' + sig));
+  };
+  process.on('SIGTERM', () => handleSignal('SIGTERM'));
+  process.on('SIGINT', () => handleSignal('SIGINT'));
   process.send({ type: 'ready' });
   process.on('message', async (msg) => {
-    if (!msg || running) return;
+    if (!msg) return;
     if (msg.type === 'cancel') {
       controller.abort(new Error('RSI_RUNNER_CANCELLED'));
       return;
     }
-    if (msg.type !== 'start') return;
+    if (msg.type === 'renew-token' && typeof msg.runnerToken === 'string' && msg.runnerToken.length > 0) {
+      activeToken = msg.runnerToken;
+      if (msg.experimentId) {
+        import('../extension/token-store.mjs').then((m) => m.setExperimentRunnerToken(msg.experimentId, activeToken)).catch(() => {});
+      }
+      return;
+    }
+    if (running || msg.type !== 'start') return;
     running = true;
+    activeToken = msg.runnerToken || '';
     try {
       const result = await runExperimentInChild({
         experimentId: msg.experimentId,
@@ -84,7 +98,7 @@ if (process.send) {
         workDir: msg.workDir,
         recipePath: msg.recipePath,
         policyYamlPath: msg.policyYamlPath,
-        runnerToken: msg.runnerToken,
+        runnerToken: activeToken,
         signal: controller.signal,
       });
       process.send({ type: 'done', ...result });

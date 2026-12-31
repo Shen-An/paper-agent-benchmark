@@ -9,7 +9,7 @@ ENV NODE_ENV=production \
     RSI_WORK_ROOT=/var/lib/paper-rsi/work
 
 WORKDIR /app/workers/rsi
-RUN mkdir -p /var/lib/paper-rsi/work /opt/paper-rsi
+RUN mkdir -p /var/lib/paper-rsi/work /opt/paper-rsi && chown -R node:node /var/lib/paper-rsi
 
 COPY .upstream/arsi-source /app/workers/rsi/.upstream/arsi-source
 COPY lib /app/workers/rsi/lib
@@ -17,8 +17,8 @@ COPY extension /app/workers/rsi/extension
 COPY operations /app/workers/rsi/operations
 COPY policy /app/workers/rsi/policy
 COPY runner /app/workers/rsi/runner
-COPY src/test-fixtures /app/workers/rsi/src/test-fixtures
 COPY proposer.md /app/workers/rsi/proposer.md
 COPY .docker-baseline/bundle /opt/paper-rsi/baseline-seed
 
+USER node
 CMD ["node", "/app/workers/rsi/runner/index.mjs"]

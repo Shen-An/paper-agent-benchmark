@@ -1,11 +1,11 @@
 // R06 experiment workspace & recipe generator (011 §3.2, memory/reflection YAML).
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildTargetSchema, serializeTargetYaml } from '../lib/target-scope.mjs';
 import { computeBundleDigest } from '../lib/canonical-digest.mjs';
 
-const HERE = path.dirname(new URL(import.meta.url).pathname);
+const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const PACKAGE_ROOT = path.resolve(HERE, '..');
 
 function arsiRoot() {
@@ -117,11 +117,23 @@ function findStep(policyObj, id) {
   return found;
 }
 
+const SAFE_EXP_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
+const SUPPORTED_POLICIES = new Set(['policy.paper-wikiskill']);
+
 export async function prepareExperimentWorkspace({ workRoot, exp, seedBaselineDir, policyYamlPath, proposerMdPath }) {
   const yaml = await getYaml();
   const experimentId = exp.experimentId || exp.id;
-  if (!experimentId) throw new Error('experimentId is required');
-  const expDir = path.join(workRoot, experimentId);
+  if (!experimentId || !SAFE_EXP_ID_RE.test(String(experimentId)) || String(experimentId).includes('..')) {
+    throw new Error('Invalid experimentId: ' + String(experimentId));
+  }
+  if (exp.policyId && !SUPPORTED_POLICIES.has(exp.policyId)) {
+    throw new Error('Unsupported policyId: ' + String(exp.policyId));
+  }
+  const resolvedRoot = path.resolve(workRoot);
+  const expDir = path.resolve(resolvedRoot, String(experimentId));
+  if (!expDir.startsWith(resolvedRoot + path.sep)) {
+    throw new Error('experiment workspace escapes workRoot: ' + expDir);
+  }
   fs.rmSync(expDir, { recursive: true, force: true });
   fs.mkdirSync(expDir, { recursive: true });
 
@@ -190,6 +202,19 @@ export async function prepareExperimentWorkspace({ workRoot, exp, seedBaselineDi
 
   const budget = exp.budget || {};
   const suites = exp.suites || {};
+  const trainIds = Array.isArray(suites.train?.benchmarkCaseIds) ? suites.train.benchmarkCaseIds : [];
+  const valIds = Array.isArray(suites.val?.benchmarkCaseIds) ? suites.val.benchmarkCaseIds : [];
+  const testIds = Array.isArray(suites.test?.benchmarkCaseIds) ? suites.test.benchmarkCaseIds : [];
+  if (trainIds.length > 0 || valIds.length > 0 || testIds.length > 0) {
+    if (trainIds.length === 0 || valIds.length === 0 || testIds.length === 0) {
+      throw new Error('All three RSI suites (train/val/test) must be non-empty');
+    }
+    const trainSet = new Set(trainIds);
+    const valSet = new Set(valIds);
+    if (valIds.some((id) => trainSet.has(id)) || testIds.some((id) => trainSet.has(id) || valSet.has(id))) {
+      throw new Error('RSI suites (train/val/test) must be pairwise disjoint');
+    }
+  }
   const platformBaseUrl = exp.platformBaseUrl || process.env.PAPER_AGENT_PLATFORM_URL || 'http://platform-app:8080';
   const maxRounds = Number(budget.maxRounds || 3);
   const tokenEnv = 'PAPER_AGENT_RSI_RUNNER_TOKEN';
@@ -199,7 +224,10 @@ export async function prepareExperimentWorkspace({ workRoot, exp, seedBaselineDi
   const allowedPaths = targetSchema.entries.map((e) => e.path).sort();
   const maxChangedFiles = targetSchema.constraints.maxChangedFiles;
   const maxChangedBytes = targetSchema.constraints.maxChangedBytes;
-  const evaluationRuns = Math.max(Number(budget.evaluationRuns || 0), 1 + 2 * maxRounds + 2 + 8);
+  const explicitEvalRuns = Number(budget.evaluationRuns);
+  const evaluationRuns = Number.isInteger(explicitEvalRuns) && explicitEvalRuns > 0
+    ? explicitEvalRuns
+    : (1 + 2 * maxRounds + 2 + 8);
 
   const recipe = {
     schemaVersion: 'rsi.recipe/v1',

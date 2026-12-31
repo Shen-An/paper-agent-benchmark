@@ -132,7 +132,7 @@ services:
     ports:
       - "127.0.0.1:${PLATFORM_HOST_PORT:-18080}:8080"
     volumes:
-      - "${CORPUS_STORE_HOST_DIR:-/home/shenan/paper-agent-corpora}:/corpora:ro"
+      - "${CORPUS_STORE_HOST_DIR:-/var/lib/paper-agent/corpora}:/corpora:ro"
     networks:
       - platform-net
     mem_limit: 1g
