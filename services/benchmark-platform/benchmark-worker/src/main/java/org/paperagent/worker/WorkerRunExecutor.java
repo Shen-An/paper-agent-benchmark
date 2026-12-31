@@ -20,6 +20,7 @@ import org.paperagent.model.RuntimeProfileSupport;
 import org.paperagent.sandbox.SandboxExecutionRequest;
 import org.paperagent.sandbox.SandboxExecutionResult;
 import org.paperagent.sandbox.SandboxStatus;
+import org.paperagent.worker.judge.BenchBridgeJudge;
 import org.paperagent.worker.judge.EvidenceUploader;
 import org.paperagent.worker.judge.RuleBasedEvaluator;
 import org.paperagent.worker.judge.RuleEvaluationInput;
@@ -295,6 +296,20 @@ public final class WorkerRunExecutor {
                 caseSnap.path("prompt").asText(""), expectation, caseSnap.path("rubric").asText(""),
                 sourceRefs, corpusRev, status, exitCode, oom, timedOut, answer, stderr, stdout, durationMs,
                 artifacts, channelFailures, Path.of(config.corpusStoreDir()).resolve(corpusRev).resolve("wiki"), attribution);
+        if (BenchBridgeJudge.isBenchExpectation(expectation)) {
+            // R2: bench v6 用例走 bench_runner_bridge.js（run_gates.js 确定性 gate，RULES_ONLY_DEC04）
+            try {
+                return BenchBridgeJudge.evaluate(expectation, answer,
+                        Path.of(config.corpusStoreDir()).resolve(corpusRev));
+            } catch (RuntimeException ex) {
+                Map<String, Object> inline = new LinkedHashMap<>();
+                inline.put("evidenceId", "ev-bench-gates");
+                inline.put("type", "RULE_TRACE");
+                inline.put("summary", "bench 判分桥接异常（已降级 INFRA_ERROR）");
+                return new RuleEvaluationResult("INFRA_ERROR", null, "BENCH_BRIDGE_ERROR: " + safeMsg(ex),
+                        List.of(inline), durationMs);
+            }
+        }
         try {
             return RuleBasedEvaluator.evaluate(input, uploader);
         } catch (RuntimeException ex) {
@@ -319,13 +334,15 @@ public final class WorkerRunExecutor {
         String modelId = caseSnap.path("modelId").asText(model.modelId());
         JsonNode expectation = caseSnap.get("expectation") == null ? NullNode.getInstance() : caseSnap.get("expectation");
         JsonNode sourceRefs = caseSnap.get("sourceRefs") == null ? NullNode.getInstance() : caseSnap.get("sourceRefs");
+        // R2/I-T: 若用例声明了 cutoff 快照，只挂载 <rev>/snapshots/<snapshotId>/wiki 的隔离语料
+        String effectiveCorpusRev = effectiveCorpusRev(corpusRev, expectation);
         return new SandboxExecutionRequest(
                 executionId, epoch,
                 candidateBundle != null
                         ? new SandboxExecutionRequest.AgentBundle("candidate", candidateBundle.localDir().toString(),
                                 bundleDigest, candidateBundle.hostBindSource())
                         : new SandboxExecutionRequest.AgentBundle("baked", null, bundleDigest),
-                imageDigest, corpusRev, "0.2.2-rc.5",
+                imageDigest, effectiveCorpusRev, "0.2.2-rc.5",
                 new SandboxExecutionRequest.ModelSpec(model.modelDeploymentId(),
                         relayEndpoint,
                         token, model.provider(), model.modelId()),
@@ -334,6 +351,18 @@ public final class WorkerRunExecutor {
                 new SandboxExecutionRequest.InputSpec(sandboxCaseId(caseSnap), caseType,
                         caseSnap.path("prompt").asText(""), expectation,
                         caseSnap.path("rubric").asText(""), sourceRefs));
+    }
+
+    /** I-T 快照隔离：expectation.bench.corpusSnapshot 非空时，把语料修订解析到 <rev>/snapshots/<snapshotId>。 */
+    static String effectiveCorpusRev(String corpusRev, JsonNode expectation) {
+        JsonNode bench = expectation == null ? null : expectation.get("bench");
+        if (bench == null || !bench.isObject()) return corpusRev;
+        String snap = bench.path("corpusSnapshot").asText("").trim();
+        if (snap.isEmpty()) return corpusRev;
+        if (snap.startsWith("snapshots/")) snap = snap.substring("snapshots/".length());
+        snap = snap.replaceAll("/+$", "");
+        if (snap.isEmpty() || snap.contains("..") || snap.contains("\\") || snap.contains("/")) return corpusRev;
+        return corpusRev + "/snapshots/" + snap;
     }
 
     private static String caseIdOf(JsonNode caseSnap) { return caseSnap.path("id").asText(""); }

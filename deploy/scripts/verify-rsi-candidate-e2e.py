@@ -19,7 +19,16 @@ import zipfile
 os.environ["PATH"] = "/snap/bin:" + os.environ.get("PATH", "")
 REPO = pathlib.Path(__file__).resolve().parents[2]
 BASE = os.environ.get("PAPER_AGENT_PLATFORM_BASE_URL", "http://127.0.0.1:18080").rstrip("/")
-CORPUS_REV = "706a2d470bbd97b020012b603d1b82994de0d2ca"
+def _default_corpus_rev():
+    """默认跟随 wiki/sources.json 的语料修订（服务器快照目录需同名存在）；可用 E2E_CORPUS_REV 覆盖。"""
+    try:
+        sources = json.loads((REPO / "wiki/sources.json").read_text(encoding="utf-8"))
+        return sources[0]["gitSha"]
+    except Exception:
+        return "706a2d470bbd97b020012b603d1b82994de0d2ca"
+
+
+CORPUS_REV = os.environ.get("E2E_CORPUS_REV") or _default_corpus_rev()
 ADMIN_H = {"X-Paper-Agent-User": "admin", "X-Paper-Agent-Role": "ADMIN"}
 BEHAVIOR_REL = "plugins/paper-instructions/prompts/paper-behavior.md"
 MARKER_DIRECTIVE = "BEHAVIOR_DIRECTIVE_ALPHA_9"
