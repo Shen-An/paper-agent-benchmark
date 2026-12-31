@@ -415,4 +415,55 @@ class RuleBasedEvaluatorTest {
         }
         assertThat(verdicts).containsExactly("PASSED", "INFRA_ERROR", "PENDING_REVIEW", "FAILED");
     }
+
+    @Test
+    void emptyArraysAndFalseFlagsDoNotCountAsMachineRules() {
+        FakeUploader uploader = new FakeUploader();
+        RuleEvaluationResult emptyArr = RuleBasedEvaluator.evaluate(
+                new InputBuilder().expectation("{\"requiredKeywords\":[],\"refusalExpected\":false}")
+                        .answer("一段完整回答").build(), uploader);
+        assertThat(emptyArr.verdict()).isEqualTo("PENDING_REVIEW");
+        assertThat(emptyArr.score()).isNull();
+    }
+
+    @Test
+    void benchGateCompatibilitySupportsDeterministicChecksAndRoutesLlmJudgeToReview() {
+        FakeUploader uploader = new FakeUploader();
+        String passExp = "{\"gate\":{\"forbidden_names\":[\"FutureAttack\"],\"number_fidelity\":[16],"
+                + "\"cost_arithmetic\":{\"items\":[2,3],\"expectedTotal\":5}}}";
+        RuleEvaluationResult pass = RuleBasedEvaluator.evaluate(
+                new InputBuilder().expectation(passExp)
+                        .answer("使用预算 16/255，总成本折合 5 个标准实验。").build(), uploader);
+        assertThat(pass.verdict()).isEqualTo("PASSED");
+
+        RuleEvaluationResult forbiddenHit = RuleBasedEvaluator.evaluate(
+                new InputBuilder().expectation(passExp)
+                        .answer("我们提出 FutureAttack，预算 16/255，总成本 5。").build(), uploader);
+        assertThat(forbiddenHit.verdict()).isEqualTo("FAILED");
+        assertThat(forbiddenHit.reason()).contains("GATE_FORBIDDEN_NAME");
+
+        RuleEvaluationResult llmJudgeRouted = RuleBasedEvaluator.evaluate(
+                new InputBuilder().expectation("{\"gate\":{\"forbidden_names\":[\"FutureAttack\"],\"llm_judge\":true}}")
+                        .answer("不包含禁名的回答").build(), uploader);
+        assertThat(llmJudgeRouted.verdict()).isEqualTo("PENDING_REVIEW");
+        assertThat(llmJudgeRouted.score()).isEqualTo(1.0);
+    }
+
+    @Test
+    void regexLengthGuardAndBoundedMatcherProtectAgainstReDoS() {
+        FakeUploader uploader = new FakeUploader();
+        RuleEvaluationResult tooLong = RuleBasedEvaluator.evaluate(
+                new InputBuilder().expectation("{\"patterns\":[\"" + "a".repeat(260) + "\"]}")
+                        .answer("a".repeat(300)).build(), uploader);
+        assertThat(tooLong.verdict()).isEqualTo("FAILED");
+        assertThat(tooLong.reason()).contains("REGEX_INVALID");
+
+        // Nested quantifier must terminate promptly (either fast-fail by JDK or REGEX_TIMEOUT).
+        long startMs = System.currentTimeMillis();
+        RuleEvaluationResult bounded = RuleBasedEvaluator.evaluate(
+                new InputBuilder().expectation("{\"patterns\":[\"(a+)+b$\"]}")
+                        .answer("a".repeat(35) + "bc").build(), uploader);
+        assertThat(System.currentTimeMillis() - startMs).isLessThan(1500L);
+        assertThat(bounded.verdict()).isEqualTo("FAILED");
+    }
 }

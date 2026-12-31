@@ -25,6 +25,7 @@ public final class WorkerScheduler implements AutoCloseable {
     private final org.paperagent.worker.judge.EvidenceUploader uploader;
     private final org.paperagent.model.ChannelTokenRegistry registry;
     private final Function<Set<String>, Integer> orphanCleaner;
+    private final WorkerBundleStore sharedBundleStore;
 
     private final ConcurrentMap<String, ActiveRunLease> activeLeases = new ConcurrentHashMap<>();
     private final Set<String> trackedRunIds = ConcurrentHashMap.newKeySet();
@@ -45,6 +46,8 @@ public final class WorkerScheduler implements AutoCloseable {
         this.uploader = uploader;
         this.registry = registry;
         this.orphanCleaner = orphanCleaner;
+        this.sharedBundleStore = new WorkerBundleStore(config.bundleStoreDir(), config.bundleStoreHostDir(),
+                config.bundleCacheMax(), WorkerRunExecutor.defaultBundleDownloader(uploader));
     }
 
     public synchronized void start() {
@@ -54,6 +57,7 @@ public final class WorkerScheduler implements AutoCloseable {
         scheduled.scheduleWithFixedDelay(this::pollSafely, 0, Math.max(200, config.pollIntervalMs()), TimeUnit.MILLISECONDS);
         scheduled.scheduleWithFixedDelay(this::heartbeatSafely, config.heartbeatSeconds(), config.heartbeatSeconds(), TimeUnit.SECONDS);
         scheduled.scheduleWithFixedDelay(this::sweepOrphansSafely, 15, 15, TimeUnit.SECONDS);
+        scheduled.scheduleWithFixedDelay(this::cleanupTokensSafely, 60, 60, TimeUnit.SECONDS);
         // Initial orphan sweep for containers left by a previously SIGKILLed worker.
         scheduled.schedule(this::sweepOrphansSafely, 2, TimeUnit.SECONDS);
     }
@@ -77,7 +81,7 @@ public final class WorkerScheduler implements AutoCloseable {
                 activeLeases.put(item.runId(), lease);
                 runPool.submit(() -> {
                     try {
-                        new WorkerRunExecutor(config, gateway, sandboxExecutor, sandboxCanceller, uploader, registry)
+                        new WorkerRunExecutor(config, gateway, sandboxExecutor, sandboxCanceller, uploader, registry, sharedBundleStore)
                                 .executeRun(lease, item);
                     } catch (Throwable t) {
                         LOG.log(System.Logger.Level.WARNING, "Unexpected run failure {0}: {1}", item.runId(), t.toString());
@@ -108,7 +112,8 @@ public final class WorkerScheduler implements AutoCloseable {
                 }
                 String st = hb == null ? null : hb.status();
                 if ("CANCELLING".equals(st)) {
-                    cancelAndStop(lease);
+                    lease.markCancelling();
+                    cancelSandboxes(lease);
                 } else if ("COMPLETED".equals(st) || "CANCELLED".equals(st) || "FAILED".equals(st)) {
                     lease.markLeaseLost();
                     cancelSandboxes(lease);
@@ -131,6 +136,14 @@ public final class WorkerScheduler implements AutoCloseable {
             orphanCleaner.apply(Set.copyOf(activeIds));
         } catch (RuntimeException ex) {
             LOG.log(System.Logger.Level.WARNING, "orphan sweep failed: {0}", ex.getMessage());
+        }
+    }
+
+    private void cleanupTokensSafely() {
+        try {
+            if (registry != null) registry.cleanupExpired();
+        } catch (RuntimeException ex) {
+            LOG.log(System.Logger.Level.DEBUG, "token cleanup error: {0}", ex.getMessage());
         }
     }
 

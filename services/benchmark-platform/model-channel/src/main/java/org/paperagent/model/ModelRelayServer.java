@@ -15,6 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
 import java.lang.System.Logger.Level;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
@@ -26,6 +27,7 @@ import tools.jackson.databind.node.ObjectNode;
 public final class ModelRelayServer implements AutoCloseable {
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final int MAX_BODY_BYTES = 8 * 1024 * 1024;
+    private static final int MAX_CONCURRENT_REQUESTS = 32;
     private static final System.Logger LOG = System.getLogger(ModelRelayServer.class.getName());
 
     private final String bindHost;
@@ -33,7 +35,8 @@ public final class ModelRelayServer implements AutoCloseable {
     private final String advertisedHost;
     private final ChannelTokenRegistry registry;
     private final LocalEndpointModelPort modelPort;
-    private HttpServer server;
+    private final Semaphore concurrencyGate = new Semaphore(MAX_CONCURRENT_REQUESTS);
+    private volatile HttpServer server;
     private ExecutorService executor;
 
     public ModelRelayServer(String bindHost, int port, ChannelTokenRegistry registry,
@@ -91,6 +94,14 @@ public final class ModelRelayServer implements AutoCloseable {
     private void handle(HttpExchange exchange) throws IOException {
         String path = exchange.getRequestURI().getPath();
         String method = exchange.getRequestMethod().toUpperCase(Locale.ROOT);
+        if (!concurrencyGate.tryAcquire()) {
+            try {
+                sendError(exchange, 429, "rate_limit_error", "RELAY_OVERLOADED", "受控模型通道并发已满，请稍后重试");
+            } finally {
+                exchange.close();
+            }
+            return;
+        }
         try {
             if ("GET".equals(method) && ("/v1/models".equals(path) || "/models".equals(path))) {
                 handleModels(exchange);
@@ -102,8 +113,11 @@ public final class ModelRelayServer implements AutoCloseable {
             }
         } catch (RuntimeException ex) {
             LOG.log(Level.WARNING, () -> "relay internal error path=" + path + " type=" + ex.getClass().getSimpleName());
-            sendError(exchange, 500, "server_error", "RELAY_INTERNAL_ERROR", "受控模型通道内部错误");
+            if (exchange.getResponseCode() == -1) {
+                sendError(exchange, 500, "server_error", "RELAY_INTERNAL_ERROR", "受控模型通道内部错误");
+            }
         } finally {
+            concurrencyGate.release();
             exchange.close();
         }
     }
@@ -133,6 +147,18 @@ public final class ModelRelayServer implements AutoCloseable {
             sendError(exchange, 401, "authentication_error", "INVALID_CHANNEL_TOKEN",
                     "Invalid or expired channel token");
             return;
+        }
+        String contentLengthHeader = exchange.getRequestHeaders().getFirst("Content-Length");
+        if (contentLengthHeader != null && !contentLengthHeader.isBlank()) {
+            try {
+                if (Long.parseLong(contentLengthHeader.trim()) > MAX_BODY_BYTES) {
+                    sendError(exchange, 413, "invalid_request_error", "PAYLOAD_TOO_LARGE", "请求体超过 8 MiB 上限");
+                    return;
+                }
+            } catch (NumberFormatException ex) {
+                sendError(exchange, 400, "invalid_request_error", "INVALID_REQUEST", "非法的 Content-Length");
+                return;
+            }
         }
         byte[] raw = exchange.getRequestBody().readNBytes(MAX_BODY_BYTES + 1);
         if (raw.length > MAX_BODY_BYTES) {
@@ -248,7 +274,7 @@ public final class ModelRelayServer implements AutoCloseable {
                 text.append(content.textValue());
             } else if (content != null && content.isArray()) {
                 for (JsonNode part : content) {
-                    if (part != null && part.isObject() && "text".equals(part.path("type").asString())
+                    if (part != null && part.isObject() && "text".equals(part.path("type").asString(""))
                             && part.path("text").isTextual()) {
                         text.append(part.get("text").textValue());
                     }
@@ -269,7 +295,7 @@ public final class ModelRelayServer implements AutoCloseable {
                     first.put("id", tc.path("id").asString("call_" + i));
                     first.put("type", "function");
                     ObjectNode fnFirst = first.putObject("function");
-                    fnFirst.put("name", fn.path("name").asString());
+                    fnFirst.put("name", fn.path("name").asString(""));
                     fnFirst.put("arguments", "");
                     ArrayNode tcArray1 = MAPPER.createArrayNode();
                     tcArray1.add(first);

@@ -14,8 +14,8 @@ public final class SandboxRunnerConfig {
 
     public static final String DEFAULT_SANDBOX_IMAGE_REF = "paper-agent-sandbox:0.2.2-rc.5";
     public static final String DEFAULT_SANDBOX_NETWORK = "paper-agent-sandbox-net";
-    public static final String DEFAULT_CORPUS_STORE_DIR = "/home/shenan/paper-agent-corpora";
-    public static final String DEFAULT_ARTIFACT_COLLECT_DIR = "/home/shenan/.local/share/pa-sandbox-artifacts";
+    public static final String DEFAULT_CORPUS_STORE_DIR = "/var/lib/paper-agent/corpora";
+    public static final String DEFAULT_ARTIFACT_COLLECT_DIR = "/var/lib/pa-sandbox/artifacts";
     public static final String DEFAULT_BUNDLE_STORE_DIR = "/opt/paper-agent-bundle";
     /** Host-Docker-side directory holding candidate bundle directories ({@code <bundleStoreHostDir>/<digest>}). */
     public static final String DEFAULT_BUNDLE_STORE_HOST_DIR = "/var/lib/paper-agent-bundles";
@@ -55,9 +55,16 @@ public final class SandboxRunnerConfig {
     private final int pollIntervalMillis;
     private final String selfCheckPlatformHost;
 
+    private static final Set<String> FORBIDDEN_NETWORKS = Set.of("host", "bridge", "default", "none");
+
     private SandboxRunnerConfig(Builder b) {
         this.sandboxImageRef = requireText("sandboxImageRef", b.sandboxImageRef);
-        this.sandboxNetwork = requireText("sandboxNetwork", b.sandboxNetwork);
+        String network = requireText("sandboxNetwork", b.sandboxNetwork).trim();
+        String lowerNet = network.toLowerCase(java.util.Locale.ROOT);
+        if (FORBIDDEN_NETWORKS.contains(lowerNet) || lowerNet.startsWith("container:")) {
+            throw new IllegalArgumentException("sandboxNetwork must be an isolated internal network, forbidden: " + network);
+        }
+        this.sandboxNetwork = network;
         this.corpusStoreDir = requireText("corpusStoreDir", b.corpusStoreDir);
         this.corpusStoreHostDir = b.corpusStoreHostDir == null || b.corpusStoreHostDir.isBlank()
                 ? this.corpusStoreDir : requireText("corpusStoreHostDir", b.corpusStoreHostDir);

@@ -11,6 +11,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
@@ -280,12 +281,11 @@ public final class SandboxRunner {
                 throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE,
                         "agentBundle.hostBindSource must be a digest directory directly inside bundleStoreHostDir", e);
             }
-            if (!hostNorm.startsWith(storeNorm) || hostNorm.equals(storeNorm)
-                    || hostNorm.getFileName() == null
-                    || !hostNorm.getFileName().toString().equals(declared)) {
+            if (!hostNorm.equals(storeNorm.resolve(declared).normalize())) {
                 throw new SandboxValidationException(SandboxErrorCode.INVALID_BUNDLE,
                         "agentBundle.hostBindSource must be a digest directory directly inside bundleStoreHostDir");
             }
+            validateBindPath(hostNorm.toString(), SandboxErrorCode.INVALID_BUNDLE, "agentBundle.hostBindSource");
             return new ResolvedBundle(declared, hostNorm.toString(),
                     sha256IfRegularFile(bundleDir.resolve(PAPER_BEHAVIOR_RELATIVE_PATH)),
                     sha256IfRegularFile(bundleDir.resolve(INDEX_JS_RELATIVE_PATH)));
@@ -465,7 +465,9 @@ public final class SandboxRunner {
         if (!hostBind.startsWith(hostStore)) {
             throw new SandboxValidationException(SandboxErrorCode.INVALID_CORPUS_REV, "corpus bind path escapes host store");
         }
+        validateBindPath(hostBind.toString(), SandboxErrorCode.INVALID_CORPUS_REV, "corpus bind path");
 
+        inspectNetwork();
         ImageInfo image = inspectImage();
         String requestedDigest = normalizeDigest(request.evalImageDigest());
         if (!requestedDigest.equals(image.idHex) && !image.repoDigestHexes.contains(requestedDigest)) {
@@ -492,6 +494,39 @@ public final class SandboxRunner {
         String prompt = "dsh".equals(mode) ? buildPrompt(request, input) : "";
         return new Validated(image.id, image.idHex, effectiveBundleDigest, wikiReal, hostBind.toString(), overlay, prompt, mode,
                 resolvedBundle.hostBindSource(), resolvedBundle.paperBehaviorSha256(), resolvedBundle.indexJsSha256());
+    }
+
+    private static void validateBindPath(String path, SandboxErrorCode code, String field) {
+        if (path == null || path.isBlank()
+                || path.indexOf(',') >= 0 || path.indexOf('"') >= 0
+                || path.chars().anyMatch(c -> c < 0x20 || c == 0x7f)) {
+            throw new SandboxValidationException(code, field + " contains illegal mount characters");
+        }
+    }
+
+    private void inspectNetwork() {
+        CmdResult r = docker(List.of("network", "inspect", config.sandboxNetwork()), null, 30, null, null, 0);
+        if (r.exitCode != 0) {
+            throw new SandboxValidationException(SandboxErrorCode.DOCKER_UNAVAILABLE,
+                    "sandbox network inspect failed for " + config.sandboxNetwork() + ": " + r.stderr.trim());
+        }
+        try {
+            JsonNode root = mapper.readTree(r.stdout);
+            if (!root.isArray() || root.isEmpty()) {
+                throw new SandboxValidationException(SandboxErrorCode.INVALID_RUNTIME,
+                        "sandbox network not found: " + config.sandboxNetwork());
+            }
+            boolean internal = root.get(0).path("Internal").asBoolean(false);
+            if (!internal) {
+                throw new SandboxValidationException(SandboxErrorCode.INVALID_RUNTIME,
+                        "sandbox network must be configured with --internal: " + config.sandboxNetwork());
+            }
+        } catch (SandboxValidationException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new SandboxValidationException(SandboxErrorCode.DOCKER_UNAVAILABLE,
+                    "cannot parse docker network inspect output", e);
+        }
     }
 
     private static void requireText(String value, int maxLen, SandboxErrorCode code, String field) {
@@ -718,8 +753,11 @@ public final class SandboxRunner {
             // 2. Create the container with the full isolation argument vector.
             List<String> args = buildCreateArgs(request, v, containerName, volumeName);
             Map<String, String> env = Map.of("PAPER_AGENT_CHANNEL_TOKEN", token);
-            CmdResult created = docker(args, env, 120, archiveDir.resolve("docker-create.stdout.log"),
-                    archiveDir.resolve("docker-create.stderr.log"), 64 * 1024);
+            Path createOut = archiveDir.resolve("docker-create.stdout.log");
+            Path createErr = archiveDir.resolve("docker-create.stderr.log");
+            CmdResult created = docker(args, env, 120, createOut, createErr, 64 * 1024);
+            redactFileIfExists(createOut, token);
+            redactFileIfExists(createErr, token);
             if (created.exitCode != 0) {
                 errorCode = "CONTAINER_CREATE_FAILED";
                 errorMessage = redact(created.stderr.trim(), token);
@@ -744,9 +782,22 @@ public final class SandboxRunner {
             containerCreated = true;
             ctx.containerId = containerId;
 
+            if (ctx.cancelled.get()) {
+                status = SandboxStatus.CANCELLED;
+                boolean[] removed = cleanupContainerAndVolume(containerId, volumeName, executionId, ctx);
+                containerRemoved = removed[0];
+                volumeRemoved = removed[1];
+                return finish(request, status, null, started, "", "", List.of(), null, imageDigest,
+                        null, false, List.of(), List.of(), false, false, true, containerRemoved, volumeRemoved, null, null, token, v.bundleDigest(), "",
+                        attributionFor(request, v, null));
+            }
+
             // 3. Start it.
-            CmdResult startCmd = docker(List.of("start", containerId), null, 60, archiveDir.resolve("docker-start.stdout.log"),
-                    archiveDir.resolve("docker-start.stderr.log"), 64 * 1024);
+            Path startOut = archiveDir.resolve("docker-start.stdout.log");
+            Path startErr = archiveDir.resolve("docker-start.stderr.log");
+            CmdResult startCmd = docker(List.of("start", containerId), null, 60, startOut, startErr, 64 * 1024);
+            redactFileIfExists(startOut, token);
+            redactFileIfExists(startErr, token);
             if (startCmd.exitCode != 0) {
                 errorCode = "CONTAINER_START_FAILED";
                 errorMessage = redact(startCmd.stderr.trim(), token);
@@ -763,7 +814,7 @@ public final class SandboxRunner {
             boolean stopIssued = false;
             DockerState state = inspectContainerState(containerId);
             while (state.running) {
-                if (ctx.cancelled.get() || System.nanoTime() >= deadlineNanos) {
+                if (ctx.cancelled.get() || System.nanoTime() - deadlineNanos >= 0L) {
                     if (!ctx.cancelled.get()) {
                         timedOut = true;
                     }
@@ -790,13 +841,17 @@ public final class SandboxRunner {
             exitCode = state.exitCode;
             oomKilled = state.oomKilled;
 
-            // 5. Capture logs (full archive + bounded tails) and inspect metadata before removal.
-            CmdResult logs = docker(List.of("logs", containerId), null, 60, archiveDir.resolve("stdout.log"),
-                    archiveDir.resolve("stderr.log"), SandboxRunnerConfig.DEFAULT_MAX_LOG_BYTES * 16);
-            Files.writeString(archiveDir.resolve("stdout.log"), redact(Files.readString(archiveDir.resolve("stdout.log"), StandardCharsets.UTF_8), token), StandardCharsets.UTF_8);
-            Files.writeString(archiveDir.resolve("stderr.log"), redact(Files.readString(archiveDir.resolve("stderr.log"), StandardCharsets.UTF_8), token), StandardCharsets.UTF_8);
-            stdout = tail(redact(Files.readString(archiveDir.resolve("stdout.log"), StandardCharsets.UTF_8), token), config.maxLogBytes());
-            stderr = tail(redact(Files.readString(archiveDir.resolve("stderr.log"), StandardCharsets.UTF_8), token), config.maxLogBytes());
+            // 5. Capture logs (bounded archive + tails) and inspect metadata before removal.
+            Path stdoutFile = archiveDir.resolve("stdout.log");
+            Path stderrFile = archiveDir.resolve("stderr.log");
+            int maxArchiveBytes = SandboxRunnerConfig.DEFAULT_MAX_LOG_BYTES * 16; // 4 MiB
+            docker(List.of("logs", containerId), null, 60, stdoutFile, stderrFile, maxArchiveBytes);
+            String fullStdout = readBoundedUtf8(stdoutFile, maxArchiveBytes, token);
+            String fullStderr = readBoundedUtf8(stderrFile, maxArchiveBytes, token);
+            writeRedacted(stdoutFile, fullStdout, token);
+            writeRedacted(stderrFile, fullStderr, token);
+            stdout = tail(fullStdout, config.maxLogBytes());
+            stderr = tail(fullStderr, config.maxLogBytes());
             CmdResult inspect = docker(List.of("inspect", containerId), null, 30, null, null, 8 * 1024 * 1024);
             if (inspect.exitCode == 0) {
                 writeRedacted(archiveDir.resolve("container-inspect.json"), inspect.stdout, token);
@@ -814,9 +869,10 @@ public final class SandboxRunner {
             artifacts = collectArtifacts(stage, request.runtime().dshHomeSubdir());
             Path meta = stage.resolve("run-meta.json");
             JsonNode metaNode = null;
-            if (Files.isRegularFile(meta)) {
+            String metaJson = readSmallRegularFile(meta, 64 * 1024);
+            if (metaJson != null) {
                 try {
-                    metaNode = mapper.readTree(Files.readString(meta, StandardCharsets.UTF_8));
+                    metaNode = mapper.readTree(metaJson);
                     JsonNode pkg = metaNode.path("dshPackageVersion");
                     if (pkg.isString() && !pkg.asText().isBlank()) {
                         observedDshVersion = pkg.asText();
@@ -826,9 +882,11 @@ public final class SandboxRunner {
                 }
             }
             containerPaperBehaviorSha256 = readContainerPaperBehaviorSha256(stage, metaNode);
+            String containerIndexJsSha256 = readContainerAttributionField(stage, metaNode, "indexJsPath");
+            String containerBundleDigest = metaNode != null && metaNode.path("bundleDigestLocal").isString()
+                    ? metaNode.path("bundleDigestLocal").asText() : null;
 
-            // 7. Parse DSH NDJSON from the full archived stdout (redacted).
-            String fullStdout = redact(Files.readString(archiveDir.resolve("stdout.log"), StandardCharsets.UTF_8), token);
+            // 7. Parse DSH NDJSON from the already-loaded redacted stdout.
             List<String> skillNames = new ArrayList<>();
             List<SandboxExecutionResult.SandboxToolCall> calls = new ArrayList<>();
             boolean[] skillCalled = new boolean[]{false};
@@ -852,15 +910,22 @@ public final class SandboxRunner {
                 status = SandboxStatus.NON_ZERO_EXIT;
             }
             // R05 attribution gate: candidate bind mount must expose exactly the host-verified
-            // paper-behavior.md. Fail closed as an infrastructure/mount failure while preserving logs.
+            // paper-behavior.md (and index.js / bundleDigestLocal when reported). Fail closed while preserving logs.
+            boolean paperMismatch = attributionMismatch(true, v.hostPaperBehaviorSha256(), containerPaperBehaviorSha256);
+            boolean indexMismatch = v.hostIndexJsSha256() != null && containerIndexJsSha256 != null
+                    && !v.hostIndexJsSha256().equals(containerIndexJsSha256);
+            boolean digestMismatch = containerBundleDigest != null && !containerBundleDigest.isBlank()
+                    && !v.bundleDigest().equals(containerBundleDigest);
             if (v.bundleHostBindSource() != null && status != SandboxStatus.CANCELLED
-                    && attributionMismatch(true, v.hostPaperBehaviorSha256(), containerPaperBehaviorSha256)) {
+                    && (paperMismatch || indexMismatch || digestMismatch)) {
                 status = SandboxStatus.START_FAILED;
                 errorCode = "BUNDLE_DIGEST_MISMATCH";
                 errorMessage = "BUNDLE_ATTRIBUTION_MISMATCH: container paper-behavior.md sha256="
                         + (containerPaperBehaviorSha256 == null ? "missing" : containerPaperBehaviorSha256)
                         + " expected=" + (v.hostPaperBehaviorSha256() == null ? "missing" : v.hostPaperBehaviorSha256())
-                        + " bundleDigest=" + v.bundleDigest();
+                        + " bundleDigest=" + v.bundleDigest()
+                        + (indexMismatch ? " indexJsMismatch=true" : "")
+                        + (digestMismatch ? " containerBundleDigest=" + containerBundleDigest : "");
             }
         } catch (Exception e) {
             errorCode = "RUNNER_INTERNAL_ERROR";
@@ -1083,9 +1148,13 @@ public final class SandboxRunner {
     private void performStopThenKill(String containerId) {
         docker(List.of("stop", "-t", Integer.toString(config.killGraceSeconds()), containerId), null,
                 config.killGraceSeconds() + 30, null, null, 0);
-        DockerState state = inspectContainerState(containerId);
-        if (state.running) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            DockerState state = inspectContainerState(containerId);
+            if (!state.running) {
+                break;
+            }
             docker(List.of("kill", containerId), null, 20, null, null, 0);
+            if (attempt == 1) sleepQuietly(200L);
         }
     }
 
@@ -1363,20 +1432,25 @@ public final class SandboxRunner {
      * the standalone {@code bundle-attribution.json} copied from {@code /workspace/run}.
      */
     private String readContainerPaperBehaviorSha256(Path stage, JsonNode metaNode) {
+        return readContainerAttributionField(stage, metaNode, "paperBehaviorPath");
+    }
+
+    private String readContainerAttributionField(Path stage, JsonNode metaNode, String fieldName) {
         if (metaNode != null) {
             JsonNode attr = metaNode.path("bundleAttribution");
             if (attr.isObject()) {
-                JsonNode value = attr.path("paperBehaviorPath");
+                JsonNode value = attr.path(fieldName);
                 if (value.isString() && !value.asText().isBlank()) {
                     return value.asText();
                 }
             }
         }
         Path file = stage.resolve(BUNDLE_ATTRIBUTION_FILE);
-        if (Files.isRegularFile(file)) {
+        String json = readSmallRegularFile(file, 64 * 1024);
+        if (json != null) {
             try {
-                JsonNode attr = mapper.readTree(Files.readString(file, StandardCharsets.UTF_8));
-                JsonNode value = attr.path("paperBehaviorPath");
+                JsonNode attr = mapper.readTree(json);
+                JsonNode value = attr.path(fieldName);
                 if (value.isString() && !value.asText().isBlank()) {
                     return value.asText();
                 }
@@ -1385,6 +1459,48 @@ public final class SandboxRunner {
             }
         }
         return null;
+    }
+
+    private static String readSmallRegularFile(Path file, int maxBytes) {
+        try {
+            if (file == null || Files.isSymbolicLink(file) || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                return null;
+            }
+            if (Files.size(file) > maxBytes) {
+                return null;
+            }
+            try (InputStream in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+                byte[] bytes = in.readNBytes(maxBytes + 1);
+                if (bytes.length > maxBytes) return null;
+                return new String(bytes, StandardCharsets.UTF_8);
+            }
+        } catch (IOException ignored) {
+            return null;
+        }
+    }
+
+    private static String readBoundedUtf8(Path file, int maxBytes, String token) {
+        if (file == null || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            return "";
+        }
+        try (InputStream in = Files.newInputStream(file, LinkOption.NOFOLLOW_LINKS)) {
+            byte[] bytes = in.readNBytes(maxBytes);
+            return redact(new String(bytes, StandardCharsets.UTF_8), token);
+        } catch (IOException e) {
+            return "";
+        }
+    }
+
+    private static void redactFileIfExists(Path file, String token) {
+        if (file == null || token == null || token.isEmpty() || !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+            return;
+        }
+        try {
+            String text = readBoundedUtf8(file, 256 * 1024, token);
+            Files.writeString(file, text, StandardCharsets.UTF_8);
+        } catch (IOException ignored) {
+            // best-effort archive redaction
+        }
     }
 
     private static void writeRedacted(Path file, String content, String token) {

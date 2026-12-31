@@ -51,7 +51,7 @@ public record WorkerConfig(
                 corpusStoreDir, corpusStoreHostDir, artifactCollectDir, s3Endpoint, s3Region, s3Bucket,
                 s3AccessKey, s3SecretKey, sandboxImageRef, sandboxNetwork,
                 claimPurposes, executionIdPrefix, orphanCleanupEnabled,
-                "/var/lib/pa-worker/bundles", "/home/shenan/paper-agent-bundles", 64);
+                "/var/lib/pa-worker/bundles", "/var/lib/paper-agent/bundles", 64);
     }
     /** Backward-compatible constructor for pre-R04 callers/tests: REGRESSION only, default prefix, cleanup on. */
     public WorkerConfig(String platformBaseUrl, String workerToken, String workerId, long pollIntervalMs,
@@ -93,7 +93,7 @@ public record WorkerConfig(
                 (int) parseLong(env.apply("MODEL_RELAY_PORT"), 8317L),
                 Set.copyOf(hosts),
                 defaultStr(env.apply("CORPUS_STORE_DIR"), "/corpora"),
-                defaultStr(env.apply("CORPUS_STORE_HOST_DIR"), "/home/shenan/paper-agent-corpora"),
+                defaultStr(env.apply("CORPUS_STORE_HOST_DIR"), "/var/lib/paper-agent/corpora"),
                 defaultStr(env.apply("ARTIFACT_COLLECT_DIR"), "/var/lib/pa-worker/artifacts"),
                 defaultStr(env.apply("S3_ENDPOINT"), "http://s3:8333"),
                 defaultStr(env.apply("S3_REGION"), "us-east-1"),
@@ -106,17 +106,24 @@ public record WorkerConfig(
                 parseExecutionIdPrefix(env.apply("WORKER_EXECUTION_ID_PREFIX")),
                 parseBoolean(env.apply("WORKER_ORPHAN_CLEANUP_ENABLED"), true),
                 defaultStr(env.apply("BUNDLE_STORE_DIR"), "/var/lib/pa-worker/bundles"),
-                defaultStr(env.apply("BUNDLE_STORE_HOST_DIR"), "/home/shenan/paper-agent-bundles"),
+                defaultStr(env.apply("BUNDLE_STORE_HOST_DIR"), "/var/lib/paper-agent/bundles"),
                 (int) parseLong(env.apply("WORKER_BUNDLE_CACHE_MAX"), 64L)
         );
     }
+
+    private static final Set<String> VALID_PURPOSES = Set.of("REGRESSION", "RSI_TRAIN", "RSI_VAL", "RSI_TEST");
 
     public static List<String> parsePurposes(String raw) {
         if (raw == null || raw.isBlank()) return List.of("REGRESSION");
         List<String> out = new ArrayList<>();
         for (String part : raw.split(",")) {
             String v = part.trim();
-            if (!v.isEmpty() && !out.contains(v)) out.add(v);
+            if (v.isEmpty()) continue;
+            if (!VALID_PURPOSES.contains(v)) {
+                throw new IllegalArgumentException("Invalid WORKER_CLAIM_PURPOSES entry: " + v
+                        + " (allowed: " + VALID_PURPOSES + ")");
+            }
+            if (!out.contains(v)) out.add(v);
         }
         return out.isEmpty() ? List.of("REGRESSION") : List.copyOf(out);
     }

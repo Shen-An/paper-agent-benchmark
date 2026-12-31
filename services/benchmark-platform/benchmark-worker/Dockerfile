@@ -13,7 +13,7 @@ RUN --mount=type=cache,target=/root/.m2 mvn -B -s /tmp/maven-settings.xml -f ser
 
 FROM eclipse-temurin:21-jre
 COPY --from=docker:28-cli /usr/local/bin/docker /usr/local/bin/docker
-RUN mkdir -p /app /var/lib/pa-worker/artifacts/.tmp
+RUN mkdir -p /app /var/lib/pa-worker/artifacts/.tmp /var/lib/pa-worker/bundles
 COPY --from=build /build/services/benchmark-platform/benchmark-worker/target/benchmark-worker-0.1.0-SNAPSHOT.jar /app/benchmark-worker.jar
 ENV JAVA_TOOL_OPTIONS="-Xmx384m -Djava.io.tmpdir=/var/lib/pa-worker/artifacts/.tmp"
-ENTRYPOINT ["java", "-Xmx384m", "-Djava.io.tmpdir=/var/lib/pa-worker/artifacts/.tmp", "-jar", "/app/benchmark-worker.jar"]
+ENTRYPOINT ["java", "-jar", "/app/benchmark-worker.jar"]

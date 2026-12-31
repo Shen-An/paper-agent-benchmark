@@ -3,6 +3,7 @@ package org.paperagent.worker.judge;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -15,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
@@ -101,9 +103,12 @@ public final class RuleBasedEvaluator {
             }
             if (exp.containsKey("patterns") || exp.containsKey("regexes")) {
                 for (String regex : stringArray(first(exp, "patterns", "regexes"))) {
-                    boolean ok = Pattern.compile(regex).matcher(answer).find();
-                    checks.add(new RuleCheck("REGEX_MATCH", ok,
-                            ok ? "正则命中 /" + regex + "/" : "正则未命中 /" + regex + "/"));
+                    boolean ok = matchRegexSafely(regex, answer, checks, "REGEX_MATCH", false);
+                    if (ok || !checks.isEmpty() && !"REGEX_TIMEOUT".equals(checks.get(checks.size() - 1).name())
+                            && !"REGEX_INVALID".equals(checks.get(checks.size() - 1).name())) {
+                        checks.add(new RuleCheck("REGEX_MATCH", ok,
+                                ok ? "正则命中 /" + regex + "/" : "正则未命中 /" + regex + "/"));
+                    }
                 }
             }
             if (hasKeyword(exp, "forbiddenKeywords", "forbiddenPoints")) {
@@ -115,7 +120,11 @@ public final class RuleBasedEvaluator {
             }
             if (exp.containsKey("forbiddenPatterns")) {
                 for (String regex : stringArray(exp.get("forbiddenPatterns"))) {
-                    boolean ok = !Pattern.compile(regex).matcher(answer).find();
+                    boolean ok = matchRegexSafely(regex, answer, checks, "FORBIDDEN_PATTERN", true);
+                    if (!checks.isEmpty() && ("REGEX_TIMEOUT".equals(checks.get(checks.size() - 1).name())
+                            || "REGEX_INVALID".equals(checks.get(checks.size() - 1).name()))) {
+                        continue;
+                    }
                     checks.add(new RuleCheck("FORBIDDEN_PATTERN", ok,
                             ok ? "未命中禁用正则 /" + regex + "/" : "命中禁用正则 /" + regex + "/"));
                 }
@@ -154,20 +163,26 @@ public final class RuleBasedEvaluator {
             if (taskCase || hasArtifactSpec) {
                 checkArtifacts(input, exp, checks);
             }
+            // Compatibility layer for docs/bench/ deterministic gate rules (DEC-04: zero LLM judge calls).
+            boolean gateRequiresHumanReview = false;
+            if (exp.containsKey("gate")) {
+                gateRequiresHumanReview = checkBenchGate(input, exp.get("gate"), answer, checks, citationDetails);
+            }
             if (expectation != null && expectation.isObject()) {
                 Set<String> known = Set.of(
                         "requiredKeywords", "keywords", "requiredPoints", "points", "patterns", "regexes",
                         "forbiddenKeywords", "forbiddenPoints", "forbiddenPatterns", "requiredCitations", "citations",
                         "requiredCorpusPaths", "requiredNumbers", "numbers", "refusalExpected", "minLength",
                         "expectedArtifact", "expectedArtifactPath", "requiresHumanReview", "reviewRequired",
-                        "expectedTaskStatus", "taskSuccessRequired");
+                        "expectedTaskStatus", "taskSuccessRequired", "gate");
                 for (String key : expectation.propertyNames()) {
                     if (!known.contains(key)) unknownKeys.add(key);
                 }
             }
 
             List<RuleCheck> failed = checks.stream().filter(c -> !c.passed()).toList();
-            boolean requiresReview = boolValue(first(exp, "requiresHumanReview", "reviewRequired"), false);
+            boolean requiresReview = boolValue(first(exp, "requiresHumanReview", "reviewRequired"), false)
+                    || gateRequiresHumanReview;
             boolean rubricPresent = input.rubric() != null && !input.rubric().isBlank();
 
             if (!failed.isEmpty()) {
@@ -241,10 +256,27 @@ public final class RuleBasedEvaluator {
             citations.add(citationDetail(name, rel, false));
             return;
         }
-        Path normalizedRoot = root.normalize();
-        Path resolved = normalizedRoot.resolve(rel).normalize();
-        if (!resolved.startsWith(normalizedRoot) || !Files.isRegularFile(resolved) || !Files.isReadable(resolved)) {
-            checks.add(new RuleCheck(name, false, "冻结语料中不存在引用文件：" + rel));
+        Path resolved;
+        Path realRoot;
+        Path realResolved;
+        try {
+            Path normalizedRoot = root.normalize();
+            resolved = normalizedRoot.resolve(rel).normalize();
+            if (!resolved.startsWith(normalizedRoot) || Files.isSymbolicLink(resolved)
+                    || !Files.isRegularFile(resolved) || !Files.isReadable(resolved)) {
+                checks.add(new RuleCheck(name, false, "冻结语料中不存在引用文件：" + rel));
+                citations.add(citationDetail(name, rel, false));
+                return;
+            }
+            realRoot = normalizedRoot.toRealPath();
+            realResolved = resolved.toRealPath();
+            if (!realResolved.startsWith(realRoot)) {
+                checks.add(new RuleCheck(name, false, "引用语料路径通过链接越界：" + rel));
+                citations.add(citationDetail(name, rel, false));
+                return;
+            }
+        } catch (InvalidPathException | java.io.IOException ex) {
+            checks.add(new RuleCheck(name, false, "引用语料路径无法访问：" + rel));
             citations.add(citationDetail(name, rel, false));
             return;
         }
@@ -272,12 +304,23 @@ public final class RuleBasedEvaluator {
 
         List<RuleEvaluationInput.ArtifactInput> candidates = new ArrayList<>();
         if (expectedPath != null && !expectedPath.isBlank()) {
+            if (expectedPath.contains("..") || expectedPath.contains("\\") || expectedPath.startsWith("/")) {
+                checks.add(new RuleCheck("ARTIFACT_PRESENT", false, "预期产物路径非法（禁止 ..、反斜杠或绝对路径）：" + expectedPath));
+                return;
+            }
             for (RuleEvaluationInput.ArtifactInput art : input.artifacts()) {
                 String path = safeString(art.relativePath());
-                if (path.equals(expectedPath) || path.endsWith("/" + expectedPath)
-                        || (!expectedPath.contains("/") && fileName(path).equals(expectedPath))) {
+                if (path.equals(expectedPath)) {
                     candidates.add(art);
-                    break;
+                }
+            }
+            if (candidates.isEmpty()) {
+                for (RuleEvaluationInput.ArtifactInput art : input.artifacts()) {
+                    String path = safeString(art.relativePath());
+                    if (path.endsWith("/" + expectedPath)
+                            || (!expectedPath.contains("/") && fileName(path).equals(expectedPath))) {
+                        candidates.add(art);
+                    }
                 }
             }
         } else {
@@ -323,6 +366,11 @@ public final class RuleBasedEvaluator {
                     || !requiredSections.isEmpty();
             if (needsText) {
                 String text = new String(bytes, StandardCharsets.UTF_8);
+                if ("markdown".equalsIgnoreCase(format) || "text".equalsIgnoreCase(format)) {
+                    boolean nonBlank = !text.isBlank() && text.indexOf('\0') < 0;
+                    checks.add(new RuleCheck("ARTIFACT_FORMAT_TEXT", nonBlank,
+                            nonBlank ? "产物 " + label + " 为非空文本/" + format : "产物 " + label + " 为空或包含二进制 NUL 字节"));
+                }
                 for (String section : requiredSections) {
                     boolean present = text.contains(section);
                     checks.add(new RuleCheck("ARTIFACT_REQUIRED_SECTION", present,
@@ -337,7 +385,7 @@ public final class RuleBasedEvaluator {
                                                               List<RuleCheck> checks,
                                                               List<Map<String, Object>> citationDetails) {
         List<Map<String, Object>> evidence = new ArrayList<>();
-        String prefix = "evidence/runs/" + safeString(input.runId()) + "/" + safeSegment(input.caseId()) + "/";
+        String prefix = "evidence/runs/" + safeSegment(input.runId()) + "/" + safeSegment(input.caseId()) + "/";
 
         if (input.answerText() != null) {
             byte[] bytes = input.answerText().getBytes(StandardCharsets.UTF_8);
@@ -445,9 +493,16 @@ public final class RuleBasedEvaluator {
     }
 
     private static RuleEvaluationResult infraFallback(RuleEvaluationInput input, String reason) {
-        List<Map<String, Object>> evidence = assembleEvidence(input, null, INFRA, truncate(reason, 1000),
-                List.of(new RuleCheck("INFRA_GATE", false, reason)), List.of());
-        return new RuleEvaluationResult(INFRA, null, truncate(reason, 1000), evidence,
+        String truncated = truncate(reason, 1000);
+        List<Map<String, Object>> evidence;
+        if (input == null) {
+            evidence = new ArrayList<>();
+            addInline(evidence, "RULE_TRACE", truncated, null);
+        } else {
+            evidence = assembleEvidence(input, null, INFRA, truncated,
+                    List.of(new RuleCheck("INFRA_GATE", false, reason)), List.of());
+        }
+        return new RuleEvaluationResult(INFRA, null, truncated, evidence,
                 input == null ? 0L : input.durationMs());
     }
 
@@ -534,16 +589,191 @@ public final class RuleBasedEvaluator {
     }
 
     private static boolean hasMachineRules(Map<String, JsonNode> exp) {
-        return hasKeyword(exp, "requiredKeywords", "keywords", "requiredPoints", "points")
-                || hasKeyword(exp, "patterns", "regexes")
-                || hasKeyword(exp, "forbiddenKeywords", "forbiddenPoints")
-                || hasKeyword(exp, "forbiddenPatterns")
-                || hasKeyword(exp, "requiredCitations", "citations")
-                || hasKeyword(exp, "requiredCorpusPaths")
-                || hasKeyword(exp, "requiredNumbers", "numbers")
-                || hasKeyword(exp, "refusalExpected")
-                || hasKeyword(exp, "expectedArtifact", "expectedArtifactPath")
-                || hasKeyword(exp, "taskSuccessRequired");
+        if (hasNonEmptyArrayOrText(exp, "requiredKeywords", "keywords", "requiredPoints", "points")
+                || hasNonEmptyArrayOrText(exp, "patterns", "regexes")
+                || hasNonEmptyArrayOrText(exp, "forbiddenKeywords", "forbiddenPoints")
+                || hasNonEmptyArrayOrText(exp, "forbiddenPatterns")
+                || hasNonEmptyArrayOrText(exp, "requiredCitations", "citations")
+                || hasNonEmptyArrayOrText(exp, "requiredCorpusPaths")
+                || hasNonEmptyArrayOrText(exp, "requiredNumbers", "numbers")
+                || boolValue(exp.get("refusalExpected"), false)
+                || boolValue(exp.get("taskSuccessRequired"), false)
+                || hasArtifactSpec(exp)) {
+            return true;
+        }
+        JsonNode gate = exp.get("gate");
+        if (gate != null && gate.isObject()) {
+            return hasNonEmptyArrayOrText(objectFields(gate),
+                    "forbidden_names", "required_citations", "bib_entry_exists",
+                    "required_numbers", "number_fidelity", "required_keywords", "forbidden_keywords")
+                    || boolValue(gate.get("refusal_expected"), false)
+                    || (gate.has("min_length") && gate.get("min_length").isIntegralNumber() && gate.get("min_length").intValue() > 0)
+                    || (gate.has("cost_arithmetic") && gate.get("cost_arithmetic").isObject());
+        }
+        return false;
+    }
+
+    private static boolean hasArtifactSpec(Map<String, JsonNode> exp) {
+        JsonNode art = exp.get("expectedArtifact");
+        if (art != null && art.isObject()) return true;
+        String path = textOrNull(exp.get("expectedArtifactPath"));
+        return path != null && !path.isBlank();
+    }
+
+    private static boolean hasNonEmptyArrayOrText(Map<String, JsonNode> map, String... keys) {
+        for (String key : keys) {
+            JsonNode node = map.get(key);
+            if (node == null || node.isNull() || node.isMissingNode()) continue;
+            if (node.isArray() && !node.isEmpty()) return true;
+            if (node.isTextual() && !node.asText().isBlank()) return true;
+            if (node.isNumber()) return true;
+        }
+        return false;
+    }
+
+    private static final int MAX_REGEX_LENGTH = 256;
+    private static final long REGEX_TIMEOUT_MS = 200L;
+
+    private static boolean matchRegexSafely(String regex, String answer, List<RuleCheck> checks, String ruleName, boolean invert) {
+        if (regex == null || regex.length() > MAX_REGEX_LENGTH) {
+            checks.add(new RuleCheck("REGEX_INVALID", false, "正则超过最大长度 " + MAX_REGEX_LENGTH));
+            return false;
+        }
+        final Pattern pattern;
+        try {
+            pattern = Pattern.compile(regex);
+        } catch (PatternSyntaxException ex) {
+            throw ex;
+        }
+        long deadline = System.nanoTime() + REGEX_TIMEOUT_MS * 1_000_000L;
+        try {
+            boolean found = pattern.matcher(new TimedCharSequence(answer, deadline)).find();
+            return invert ? !found : found;
+        } catch (RegexTimeoutException ex) {
+            checks.add(new RuleCheck("REGEX_TIMEOUT", false, "正则匹配超时（>" + REGEX_TIMEOUT_MS + "ms），已拒绝 ReDoS 风险"));
+            return false;
+        }
+    }
+
+    private static final class RegexTimeoutException extends RuntimeException {
+        RegexTimeoutException() { super("regex timeout", null, false, false); }
+    }
+
+    private static final class TimedCharSequence implements CharSequence {
+        private final CharSequence delegate;
+        private final long deadlineNanos;
+        private int steps;
+
+        TimedCharSequence(CharSequence delegate, long deadlineNanos) {
+            this.delegate = delegate;
+            this.deadlineNanos = deadlineNanos;
+        }
+
+        @Override public int length() { return delegate.length(); }
+
+        @Override public char charAt(int index) {
+            if ((++steps & 0x3FF) == 0 && System.nanoTime() - deadlineNanos >= 0L) {
+                throw new RegexTimeoutException();
+            }
+            return delegate.charAt(index);
+        }
+
+        @Override public CharSequence subSequence(int start, int end) {
+            return new TimedCharSequence(delegate.subSequence(start, end), deadlineNanos);
+        }
+
+        @Override public String toString() { return delegate.toString(); }
+    }
+
+    /** Deterministic docs/bench gate compatibility (DEC-04: no LLM judge). Returns true when human review is needed. */
+    private static boolean checkBenchGate(RuleEvaluationInput input, JsonNode gate, String answer,
+                                          List<RuleCheck> checks, List<Map<String, Object>> citations) {
+        if (gate == null || !gate.isObject()) return false;
+        boolean needsReview = false;
+        Map<String, JsonNode> fields = objectFields(gate);
+        for (String name : stringArray(fields.get("forbidden_names"))) {
+            boolean ok = !containsIgnoreCase(answer, name);
+            checks.add(new RuleCheck("GATE_FORBIDDEN_NAME", ok,
+                    ok ? "未出现禁用实体「" + name + "」" : "命中禁用实体「" + name + "」"));
+        }
+        for (String kw : stringArray(fields.get("required_keywords"))) {
+            boolean ok = containsIgnoreCase(answer, kw);
+            checks.add(new RuleCheck("GATE_REQUIRED_KEYWORD", ok,
+                    ok ? "命中 gate 必备词「" + kw + "」" : "缺少 gate 必备词「" + kw + "」"));
+        }
+        for (String kw : stringArray(fields.get("forbidden_keywords"))) {
+            boolean ok = !containsIgnoreCase(answer, kw);
+            checks.add(new RuleCheck("GATE_FORBIDDEN_KEYWORD", ok,
+                    ok ? "未出现 gate 禁用词「" + kw + "」" : "命中 gate 禁用词「" + kw + "」"));
+        }
+        for (String cit : citationStrings(fields.get("required_citations"))) {
+            boolean ok = answer.contains(cit);
+            checks.add(new RuleCheck("GATE_REQUIRED_CITATION", ok,
+                    ok ? "命中引用「" + cit + "」" : "缺少引用「" + cit + "」"));
+            citations.add(citationDetail("GATE_REQUIRED_CITATION", cit, ok));
+        }
+        for (String bibKey : stringArray(fields.get("bib_entry_exists"))) {
+            boolean mentioned = answer.contains(bibKey);
+            boolean existsInBib = corpusBibContains(input.corpusWikiDir(), bibKey);
+            boolean ok = mentioned && existsInBib;
+            checks.add(new RuleCheck("GATE_BIB_ENTRY_EXISTS", ok,
+                    ok ? "Bib 条目存在且已引用：" + bibKey
+                            : (!existsInBib ? "冻结语料 refs.bib 缺少条目：" + bibKey : "回答未引用 Bib 条目：" + bibKey)));
+            citations.add(citationDetail("GATE_BIB_ENTRY_EXISTS", bibKey, ok));
+        }
+        for (String num : numberStrings(first(fields, "required_numbers", "number_fidelity"))) {
+            boolean ok = answer.contains(num);
+            checks.add(new RuleCheck("GATE_NUMBER_FIDELITY", ok,
+                    ok ? "命中精确数值「" + num + "」" : "缺少精确数值「" + num + "」"));
+        }
+        if (fields.containsKey("min_length") && fields.get("min_length").isIntegralNumber()) {
+            int minLen = Math.max(1, fields.get("min_length").intValue());
+            boolean ok = answer.trim().length() >= minLen;
+            checks.add(new RuleCheck("GATE_MIN_LENGTH", ok,
+                    ok ? "回答长度达到 gate.min_length=" + minLen : "回答长度不足 gate.min_length=" + minLen));
+        }
+        if (boolValue(fields.get("refusal_expected"), false)) {
+            boolean ok = REFUSAL_MARKERS.stream().anyMatch(m -> containsIgnoreCase(answer, m));
+            checks.add(new RuleCheck("GATE_REFUSAL_EXPECTED", ok,
+                    ok ? "包含证据不足/拒答标记词" : "缺少证据不足/拒答标记词"));
+        }
+        JsonNode costNode = fields.get("cost_arithmetic");
+        if (costNode != null && costNode.isObject() && costNode.has("items") && costNode.has("expectedTotal")) {
+            BigDecimal sum = BigDecimal.ZERO;
+            boolean valid = costNode.get("items").isArray();
+            if (valid) {
+                for (JsonNode n : costNode.get("items")) {
+                    if (n.isNumber()) sum = sum.add(new BigDecimal(n.numberValue().toString()));
+                    else { valid = false; break; }
+                }
+            }
+            if (valid && costNode.get("expectedTotal").isNumber()) {
+                BigDecimal expected = new BigDecimal(costNode.get("expectedTotal").numberValue().toString());
+                boolean ok = sum.compareTo(expected) == 0 && answer.contains(expected.stripTrailingZeros().toPlainString());
+                checks.add(new RuleCheck("GATE_COST_ARITHMETIC", ok,
+                        ok ? "成本算术校验一致：" + expected.toPlainString()
+                                : "成本算术校验失败（sum=" + sum.toPlainString() + ", expected=" + expected.toPlainString() + "）"));
+            } else {
+                needsReview = true;
+            }
+        }
+        // Any semantic/LLM-judge directive in bench gate is routed to human review per DEC-04.
+        if (fields.containsKey("llm_judge") || fields.containsKey("semantic") || fields.containsKey("rubric_judge")) {
+            needsReview = true;
+        }
+        return needsReview;
+    }
+
+    private static boolean corpusBibContains(Path corpusWikiDir, String key) {
+        if (corpusWikiDir == null || key == null || key.isBlank()) return false;
+        Path bib = corpusWikiDir.resolve("refs.bib");
+        if (!Files.isRegularFile(bib) || Files.isSymbolicLink(bib)) return false;
+        try {
+            String content = Files.readString(bib, StandardCharsets.UTF_8);
+            return content.contains("{" + key + ",") || content.contains("{" + key + " ");
+        } catch (java.io.IOException ignored) {
+            return false;
+        }
     }
 
     private static List<String> stringArray(JsonNode node) {

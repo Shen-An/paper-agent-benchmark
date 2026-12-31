@@ -100,6 +100,9 @@ public final class BundleDigests {
         if (rel == null || rel.isEmpty()) {
             throw new IllegalArgumentException("bundle relative path must not be empty");
         }
+        if (rel.indexOf('\0') >= 0 || rel.indexOf('\n') >= 0 || rel.indexOf('\r') >= 0) {
+            throw new IllegalArgumentException("bundle relative path must not contain control characters: " + rel);
+        }
         if (rel.indexOf('\\') >= 0) {
             throw new IllegalArgumentException("bundle relative path must use '/' separators: " + rel);
         }
@@ -125,7 +128,8 @@ public final class BundleDigests {
         }
     }
 
-    private static String sha256File(Path file) {
+    /** Lowercase hex SHA-256 of the regular file at {@code file}. */
+    public static String sha256File(Path file) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             try (InputStream in = Files.newInputStream(file)) {
