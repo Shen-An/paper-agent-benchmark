@@ -50,12 +50,12 @@ I-T 组用后发论文的核心机制作为奖励信号，通过隔离快照、�
 
 ## 判分架构
 
-**两层，顺序执行**：
+> **平台权威对齐说明（DEC-04）**：正式评测平台以 [RuleBasedEvaluator](../../services/benchmark-platform/benchmark-worker/src/main/java/org/paperagent/worker/judge/RuleBasedEvaluator.java)（`rules-v1`）为准，**正式判分链路不调用 LLM Judge**（零外部/模型判分依赖）。本目录的 `docs/bench/*.jsonl` 题库可通过兼容转换脚本 [convert-bench-jsonl.mjs](../../deploy/scripts/convert-bench-jsonl.mjs) 导入平台：其中确定性 `gate` 子句（如 `locator_exists`、`entity_exists`、`sections_required`、`forbidden_names`、`bib_entry_exists`、`number_fidelity`、`cost_arithmetic`）映射到 `expectation` 硬规则，语料路径统一转为只读挂载 `/workspace/wiki/read` 的相对路径；涉及 `judgeRubric` 或开放语义判定的条目一律标记 `requiresHumanReview: true` 转人工复核。
+
+**题库侧两层设计说明**：
 
 1. **确定性 Gate（资格门控）**：格式、算术、引用、参考文献、弃权五组，任一不通过记 0 分，不进入下一层。
-2. **LLM as Judge（质量软打分）**：只在 gate 通过后运行，按 rubric 各维度打 0–3 分，固定模型、温度 0、三次调用取 trimmed mean。
-
-Gate 通过不等于得分，只代表有资格进入质量评审。这样正则类规则不会被优化成"凑格式拿分"——它只能保证进门，拿不到质量分。
+2. **软评审维度（`judgeRubric`）**：仅作离线研究或人工复核维度参考；在正式平台运行中转入人工复核队列（`PENDING_REVIEW`），不自动调用 LLM 打分。
 
 ## 三条不可绕过的约束
 
