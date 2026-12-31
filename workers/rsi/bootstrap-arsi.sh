@@ -3,7 +3,7 @@ set -euo pipefail
 
 worker="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo="$worker/.upstream/arsi-source"
-revision="$(cat "$worker/arsi.version")"
+revision="$(tr -d '[:space:]\r' < "$worker/arsi.version")"
 url=https://github.com/ARSI-LAB/ARSI.git
 
 if [[ -d "$repo/.git" ]]; then

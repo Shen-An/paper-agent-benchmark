@@ -28,11 +28,21 @@ export function loadBaselineBundleTree(bundleDir) {
   return { kind: 'file-tree', files };
 }
 
-/** Overlay harness-root candidate files onto full baseline bundle tree (candidate wins). */
+/** Overlay harness-root candidate files onto full baseline bundle tree (candidate wins, deletions honored). */
 export function overlayTree(baseTree, overlay) {
-  const byPath = new Map(baseTree.files.map((f) => [f.path, f]));
+  const overlayHasPlugins = overlay.files.some((f) => typeof f.path === 'string' && f.path.startsWith('plugins/'));
+  const byPath = new Map();
+  for (const f of baseTree.files) {
+    // When candidate supplies a harness plugins/ snapshot, drop baseline plugins/ first so deletions take effect.
+    if (overlayHasPlugins && typeof f.path === 'string' && f.path.startsWith('plugins/')) continue;
+    byPath.set(f.path, f);
+  }
   for (const f of overlay.files) {
-    byPath.set(f.path, { path: f.path, mode: (f.mode & 0o777) || 0o644, base64: f.base64 });
+    byPath.set(f.path, {
+      path: f.path,
+      mode: typeof f.mode === 'number' ? (f.mode & 0o777) : 0o644,
+      base64: f.base64,
+    });
   }
   const files = [...byPath.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
   return { kind: 'file-tree', files };

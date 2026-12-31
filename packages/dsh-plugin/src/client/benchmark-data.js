@@ -470,26 +470,48 @@ export function formatOutcomeCounts(outcomeCounts) {
 
 /** Decidable = PASSED + FAILED only; INFRA_ERROR and PENDING_REVIEW never enter passRate denominator. */
 export function computeRunMetrics(run) {
+  const caseResults = Array.isArray(run?.caseResults) ? run.caseResults : []
+  const counts = run?.outcomeCounts && typeof run.outcomeCounts === 'object' ? run.outcomeCounts : null
+  const useCounts = Boolean(counts && (run?.resultsIncluded === false || (caseResults.length === 0 && Object.keys(counts).length > 0)))
   let passed = 0
   let failed = 0
   let needsReview = 0
   let infraError = 0
   let notRun = 0
-  for (const item of run.caseResults || []) {
-    const v = item.verdict || item.status
-    if (v === 'PASSED' || v === 'PASS') passed += 1
-    else if (v === 'FAILED' || v === 'FAIL') failed += 1
-    else if (v === 'PENDING_REVIEW' || v === 'NEEDS_REVIEW') needsReview += 1
-    else if (v === 'INFRA_ERROR') infraError += 1
-    else if (v === 'NOT_RUN' || v === 'PENDING') notRun += 1
+  if (useCounts) {
+    const n = (key) => (counts[key] === null || counts[key] === undefined ? 0 : Number(counts[key]) || 0)
+    passed = n('PASSED') + n('PASS')
+    failed = n('FAILED') + n('FAIL')
+    needsReview = n('PENDING_REVIEW') + n('NEEDS_REVIEW')
+    infraError = n('INFRA_ERROR')
+    notRun = n('NOT_RUN') + n('PENDING')
+  } else {
+    for (const item of caseResults) {
+      const v = item.verdict || item.status
+      if (v === 'PASSED' || v === 'PASS') passed += 1
+      else if (v === 'FAILED' || v === 'FAIL') failed += 1
+      else if (v === 'PENDING_REVIEW' || v === 'NEEDS_REVIEW') needsReview += 1
+      else if (v === 'INFRA_ERROR') infraError += 1
+      else if (v === 'NOT_RUN' || v === 'PENDING') notRun += 1
+    }
+    passed += run?.basePassed || 0
+    failed += run?.baseFailed || 0
   }
-  passed += run.basePassed || 0
-  failed += run.baseFailed || 0
-  const decidable = passed + failed
-  const counts = run.outcomeCounts || {}
-  const total = run.totalCount !== undefined ? run.totalCount : (run.totalCases !== undefined ? run.totalCases : (decidable + needsReview + infraError + notRun))
-  const passRate = decidable > 0 ? passed / decidable : null
-  const coverage = total > 0 ? decidable / total : null
+  const computedDecidable = passed + failed
+  const decidable = useCounts && run?.decidableCount !== undefined && run?.decidableCount !== null
+    ? Number(run.decidableCount)
+    : computedDecidable
+  const total = run?.totalCount !== undefined && run?.totalCount !== null
+    ? Number(run.totalCount)
+    : (run?.totalCases !== undefined && run?.totalCases !== null
+        ? Number(run.totalCases)
+        : (decidable + needsReview + infraError + notRun))
+  const passRate = useCounts && run?.passRate !== undefined
+    ? (run.passRate === null ? null : Number(run.passRate))
+    : (decidable > 0 ? passed / decidable : null)
+  const coverage = useCounts && run?.coverageRate !== undefined
+    ? (run.coverageRate === null ? null : Number(run.coverageRate))
+    : (total > 0 ? decidable / total : null)
   return {
     passed,
     failed,
@@ -610,12 +632,12 @@ export function formatPlatformError(error) {
 }
 
 export function getCompatibleSuites(suites, agentKey) {
-  return suites.filter((s) => s.agents.includes(agentKey))
+  return suites.filter((s) => !Array.isArray(s.agents) || s.agents.length === 0 || s.agents.includes(agentKey))
 }
 
 export function getCompatibleAgents(agents, suites, suiteVersionId) {
   const suite = suites.find((s) => s.suiteVersionId === suiteVersionId)
-  if (!suite) return agents
+  if (!suite || !Array.isArray(suite.agents) || suite.agents.length === 0) return agents
   return agents.filter((a) => suite.agents.includes(a.agentKey))
 }
 

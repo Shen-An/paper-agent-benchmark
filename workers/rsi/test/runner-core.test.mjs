@@ -4,14 +4,14 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { signRsitok, verifyRsitokLocally, sanitizeErrorText } from '../runner/rsitok.mjs';
 import { buildChildEnv, prepareExperimentWorkspace } from '../runner/workspace.mjs';
 import { assembleBaselineBundle } from '../runner/prepare-baseline-bundle.mjs';
 
-const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../../..');
-const NODE = '/home/shenan/.nvm/versions/node/v24.22.1/bin/node';
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const NODE = process.execPath;
 const YAML = await import(pathToFileURL(path.join(REPO, 'workers/rsi/.upstream/arsi-source/node_modules/yaml/dist/index.js')).href);
 const { runtimeEvolutionFileSchema } = await import(pathToFileURL(path.join(REPO, 'workers/rsi/.upstream/arsi-source/dist/src/contracts/runtime-evolution.js')).href);
 const { validate } = await import(pathToFileURL(path.join(REPO, 'workers/rsi/.upstream/arsi-source/dist/src/shared/schema.js')).href);

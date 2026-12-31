@@ -44,5 +44,6 @@ export function verifyRsitokLocally(token, secret) {
 export function sanitizeErrorText(value) {
   const text = value == null ? '' : String(value);
   return text.replace(/rsitok\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[REDACTED_TOKEN]')
-    .replace(/PAPER_AGENT_RSI_TOKEN_SECRET=[^\s,;]+/g, 'PAPER_AGENT_RSI_TOKEN_SECRET=[REDACTED]');
+    .replace(/Bearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [REDACTED_TOKEN]')
+    .replace(/(PAPER_AGENT_RSI_TOKEN_SECRET|OPTIMIZER_API_KEY|PAPER_AGENT_WORKER_TOKEN)=[^\s,;]+/g, '$1=[REDACTED]');
 }

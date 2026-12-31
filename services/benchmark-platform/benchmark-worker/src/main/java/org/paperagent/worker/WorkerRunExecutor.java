@@ -47,7 +47,7 @@ public final class WorkerRunExecutor {
                              Function<SandboxExecutionRequest, SandboxExecutionResult> sandboxExecutor,
                              Consumer<String> sandboxCanceller, EvidenceUploader uploader,
                              ChannelTokenRegistry registry) {
-        this(config, gateway, sandboxExecutor, sandboxCanceller, uploader, registry, null);
+        this(config, gateway, sandboxExecutor, sandboxCanceller, uploader, registry, (Function<String, byte[]>) null);
     }
 
     /** R05 constructor allowing candidate bundle downloader injection for tests / custom backends. */
@@ -55,19 +55,27 @@ public final class WorkerRunExecutor {
                              Function<SandboxExecutionRequest, SandboxExecutionResult> sandboxExecutor,
                              Consumer<String> sandboxCanceller, EvidenceUploader uploader,
                              ChannelTokenRegistry registry, Function<String, byte[]> bundleDownloader) {
+        this(config, gateway, sandboxExecutor, sandboxCanceller, uploader, registry,
+                new WorkerBundleStore(config.bundleStoreDir(), config.bundleStoreHostDir(),
+                        config.bundleCacheMax(),
+                        bundleDownloader != null ? bundleDownloader : defaultBundleDownloader(uploader)));
+    }
+
+    /** Shared-store constructor used by WorkerScheduler so LRU/refcounts are shared across concurrent runs. */
+    WorkerRunExecutor(WorkerConfig config, PlatformGateway gateway,
+                      Function<SandboxExecutionRequest, SandboxExecutionResult> sandboxExecutor,
+                      Consumer<String> sandboxCanceller, EvidenceUploader uploader,
+                      ChannelTokenRegistry registry, WorkerBundleStore bundleStore) {
         this.config = config;
         this.gateway = gateway;
         this.sandboxExecutor = sandboxExecutor;
         this.sandboxCanceller = sandboxCanceller;
         this.uploader = uploader;
         this.registry = registry;
-        Function<String, byte[]> effectiveDownloader = bundleDownloader != null
-                ? bundleDownloader : defaultBundleDownloader(uploader);
-        this.bundleStore = new WorkerBundleStore(config.bundleStoreDir(), config.bundleStoreHostDir(),
-                config.bundleCacheMax(), effectiveDownloader);
+        this.bundleStore = bundleStore;
     }
 
-    private static Function<String, byte[]> defaultBundleDownloader(EvidenceUploader uploader) {
+    static Function<String, byte[]> defaultBundleDownloader(EvidenceUploader uploader) {
         return key -> {
             if (uploader instanceof WorkerS3EvidenceUploader s3Uploader) return s3Uploader.download(key);
             throw new WorkerBundleStore.BundlePreparationException("BUNDLE_DOWNLOAD_UNAVAILABLE",
@@ -117,8 +125,11 @@ public final class WorkerRunExecutor {
                         Map<String, Object> ev = new LinkedHashMap<>();
                         ev.put("evidenceId", "ev-bundle-attribution");
                         ev.put("type", "ATTRIBUTION");
-                        ev.put("summary", "{\"bundleDigest\":\"" + candidateBundleDigest
-                                + "\",\"bundleMountMode\":\"bind-readonly\",\"errorCode\":\"" + code + "\"}");
+                        ev.put("locator", objectKey);
+                        ev.put("summary", truncate(jsonSafe(Map.of(
+                                "bundleDigest", candidateBundleDigest,
+                                "bundleMountMode", "bind-readonly",
+                                "errorCode", code)), 1000));
                         row.put("evidence", List.of(ev));
                         try {
                             gateway.submitResults(lease.runId(), lease.workerId(), lease.epoch(), List.of(row));
@@ -227,17 +238,16 @@ public final class WorkerRunExecutor {
             Map<String, Object> attrEv = new LinkedHashMap<>();
             attrEv.put("evidenceId", "ev-bundle-attribution");
             attrEv.put("type", "ATTRIBUTION");
+            attrEv.put("locator", "rsi/bundles/" + candidateBundle.bundleDigest() + ".zip");
             Object rawAttr = result != null && result.bundleAttribution() != null && !result.bundleAttribution().isEmpty()
                     ? result.bundleAttribution()
                     : Map.of("bundleDigest", candidateBundle.bundleDigest(), "bundleMountMode", "bind-readonly");
-            String summaryText = jsonSafe(rawAttr);
-            attrEv.put("summary", summaryText.length() > 1000 ? summaryText.substring(0, 1000) : summaryText);
+            attrEv.put("summary", truncate(jsonSafe(rawAttr), 1000));
             evidenceList.add(attrEv);
         }
         row.put("evidence", evidenceList);
         try {
-            WorkerApiClient.ResultSubmitResponse sr =
-                    gateway.submitResults(lease.runId(), lease.workerId(), lease.epoch(), List.of(row));
+            WorkerApiClient.ResultSubmitResponse sr = submitResultsWithRetry(lease, List.of(row));
             if (sr != null && "CANCELLING".equals(sr.runStatus())) lease.markCancelling();
         } catch (StaleExecutionEpochException ex) {
             lease.markLeaseLost();
@@ -261,11 +271,23 @@ public final class WorkerRunExecutor {
                                                 String caseId, String caseType, String corpusRev,
                                                 SandboxExecutionResult r, RuntimeException failure, int channelFailures) {
         List<RuleEvaluationInput.ArtifactInput> artifacts = new ArrayList<>();
+        long totalArtifactBytes = 0L;
+        final long maxSingleArtifactBytes = 16L * 1024 * 1024;
+        final long maxTotalArtifactBytes = 32L * 1024 * 1024;
         if (r != null && r.artifacts() != null) {
             for (SandboxExecutionResult.SandboxArtifact a : r.artifacts()) {
                 if (a == null || a.stagedPath() == null) continue;
                 try {
-                    artifacts.add(new RuleEvaluationInput.ArtifactInput(a.relativePath(), Files.readAllBytes(Path.of(a.stagedPath()))));
+                    Path p = Path.of(a.stagedPath());
+                    if (Files.isSymbolicLink(p) || !Files.isRegularFile(p)) continue;
+                    long sz = Files.size(p);
+                    if (sz > maxSingleArtifactBytes || totalArtifactBytes + sz > maxTotalArtifactBytes) {
+                        LOG.log(System.Logger.Level.WARNING, "Artifact skipped (size cap) {0}: {1} bytes", a.relativePath(), sz);
+                        continue;
+                    }
+                    byte[] bytes = Files.readAllBytes(p);
+                    totalArtifactBytes += bytes.length;
+                    artifacts.add(new RuleEvaluationInput.ArtifactInput(a.relativePath(), bytes));
                 } catch (Exception ex) {
                     LOG.log(System.Logger.Level.WARNING, "Artifact read failed {0}: {1}", a.relativePath(), ex.getMessage());
                 }
@@ -397,12 +419,54 @@ public final class WorkerRunExecutor {
         return map;
     }
 
-    private void safeComplete(ActiveRunLease lease, String outcome, String reason) {
-        try {
-            gateway.complete(lease.runId(), lease.workerId(), lease.epoch(), outcome, reason);
-        } catch (RuntimeException ex) {
-            LOG.log(System.Logger.Level.WARNING, "complete({0}) failed for {1}: {2}", outcome, lease.runId(), ex.getMessage());
+    private WorkerApiClient.ResultSubmitResponse submitResultsWithRetry(ActiveRunLease lease, List<Map<String, Object>> rows) {
+        RuntimeException last = null;
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                return gateway.submitResults(lease.runId(), lease.workerId(), lease.epoch(), rows);
+            } catch (StaleExecutionEpochException ex) {
+                throw ex;
+            } catch (WorkerApiException ex) {
+                if (ex.status() >= 400 && ex.status() < 500 && ex.status() != 429) throw ex;
+                last = ex;
+            } catch (RuntimeException ex) {
+                last = ex;
+            }
+            if (attempt < 3) sleepBackoff(200L * attempt);
         }
+        throw last;
+    }
+
+    private void safeComplete(ActiveRunLease lease, String outcome, String reason) {
+        for (int attempt = 1; attempt <= 3; attempt++) {
+            try {
+                gateway.complete(lease.runId(), lease.workerId(), lease.epoch(), outcome, reason);
+                return;
+            } catch (StaleExecutionEpochException ex) {
+                LOG.log(System.Logger.Level.WARNING, "complete({0}) stale epoch for {1}", outcome, lease.runId());
+                return;
+            } catch (WorkerApiException ex) {
+                if (ex.status() >= 400 && ex.status() < 500 && ex.status() != 429) {
+                    LOG.log(System.Logger.Level.WARNING, "complete({0}) rejected ({1}) for {2}: {3}",
+                            outcome, ex.status(), lease.runId(), ex.getMessage());
+                    return;
+                }
+                LOG.log(System.Logger.Level.WARNING, "complete({0}) transient failure (attempt {1}) for {2}: {3}",
+                        outcome, attempt, lease.runId(), ex.getMessage());
+            } catch (RuntimeException ex) {
+                LOG.log(System.Logger.Level.WARNING, "complete({0}) failed (attempt {1}) for {2}: {3}",
+                        outcome, attempt, lease.runId(), ex.getMessage());
+            }
+            if (attempt < 3) sleepBackoff(250L * attempt);
+        }
+    }
+
+    private static void sleepBackoff(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException ex) { Thread.currentThread().interrupt(); }
+    }
+
+    private static String truncate(String s, int max) {
+        return s == null || s.length() <= max ? s : s.substring(0, max);
     }
 
     private void cancelActiveSandboxes(ActiveRunLease lease) {

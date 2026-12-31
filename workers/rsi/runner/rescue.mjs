@@ -5,8 +5,10 @@ const TERMINAL_RUN = new Set(['COMPLETED', 'REVIEW_REQUIRED', 'FAILED', 'CANCELL
 const TERMINAL_EXP = new Set(['COMPLETED', 'COMPLETED_INCOMPLETE_TEST', 'BUDGET_EXHAUSTED', 'CANCELLED', 'FAILED']);
 
 function isBudgetError(err) {
-  const text = String(err?.message || err?.code || '');
-  return /budget|Budget|BUDGET|wall|timeout|TIMED_OUT|ExperimentBudgetExceeded/.test(text);
+  const code = String(err?.code || '');
+  const text = String(err?.message || '');
+  return /^(BUDGET_EXHAUSTED|ROUND_LIMIT_EXCEEDED|ExperimentBudgetExceeded)$/.test(code)
+    || /\b(ExperimentBudgetExceeded|BUDGET_EXHAUSTED|BUDGET_HARD_CAP|ROUND_LIMIT_EXCEEDED)\b/.test(text);
 }
 
 async function waitRunTerminal(client, runId, signal, timeoutMs = 180000) {
@@ -26,6 +28,13 @@ export async function attemptRescueIndependentTest({ client, experimentId, stopR
   const testSuiteId = exp.testSuiteId || exp.suites?.test?.benchmarkSuiteId;
   if (!testSuiteId) throw new Error('RESCUE_TEST_SUITE_MISSING');
 
+  if (exp.executionStatus === 'RUNNING') {
+    await client.transitionStatus(experimentId, {
+      targetStatus: 'INDEPENDENT_TESTING',
+      reason: stopReason,
+    }, signal);
+  }
+
   const h0Body = {
     experimentId, benchmarkSuiteId: testSuiteId, rsiRoundNo: 0,
     agentReleaseId: exp.baseReleaseId,
@@ -38,16 +47,28 @@ export async function attemptRescueIndependentTest({ client, experimentId, stopR
   let htBody = h0Body;
   const selectedRoundNo = exp.selectedRoundNo;
   if (selectedRoundNo != null && selectedRoundNo > 0) {
-    const runsList = await client.listRuns(experimentId, signal);
-    const valCandidate = (runsList.items || []).find((r) => r.runPurpose === 'RSI_VAL'
-      && r.rsiRoundNo === selectedRoundNo && r.candidateVersion);
-    if (valCandidate) {
+    const selectedRound = Array.isArray(exp.rounds)
+      ? exp.rounds.find((r) => r && r.roundNo === selectedRoundNo && r.candidateVersion)
+      : null;
+    if (selectedRound && selectedRound.candidateVersion && selectedRound.bundleDigest) {
       htBody = {
         experimentId, benchmarkSuiteId: testSuiteId, rsiRoundNo: 0,
-        candidateVersion: valCandidate.candidateVersion,
-        bundleDigest: valCandidate.bundleDigest,
-        idempotencyKey: 'rsi-rescue-test-ht-' + valCandidate.candidateVersion,
+        candidateVersion: selectedRound.candidateVersion,
+        bundleDigest: selectedRound.bundleDigest,
+        idempotencyKey: 'rsi-rescue-test-ht-' + selectedRound.candidateVersion,
       };
+    } else {
+      const runsList = await client.listRuns(experimentId, signal);
+      const valCandidate = (runsList.items || []).find((r) => r.runPurpose === 'RSI_VAL'
+        && r.rsiRoundNo === selectedRoundNo && r.candidateVersion);
+      if (valCandidate) {
+        htBody = {
+          experimentId, benchmarkSuiteId: testSuiteId, rsiRoundNo: 0,
+          candidateVersion: valCandidate.candidateVersion,
+          bundleDigest: valCandidate.bundleDigest,
+          idempotencyKey: 'rsi-rescue-test-ht-' + valCandidate.candidateVersion,
+        };
+      }
     }
   }
   const htCreated = await client.submitRun(htBody, signal);

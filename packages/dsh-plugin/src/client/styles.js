@@ -1313,11 +1313,11 @@ export const PLUGIN_CSS = `
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
-  border: 1px solid var(--dsw-border, var(--dsw-alias-border-l2));
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 6px;
-  background: var(--dsw-surface-subtle, var(--dsw-alias-fill-l1));
-  font-family: var(--dsw-font-mono, monospace);
-  font-size: 12px;
-  color: var(--dsw-text, inherit);
+  background: var(--dsw-alias-card-fill);
+  font-family: var(--ds-font-family-code, var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
+  font-size: 0.86em;
+  color: var(--dsw-alias-label-primary);
 }
 `

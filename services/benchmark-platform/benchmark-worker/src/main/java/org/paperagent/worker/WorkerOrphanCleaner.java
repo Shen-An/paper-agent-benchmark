@@ -71,7 +71,35 @@ final class WorkerOrphanCleaner {
                 removeOrphanVolume(executionId, epoch);
             }
         }
+        sweepOrphanVolumes(active);
         return removed;
+    }
+
+    private void sweepOrphanVolumes(Set<String> active) {
+        CmdResult list = docker(List.of("volume", "ls", "-q", "--filter", "label=" + LABEL_SANDBOX + "=true"), 30);
+        if (list.exitCode != 0) return;
+        for (String line : list.stdout.split("\\R")) {
+            String volumeName = line.trim();
+            if (volumeName.isEmpty() || !volumeName.startsWith(VOLUME_PREFIX)) continue;
+            String executionId = volumeName.substring(VOLUME_PREFIX.length());
+            if (executionId.isBlank() || !ownedByThisWorker(executionId) || active.contains(executionId) || !SAFE_ID(executionId)) {
+                continue;
+            }
+            CmdResult inspect = docker(List.of("volume", "inspect", volumeName), 15);
+            if (inspect.exitCode != 0) continue;
+            try {
+                JsonNode root = MAPPER.readTree(inspect.stdout);
+                if (root == null || !root.isArray() || root.isEmpty()) continue;
+                JsonNode labels = root.get(0).path("Labels");
+                if (!"true".equals(labels.path(LABEL_SANDBOX).asText(""))
+                        || !executionId.equals(labels.path(LABEL_EXECUTION_ID).asText(""))) {
+                    continue;
+                }
+            } catch (RuntimeException ex) {
+                continue;
+            }
+            docker(List.of("volume", "rm", volumeName), 30);
+        }
     }
 
     private boolean ownedByThisWorker(String executionId) {
@@ -80,7 +108,7 @@ final class WorkerOrphanCleaner {
             // Generic default worker owns legacy/regular ex-<32hex> containers only; never ex-rsi-*.
             return executionId.matches("ex-[0-9a-f]{32}");
         }
-        return executionId.startsWith(prefix);
+        return executionId.startsWith(prefix) && executionId.substring(prefix.length()).matches("[0-9a-f]{16,64}");
     }
 
     private static boolean SAFE_ID(String value) {
@@ -115,14 +143,27 @@ final class WorkerOrphanCleaner {
         Process p = null;
         try {
             p = new ProcessBuilder(cmd).redirectErrorStream(false).start();
-            byte[] out = p.getInputStream().readAllBytes();
-            byte[] err = p.getErrorStream().readAllBytes();
+            final java.io.InputStream stdoutIn = p.getInputStream();
+            final java.io.InputStream stderrIn = p.getErrorStream();
+            final int cap = 2 * 1024 * 1024;
+            final java.io.ByteArrayOutputStream outBuf = new java.io.ByteArrayOutputStream();
+            final java.io.ByteArrayOutputStream errBuf = new java.io.ByteArrayOutputStream();
+            Thread tOut = new Thread(() -> drainBounded(stdoutIn, outBuf, cap), "orphan-docker-out");
+            Thread tErr = new Thread(() -> drainBounded(stderrIn, errBuf, cap), "orphan-docker-err");
+            tOut.setDaemon(true);
+            tErr.setDaemon(true);
+            tOut.start();
+            tErr.start();
             if (!p.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
                 p.destroyForcibly();
+                tOut.join(1000);
+                tErr.join(1000);
                 return new CmdResult(1, "", "docker timeout");
             }
-            return new CmdResult(p.exitValue(), new String(out, StandardCharsets.UTF_8),
-                    new String(err, StandardCharsets.UTF_8));
+            tOut.join(2000);
+            tErr.join(2000);
+            return new CmdResult(p.exitValue(), outBuf.toString(StandardCharsets.UTF_8),
+                    errBuf.toString(StandardCharsets.UTF_8));
         } catch (IOException ex) {
             return new CmdResult(1, "", ex.getMessage());
         } catch (InterruptedException ex) {
@@ -131,5 +172,20 @@ final class WorkerOrphanCleaner {
         } finally {
             if (p != null && p.isAlive()) p.destroyForcibly();
         }
+    }
+
+    private static void drainBounded(java.io.InputStream in, java.io.ByteArrayOutputStream out, int maxBytes) {
+        byte[] buf = new byte[8192];
+        int total = 0;
+        try {
+            int n;
+            while ((n = in.read(buf)) > 0) {
+                if (total < maxBytes) {
+                    int keep = Math.min(n, maxBytes - total);
+                    out.write(buf, 0, keep);
+                    total += keep;
+                }
+            }
+        } catch (IOException ignored) { }
     }
 }

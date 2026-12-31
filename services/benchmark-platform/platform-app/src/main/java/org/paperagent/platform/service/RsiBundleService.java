@@ -98,6 +98,7 @@ public class RsiBundleService {
     interface BundleObjectStore {
         boolean exists(String key);
         long size(String key);
+        String sha256(String key);
         byte[] get(String key);
         void put(String key, byte[] bytes);
     }
@@ -107,6 +108,7 @@ public class RsiBundleService {
         S3BackedStore(S3ObjectStore s3) { this.s3 = s3; }
         @Override public boolean exists(String key) { return s3.exists(key); }
         @Override public long size(String key) { return s3.stat(key).size(); }
+        @Override public String sha256(String key) { return s3.stat(key).sha256(); }
         @Override public byte[] get(String key) { return s3.get(key).bytes(); }
         @Override public void put(String key, byte[] bytes) { s3.put(key, bytes, "application/zip"); }
     }
@@ -125,6 +127,9 @@ public class RsiBundleService {
         @Override public boolean exists(String key) { return Files.isRegularFile(resolve(key)); }
         @Override public long size(String key) {
             try { return Files.size(resolve(key)); } catch (IOException e) { throw new IllegalStateException(e); }
+        }
+        @Override public String sha256(String key) {
+            return BundleDigests.sha256File(resolve(key));
         }
         @Override public byte[] get(String key) {
             try { return Files.readAllBytes(resolve(key)); } catch (IOException e) { throw new IllegalStateException(e); }
@@ -179,6 +184,9 @@ public class RsiBundleService {
         }
         RsiExperiment exp = rsi.findById(experimentId);
         if (exp == null) throw new ApiException(404, "RSI_EXPERIMENT_NOT_FOUND", "RSI 实验不存在: " + experimentId);
+        if (Set.of("COMPLETED", "FAILED", "CANCELLED").contains(exp.executionStatus())) {
+            throw new ApiException(409, "INVALID_RSI_TRANSITION", "实验已处于终态，不能继续上传候选 Bundle: " + exp.executionStatus());
+        }
         if (file == null || file.isEmpty()) {
             throw new ApiException(422, "INVALID_BUNDLE_ARCHIVE", "bundle 文件字段不能为空");
         }
@@ -282,11 +290,13 @@ public class RsiBundleService {
             }
 
             byte[] canonicalZip = buildCanonicalZipFromDir(candDir, candFiles);
+            zipBytes = null;
+            String canonicalSha = org.paperagent.platform.storage.S3ObjectStoreImpl.sha256Hex(canonicalZip);
             String objectKey = "rsi/bundles/" + bundleDigest + ".zip";
             boolean created = true;
             if (store.exists(objectKey)) {
-                byte[] existing = store.get(objectKey);
-                if (Arrays.equals(existing, canonicalZip)) {
+                String existingSha = store.sha256(objectKey);
+                if (canonicalSha.equalsIgnoreCase(existingSha)) {
                     created = false;
                 } else {
                     store.put(objectKey, canonicalZip);
@@ -334,15 +344,18 @@ public class RsiBundleService {
                 String rawName = entry.getName();
                 validateEntryPath(rawName);
                 String normName = rawName.endsWith("/") ? rawName.substring(0, rawName.length() - 1) : rawName;
+                boolean isDirEntry = entry.isDirectory() || rawName.endsWith("/");
                 Integer mode = unixModes.get(normName);
                 if (mode != null) {
                     int fileType = (mode >>> 16) & 0xF000;
-                    if (fileType != 0 && fileType != 0x8000) {
+                    boolean allowedDir = isDirEntry && (fileType == 0 || fileType == 0x4000);
+                    boolean allowedFile = !isDirEntry && (fileType == 0 || fileType == 0x8000);
+                    if (!allowedDir && !allowedFile) {
                         throw new ApiException(422, "INVALID_BUNDLE_ARCHIVE",
                                 "拒绝软链接或非常规文件类型条目: " + rawName);
                     }
                 }
-                if (entry.isDirectory() || rawName.endsWith("/")) {
+                if (isDirEntry) {
                     continue;
                 }
                 if (!files.add(normName)) {

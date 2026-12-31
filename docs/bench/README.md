@@ -90,6 +90,8 @@ node scripts/release_bench.js --corpus <目录>                                 
 
 规则只做门控、不做加分项，"凑格式"换不来额外分数；gate 项本身按事实与契约设计（定位真实存在、数值精确匹配、bib 命中索引、算术恒等式、判定与错误层一致）。
 
+> **平台权威对齐说明（DEC-04）**：正式评测平台以 [RuleBasedEvaluator](../../services/benchmark-platform/benchmark-worker/src/main/java/org/paperagent/worker/judge/RuleBasedEvaluator.java)（`rules-v1`）与 [BenchBridgeJudge](../../services/benchmark-platform/benchmark-worker/src/main/java/org/paperagent/worker/judge/BenchBridgeJudge.java)（`expectation.bench` 指向本目录用例时经 `bench_runner_bridge.js` 调用 `run_gates.js`）为准，**正式判分链路不调用 LLM Judge**（零外部/模型判分依赖）。本目录的 `docs/bench/*.jsonl` 题库也可通过兼容转换脚本 [convert-bench-jsonl.mjs](../../deploy/scripts/convert-bench-jsonl.mjs) 导入平台：其中确定性 `gate` 子句（如 `locator_exists`、`entity_exists`、`sections_required`、`forbidden_names`、`bib_entry_exists`、`number_fidelity`、`cost_arithmetic`）映射到 `expectation` 硬规则，语料路径统一转为只读挂载 `/workspace/wiki/read` 的相对路径；涉及 `judgeRubric` 或开放语义判定的条目一律标记 `requiresHumanReview: true` 转人工复核（`PENDING_REVIEW`），不自动调用 LLM 打分。
+
 ## 三条不可绕过的约束
 
 * **检索走平台 MCP 工具的内存索引（路径 + 关键词），没有向量库，也没有 BM25 打分。** 题目必须能靠一次 MCP 查询定位；I-T 轨按 cutoff 建独立索引，工具不提供跨快照查询；入池前用同一 MCP 工具 + 固定查询词跑无 LLM 基线闸门。

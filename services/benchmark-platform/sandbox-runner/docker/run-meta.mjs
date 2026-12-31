@@ -1,7 +1,7 @@
 // Writes /workspace/run/run-meta.json on behalf of the sandbox entrypoint.
 // Usage: node /opt/paper-agent/run-meta.mjs <kind> <phase>
 // Kind is "dsh" or "probe"; phase is "start" or "end".
-import { readFileSync, writeFileSync, existsSync, readdirSync, statSync, unlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, readdirSync, lstatSync, unlinkSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
@@ -73,8 +73,13 @@ function hashDirManifest(root) {
   const walk = (d) => {
     for (const name of readdirSync(d)) {
       const full = path.join(d, name);
-      if (statSync(full).isDirectory()) walk(full);
-      else files.push(path.relative(root, full).split(path.sep).join('/'));
+      const st = lstatSync(full);
+      if (st.isSymbolicLink()) {
+        throw new Error(`bundle must not contain symbolic links: ${full}`);
+      }
+      if (st.isDirectory()) walk(full);
+      else if (st.isFile()) files.push(path.relative(root, full).split(path.sep).join('/'));
+      else throw new Error(`bundle contains non-regular file: ${full}`);
     }
   };
   walk(root);

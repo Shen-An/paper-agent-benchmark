@@ -62,7 +62,7 @@ services:
       MODEL_RELAY_ENDPOINT: "http://model-relay:8317/v1"
       PAPER_AGENT_MODEL_ALLOWED_HOSTS: "model-stub,127.0.0.1,localhost"
       CORPUS_STORE_DIR: "/corpora"
-      CORPUS_STORE_HOST_DIR: "${CORPUS_STORE_HOST_DIR:-/home/shenan/paper-agent-corpora}"
+      CORPUS_STORE_HOST_DIR: "${CORPUS_STORE_HOST_DIR:-/var/lib/paper-agent/corpora}"
       ARTIFACT_COLLECT_DIR: "/var/lib/pa-worker/artifacts"
       S3_ENDPOINT: "http://s3:8333"
       S3_REGION: "us-east-1"
@@ -72,14 +72,14 @@ services:
       SANDBOX_IMAGE_REF: "${SANDBOX_IMAGE_REF:-paper-agent-sandbox:0.2.2-rc.5}"
       SANDBOX_NETWORK: "paper-agent-sandbox-net"
       BUNDLE_STORE_DIR: "/var/lib/pa-worker/bundles"
-      BUNDLE_STORE_HOST_DIR: "${BUNDLE_STORE_HOST_DIR:-/home/shenan/paper-agent-bundles}"
+      BUNDLE_STORE_HOST_DIR: "${BUNDLE_STORE_HOST_DIR:-/var/lib/paper-agent/bundles}"
       WORKER_BUNDLE_CACHE_MAX: "64"
       DOCKER_HOST: "unix:///var/run/docker.sock"
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock"
-      - "${CORPUS_STORE_HOST_DIR:-/home/shenan/paper-agent-corpora}:/corpora:ro"
+      - "${CORPUS_STORE_HOST_DIR:-/var/lib/paper-agent/corpora}:/corpora:ro"
       - "worker-artifacts:/var/lib/pa-worker/artifacts"
-      - "${BUNDLE_STORE_HOST_DIR:-/home/shenan/paper-agent-bundles}:/var/lib/pa-worker/bundles"
+      - "${BUNDLE_STORE_HOST_DIR:-/var/lib/paper-agent/bundles}:/var/lib/pa-worker/bundles"
     networks:
       platform-net: {}
       sandbox-net:
@@ -114,7 +114,7 @@ services:
       MODEL_RELAY_ENDPOINT: "http://model-relay-rsi:8317/v1"
       PAPER_AGENT_MODEL_ALLOWED_HOSTS: "model-stub,127.0.0.1,localhost"
       CORPUS_STORE_DIR: "/corpora"
-      CORPUS_STORE_HOST_DIR: "${CORPUS_STORE_HOST_DIR:-/home/shenan/paper-agent-corpora}"
+      CORPUS_STORE_HOST_DIR: "${CORPUS_STORE_HOST_DIR:-/var/lib/paper-agent/corpora}"
       ARTIFACT_COLLECT_DIR: "/var/lib/pa-worker/artifacts"
       S3_ENDPOINT: "http://s3:8333"
       S3_REGION: "us-east-1"
@@ -124,14 +124,14 @@ services:
       SANDBOX_IMAGE_REF: "${SANDBOX_IMAGE_REF:-paper-agent-sandbox:0.2.2-rc.5}"
       SANDBOX_NETWORK: "paper-agent-sandbox-net"
       BUNDLE_STORE_DIR: "/var/lib/pa-worker/bundles"
-      BUNDLE_STORE_HOST_DIR: "${BUNDLE_STORE_HOST_DIR:-/home/shenan/paper-agent-bundles}"
+      BUNDLE_STORE_HOST_DIR: "${BUNDLE_STORE_HOST_DIR:-/var/lib/paper-agent/bundles}"
       WORKER_BUNDLE_CACHE_MAX: "64"
       DOCKER_HOST: "unix:///var/run/docker.sock"
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock"
-      - "${CORPUS_STORE_HOST_DIR:-/home/shenan/paper-agent-corpora}:/corpora:ro"
+      - "${CORPUS_STORE_HOST_DIR:-/var/lib/paper-agent/corpora}:/corpora:ro"
       - "worker-rsi-artifacts:/var/lib/pa-worker/artifacts"
-      - "${BUNDLE_STORE_HOST_DIR:-/home/shenan/paper-agent-bundles}:/var/lib/pa-worker/bundles"
+      - "${BUNDLE_STORE_HOST_DIR:-/var/lib/paper-agent/bundles}:/var/lib/pa-worker/bundles"
     networks:
       platform-net: {}
       sandbox-net:

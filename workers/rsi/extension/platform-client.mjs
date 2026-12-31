@@ -115,12 +115,9 @@ export function createPlatformClient({
   }
   const base = platformBaseUrl.replace(/\/+$/, '');
   const delays = Array.isArray(retryDelaysMs) ? retryDelaysMs : DEFAULT_RETRY_DELAYS_MS;
-  let cachedToken = null;
 
   async function getToken() {
-    if (typeof cachedToken === 'string' && cachedToken.length > 0) return cachedToken;
-    cachedToken = await resolveRunnerToken({ experimentId, runnerTokenEnv, tokenProvider });
-    return cachedToken;
+    return resolveRunnerToken({ experimentId, runnerTokenEnv, tokenProvider });
   }
 
   /**

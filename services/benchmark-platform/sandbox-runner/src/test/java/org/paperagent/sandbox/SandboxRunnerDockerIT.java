@@ -39,7 +39,7 @@ class SandboxRunnerDockerIT {
         R03TestSupport.startFixtures();
         R03TestSupport.awaitFixturesReady();
         R03TestSupport.resetStats();
-        corpusWiki = Path.of("/home/shenan/paper-agent-corpora", R03TestSupport.CORPUS_REV, "wiki");
+        corpusWiki = Path.of(R03TestSupport.corpusStoreDir(), R03TestSupport.CORPUS_REV, "wiki");
         assertThat(Files.isDirectory(corpusWiki)).isTrue();
         corpusDigestBefore = R03TestSupport.corpusTreeDigest(corpusWiki);
         runner = new SandboxRunner(R03TestSupport.testConfig());
@@ -323,6 +323,7 @@ class SandboxRunnerDockerIT {
         SandboxRunnerConfig cfg = R03TestSupport.testConfig();
         SandboxRunner inspectingRunner = new SandboxRunner(SandboxRunnerConfig.builder()
                 .sandboxImageRef(R03TestSupport.IMAGE_REF).sandboxNetwork(R03TestSupport.SANDBOX_NET)
+                .corpusStoreDir(R03TestSupport.corpusStoreDir())
                 .maxConcurrentSandboxes(2).killGraceSeconds(3).tmpfsSizeMb(32)
                 .artifactCollectDir(R03TestSupport.artifactCollectDir().toString())
                 .extraSandboxLabels(Map.of("paper-agent.test", "r03")).pollIntervalMillis(120).build());
@@ -360,7 +361,7 @@ class SandboxRunnerDockerIT {
                 if (m.path("Destination").asText().equals("/workspace/wiki/read")) {
                     assertThat(m.path("RW").asBoolean()).isFalse();
                     assertThat(m.path("Type").asText()).isEqualTo("bind");
-                    assertThat(m.path("Source").asText()).isEqualTo("/home/shenan/paper-agent-corpora/" + R03TestSupport.CORPUS_REV + "/wiki");
+                    assertThat(m.path("Source").asText()).isEqualTo(R03TestSupport.corpusStoreDir() + "/" + R03TestSupport.CORPUS_REV + "/wiki");
                 } else if (m.path("Destination").asText().equals("/workspace/run")) {
                     assertThat(m.path("RW").asBoolean()).isTrue();
                     assertThat(m.path("Type").asText()).isEqualTo("volume");
@@ -576,7 +577,9 @@ class SandboxRunnerDockerIT {
     private static Process startSimulator(String executionId, int wallTimeoutSeconds, long epoch) throws IOException {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
-        ProcessBuilder pb = new ProcessBuilder(java, "-cp", classpath,
+        ProcessBuilder pb = new ProcessBuilder(java,
+                "-Dpa.r03.corpusStoreDir=" + R03TestSupport.corpusStoreDir(),
+                "-cp", classpath,
                 "org.paperagent.sandbox.OrphanSimulatorMain", executionId, Integer.toString(wallTimeoutSeconds), Long.toString(epoch));
         pb.environment().put("PATH", "/snap/bin:/usr/local/bin:/usr/bin:/bin:" + pb.environment().getOrDefault("PATH", ""));
         pb.redirectErrorStream(true);

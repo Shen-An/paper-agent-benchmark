@@ -1,6 +1,10 @@
 package org.paperagent.model;
 
+import java.net.Inet4Address;
+import java.net.Inet6Address;
+import java.net.InetAddress;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.Locale;
@@ -69,6 +73,18 @@ public final class ModelEndpointValidator {
             throw new ModelChannelException(422, "INVALID_MODEL_DEPLOYMENT",
                     "endpointPolicy.baseUrl 主机不在安全白名单内: " + host);
         }
+        // Reject link-local (including cloud metadata 169.254.169.254), multicast, and unspecified addresses.
+        try {
+            InetAddress[] resolved = InetAddress.getAllByName(host);
+            for (InetAddress addr : resolved) {
+                if (addr.isLinkLocalAddress() || addr.isMulticastAddress() || addr.isAnyLocalAddress()) {
+                    throw new ModelChannelException(422, "INVALID_MODEL_DEPLOYMENT",
+                            "endpointPolicy.baseUrl 解析到受禁地址: " + host);
+                }
+            }
+        } catch (UnknownHostException ignored) {
+            // Unresolvable host will fail at connection time; whitelist check already passed.
+        }
     }
 
     public static void requireUsableForCloudRun(ModelSnapshot snapshot, Set<String> additionalAllowedHosts) {
@@ -91,6 +107,29 @@ public final class ModelEndpointValidator {
         String host = raw.trim().toLowerCase(Locale.ROOT);
         if (host.startsWith("[") && host.endsWith("]") && host.length() > 2) {
             host = host.substring(1, host.length() - 1);
+        }
+        if (host.indexOf(':') >= 0) {
+            try {
+                InetAddress addr = InetAddress.getByName(host);
+                if (addr instanceof Inet4Address v4) {
+                    return v4.getHostAddress();
+                }
+                if (addr instanceof Inet6Address v6) {
+                    byte[] bytes = v6.getAddress();
+                    // Check IPv4-mapped IPv6 (::ffff:a.b.c.d)
+                    boolean v4Mapped = true;
+                    for (int i = 0; i < 10; i++) {
+                        if (bytes[i] != 0) { v4Mapped = false; break; }
+                    }
+                    if (v4Mapped && bytes[10] == (byte) 0xff && bytes[11] == (byte) 0xff) {
+                        return (bytes[12] & 0xff) + "." + (bytes[13] & 0xff) + "."
+                                + (bytes[14] & 0xff) + "." + (bytes[15] & 0xff);
+                    }
+                    return v6.getHostAddress().toLowerCase(Locale.ROOT);
+                }
+            } catch (UnknownHostException ignored) {
+                // fall back to original normalized string
+            }
         }
         if (host.startsWith("::ffff:") && host.length() > 7) {
             String tail = host.substring(7);

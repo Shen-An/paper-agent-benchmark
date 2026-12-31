@@ -45,35 +45,55 @@ public final class WorkerBundleStore {
     public record PreparedBundle(Path localDir, String hostBindSource, String bundleDigest) {}
 
     private final Path bundleStoreDir;
-    private final Path bundleStoreHostDir;
+    private final String bundleStoreHostDir;
     private final int bundleCacheMax;
     private final Function<String, byte[]> downloader;
     private final Map<String, Long> lastUsed = new HashMap<>();
-    private final Set<String> activeDigests = new HashSet<>();
+    private final Map<String, Integer> activeCounts = new HashMap<>();
     private final AtomicLong clock = new AtomicLong(System.currentTimeMillis());
+    private boolean scannedExisting = false;
 
     public WorkerBundleStore(String bundleStoreDir, String bundleStoreHostDir, int bundleCacheMax,
                              Function<String, byte[]> downloader) {
         this.bundleStoreDir = Path.of(bundleStoreDir == null || bundleStoreDir.isBlank()
                 ? "/var/lib/pa-worker/bundles" : bundleStoreDir).toAbsolutePath().normalize();
-        this.bundleStoreHostDir = Path.of(bundleStoreHostDir == null || bundleStoreHostDir.isBlank()
-                ? "/home/shenan/paper-agent-bundles" : bundleStoreHostDir).toAbsolutePath().normalize();
+        String rawHost = bundleStoreHostDir == null || bundleStoreHostDir.isBlank()
+                ? "/var/lib/paper-agent/bundles" : bundleStoreHostDir.trim();
+        // Host Docker paths may be POSIX paths even when unit tests run on Windows; keep POSIX slash form.
+        this.bundleStoreHostDir = rawHost.replace('\\', '/').replaceAll("/+$", "");
         this.bundleCacheMax = Math.max(1, bundleCacheMax);
         this.downloader = downloader;
-        // Lazily create bundleStoreDir inside prepare() only when a candidate bundle is actually used.
+        // Lazily scan/create bundleStoreDir inside prepare() only when a candidate bundle is actually used.
+    }
+
+    private void scanExistingIfNeeded() {
+        if (scannedExisting) return;
+        scannedExisting = true;
+        if (!Files.isDirectory(bundleStoreDir)) return;
+        try (var stream = Files.list(bundleStoreDir)) {
+            stream.forEach(p -> {
+                String name = p.getFileName() == null ? "" : p.getFileName().toString();
+                if (Files.isDirectory(p) && name.matches("^[0-9a-f]{64}$")) {
+                    lastUsed.putIfAbsent(name, clock.incrementAndGet());
+                } else if (name.startsWith(".tmp-")) {
+                    deleteTreeQuietly(p);
+                }
+            });
+        } catch (IOException ignored) { }
     }
 
     public synchronized void retain(String digest) {
-        activeDigests.add(digest);
+        activeCounts.merge(digest, 1, Integer::sum);
     }
 
     public synchronized void release(String digest) {
-        activeDigests.remove(digest);
+        activeCounts.computeIfPresent(digest, (k, v) -> v <= 1 ? null : v - 1);
         evictIfNeeded();
     }
 
     /** Download (if not cached), verify canonical digest and atomically place into cache. */
     public synchronized PreparedBundle prepare(String objectKey, String expectedBundleDigest) {
+        scanExistingIfNeeded();
         if (expectedBundleDigest == null || !expectedBundleDigest.matches("^[0-9a-f]{64}$")) {
             throw new BundlePreparationException("BUNDLE_DIGEST_MISMATCH",
                     "候选 bundleDigest 必须为 64 位小写 hex: " + expectedBundleDigest, null);
@@ -139,7 +159,7 @@ public final class WorkerBundleStore {
     }
 
     private String hostPathFor(String digest) {
-        return bundleStoreHostDir.resolve(digest).normalize().toString();
+        return bundleStoreHostDir + "/" + digest;
     }
 
     private static String computeDigest(Path dir) {
@@ -161,7 +181,7 @@ public final class WorkerBundleStore {
         for (Map.Entry<String, Long> e : entries) {
             if (lastUsed.size() <= bundleCacheMax) break;
             String d = e.getKey();
-            if (activeDigests.contains(d)) continue;
+            if (activeCounts.getOrDefault(d, 0) > 0) continue;
             deleteTreeQuietly(bundleStoreDir.resolve(d));
             lastUsed.remove(d);
         }

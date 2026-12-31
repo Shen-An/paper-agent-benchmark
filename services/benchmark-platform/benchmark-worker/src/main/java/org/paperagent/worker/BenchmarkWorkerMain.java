@@ -13,7 +13,14 @@ public final class BenchmarkWorkerMain {
     private BenchmarkWorkerMain() {}
 
     public static void main(String[] args) throws Exception {
-        WorkerConfig config = WorkerConfig.fromEnvironment();
+        final WorkerConfig config;
+        try {
+            config = WorkerConfig.fromEnvironment();
+        } catch (IllegalArgumentException ex) {
+            System.err.println("benchmark-worker: invalid configuration: " + ex.getMessage());
+            System.exit(1);
+            return;
+        }
         if (config.workerToken() == null || config.workerToken().isBlank()) {
             System.err.println("benchmark-worker: PAPER_AGENT_WORKER_TOKEN is required and must not be empty");
             System.exit(1);
@@ -25,15 +32,25 @@ public final class BenchmarkWorkerMain {
         System.out.println("benchmark-worker: ModelRelayServer listening on port " + relay.port());
 
         WorkerS3EvidenceUploader uploader = new WorkerS3EvidenceUploader(config);
-        SandboxRunnerConfig sandboxConfig = SandboxRunnerConfig.builder()
-                .sandboxImageRef(config.sandboxImageRef())
-                .sandboxNetwork(config.sandboxNetwork())
-                .corpusStoreDir(config.corpusStoreDir())
-                .corpusStoreHostDir(config.corpusStoreHostDir())
-                .bundleStoreHostDir(config.bundleStoreHostDir())
-                .maxConcurrentSandboxes(config.maxConcurrentSandboxes())
-                .artifactCollectDir(config.artifactCollectDir())
-                .build();
+        SandboxRunnerConfig sandboxConfig;
+        try {
+            sandboxConfig = SandboxRunnerConfig.builder()
+                    .sandboxImageRef(config.sandboxImageRef())
+                    .sandboxNetwork(config.sandboxNetwork())
+                    .corpusStoreDir(config.corpusStoreDir())
+                    .corpusStoreHostDir(config.corpusStoreHostDir())
+                    .bundleStoreHostDir(config.bundleStoreHostDir())
+                    .maxConcurrentSandboxes(config.maxConcurrentSandboxes())
+                    .artifactCollectDir(config.artifactCollectDir())
+                    .build();
+        } catch (IllegalArgumentException ex) {
+            relay.stop(0);
+            modelPort.close();
+            uploader.close();
+            System.err.println("benchmark-worker: invalid sandbox configuration: " + ex.getMessage());
+            System.exit(1);
+            return;
+        }
         SandboxRunner runner = new SandboxRunner(sandboxConfig);
         WorkerApiClient apiClient = new WorkerApiClient(config.platformBaseUrl(), config.workerToken());
         WorkerOrphanCleaner orphanCleaner = new WorkerOrphanCleaner(config);
@@ -48,7 +65,11 @@ public final class BenchmarkWorkerMain {
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             scheduler.close();
             relay.stop(1);
+            modelPort.close();
             uploader.close();
+            if ((Object) apiClient instanceof AutoCloseable c) {
+                try { c.close(); } catch (Exception ignored) { }
+            }
             stop.countDown();
         }, "pa-worker-shutdown"));
         stop.await();

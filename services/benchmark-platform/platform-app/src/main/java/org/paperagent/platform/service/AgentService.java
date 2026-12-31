@@ -5,15 +5,18 @@ import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import org.paperagent.platform.domain.AgentRelease;
 import org.paperagent.platform.domain.AgentSummary;
 import org.paperagent.platform.domain.PublicAgent;
 import org.paperagent.platform.repository.AgentRepository;
 import org.paperagent.platform.web.ApiException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AgentService {
+    private static final Pattern HEX64 = Pattern.compile("[0-9a-f]{64}");
     private final AgentRepository repository;
     private final ReleaseSignatureVerifier verifier;
     private final ObjectMapper mapper;
@@ -57,6 +60,11 @@ public class AgentService {
     }
 
     public AgentSummary.ReleaseView registerRelease(String agentKey, ReleaseRequest request) {
+        return registerRelease(agentKey, request, "admin");
+    }
+
+    @Transactional
+    public AgentSummary.ReleaseView registerRelease(String agentKey, ReleaseRequest request, String actor) {
         requireAgent(agentKey);
         if (request == null || request.manifest() == null || request.signature() == null) {
             throw new ApiException(422, "INVALID_RELEASE_MANIFEST", "manifest 和 signature 必填");
@@ -71,13 +79,19 @@ public class AgentService {
         if (repository.findRelease(releaseId) != null) {
             throw new ApiException(409, "RELEASE_ALREADY_EXISTS", "发布 ID 已存在");
         }
+        String bundleDigest = requiredHex64(manifest, "bundleDigest");
+        String evalImageDigest = requiredHex64(manifest, "evalImageDigest");
+        JsonNode capabilitiesNode = manifest.path("capabilities");
+        if (capabilitiesNode.isMissingNode() || capabilitiesNode.isNull() || !capabilitiesNode.isArray()) {
+            throw new ApiException(422, "INVALID_RELEASE_MANIFEST", "发布清单 capabilities 必须为数组");
+        }
         String version = required(manifest, "version");
         String canonical = CanonicalJson.canonicalize(manifest);
+        String publishedBy = (actor == null || actor.isBlank()) ? "admin" : actor.trim();
         AgentRelease value = new AgentRelease(releaseId, agentKey, version, canonical,
-                CanonicalJson.sha256(canonical), required(manifest, "bundleDigest"),
-                required(manifest, "evalImageDigest"), required(manifest, "contractVersion"),
-                manifest.path("capabilities").toString(), request.signature(),
-                required(manifest, "signingKeyId"), "admin", Instant.now(), request.notes());
+                CanonicalJson.sha256(canonical), bundleDigest, evalImageDigest,
+                required(manifest, "contractVersion"), capabilitiesNode.toString(), request.signature(),
+                required(manifest, "signingKeyId"), publishedBy, Instant.now(), request.notes());
         try {
             repository.insertRelease(value);
         } catch (org.springframework.dao.DuplicateKeyException ex) {
@@ -86,6 +100,7 @@ public class AgentService {
         return toReleaseView(repository.findRelease(releaseId));
     }
 
+    @Transactional
     public AgentSummary setAvailability(String agentKey, boolean enabled, String reason) {
         requireAgent(agentKey);
         if (!enabled && (reason == null || reason.isBlank())) {
@@ -95,6 +110,7 @@ public class AgentService {
         return getAdminAgent(agentKey);
     }
 
+    @Transactional
     public AgentSummary setActiveRelease(String agentKey, String releaseId, String reason) {
         requireAgent(agentKey);
         AgentRelease release = repository.findRelease(releaseId);
@@ -140,6 +156,14 @@ public class AgentService {
     private static String required(JsonNode manifest, String field) {
         String value = manifest.path(field).asText("");
         if (value.isBlank()) throw new ApiException(422, "INVALID_RELEASE_MANIFEST", "发布清单缺少 " + field);
+        return value;
+    }
+
+    private static String requiredHex64(JsonNode manifest, String field) {
+        String value = required(manifest, field).toLowerCase();
+        if (!HEX64.matcher(value).matches()) {
+            throw new ApiException(422, "INVALID_RELEASE_MANIFEST", "发布清单字段 " + field + " 必须为 64 位小写 hex");
+        }
         return value;
     }
 

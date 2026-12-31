@@ -101,7 +101,7 @@ public class ModelDeploymentService {
     }
 
     /** Cloud-run admissibility check for 008 (alias: requireUsableForRun). */
-    public ModelDeployment requireUsableForCloudRun(String id, Set<String> extraAllowedHosts) {
+    public ModelDeployment requireUsableForCloudRun(String id, Set<String> callerAllowedHosts) {
         ModelDeployment value = id == null ? null : repository.findById(id);
         if (value == null || !value.enabled()) {
             throw new ApiException(422, "MODEL_DEPLOYMENT_UNAVAILABLE", "模型部署不存在或已停用: " + id);
@@ -115,15 +115,15 @@ public class ModelDeploymentService {
         try {
             ModelEndpointValidator.validateBaseUrl(baseUrl,
                     ModelEndpointValidator.effectiveAllowedHosts(
-                            extraAllowedHosts == null ? extraAllowedHosts : merge(extraAllowedHosts)));
+                            callerAllowedHosts == null ? this.extraAllowedHosts : merge(callerAllowedHosts)));
         } catch (ModelChannelException ex) {
             throw new ApiException(422, "MODEL_DEPLOYMENT_UNAVAILABLE", "模型端点地址不在允许范围: " + ex.getMessage());
         }
         return value;
     }
 
-    public ModelDeployment requireUsableForRun(String id, Set<String> extraAllowedHosts) {
-        return requireUsableForCloudRun(id, extraAllowedHosts);
+    public ModelDeployment requireUsableForRun(String id, Set<String> callerAllowedHosts) {
+        return requireUsableForCloudRun(id, callerAllowedHosts);
     }
 
     private Set<String> merge(Set<String> extra) {

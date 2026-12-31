@@ -1,6 +1,7 @@
 package org.paperagent.model;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.net.SocketTimeoutException;
 import java.net.URI;
@@ -8,6 +9,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -18,16 +20,18 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /** LOCAL_ENDPOINT implementation of the unified ModelPort (contracts/model-channel-api.md §5). */
-public class LocalEndpointModelPort implements ModelPort {
+public class LocalEndpointModelPort implements ModelPort, AutoCloseable {
     public static final Set<String> GENERATION_PARAMETER_WHITELIST = Set.of(
             "temperature", "top_p", "max_tokens", "max_completion_tokens",
             "seed", "stop", "presence_penalty", "frequency_penalty");
     private static final Duration DEFAULT_TIMEOUT = Duration.ofSeconds(120);
     private static final Duration CONNECT_TIMEOUT_CAP = Duration.ofSeconds(10);
+    private static final int MAX_UPSTREAM_RESPONSE_BYTES = 16 * 1024 * 1024;
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
     private final Set<String> defaultAdditionalAllowedHosts;
     private final Duration defaultTimeout;
+    private final HttpClient httpClient;
 
     public LocalEndpointModelPort() {
         this(Set.of(), DEFAULT_TIMEOUT);
@@ -38,6 +42,18 @@ public class LocalEndpointModelPort implements ModelPort {
                 ? Set.of() : Set.copyOf(defaultAdditionalAllowedHosts);
         this.defaultTimeout = defaultTimeout == null || defaultTimeout.isNegative() || defaultTimeout.isZero()
                 ? DEFAULT_TIMEOUT : defaultTimeout;
+        Duration connectTimeout = this.defaultTimeout.compareTo(CONNECT_TIMEOUT_CAP) < 0
+                ? this.defaultTimeout : CONNECT_TIMEOUT_CAP;
+        this.httpClient = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .connectTimeout(connectTimeout)
+                .build();
+    }
+
+    @Override
+    public void close() {
+        httpClient.close();
     }
 
     @Override
@@ -78,25 +94,23 @@ public class LocalEndpointModelPort implements ModelPort {
         if (timeout.isNegative() || timeout.isZero()) timeout = defaultTimeout;
         ObjectNode body = buildUpstreamBody(snapshot, request);
 
-        HttpClient client = HttpClient.newBuilder()
-                .version(HttpClient.Version.HTTP_1_1)
-                .followRedirects(HttpClient.Redirect.NEVER)
-                .connectTimeout(timeout.compareTo(CONNECT_TIMEOUT_CAP) < 0 ? timeout : CONNECT_TIMEOUT_CAP)
-                .build();
         HttpRequest.Builder httpRequest = HttpRequest.newBuilder(URI.create(endpoint))
                 .timeout(timeout)
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString(), java.nio.charset.StandardCharsets.UTF_8));
+                .POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8));
         Object apiKey = snapshot.endpointPolicy().get("apiKey");
         if (apiKey != null && !apiKey.toString().isBlank()) {
-            httpRequest.header("Authorization", "Bearer " + apiKey.toString().trim());
+            String key = apiKey.toString().trim();
+            if (key.indexOf('\r') >= 0 || key.indexOf('\n') >= 0) {
+                throw new ModelChannelException(422, "INVALID_MODEL_DEPLOYMENT", "apiKey 不允许包含换行符");
+            }
+            httpRequest.header("Authorization", "Bearer " + key);
         }
 
         long startNanos = System.nanoTime();
-        HttpResponse<String> response;
+        HttpResponse<InputStream> response;
         try {
-            response = client.send(httpRequest.build(), HttpResponse.BodyHandlers.ofString(
-                    java.nio.charset.StandardCharsets.UTF_8));
+            response = httpClient.send(httpRequest.build(), HttpResponse.BodyHandlers.ofInputStream());
         } catch (HttpTimeoutException ex) {
             throw new ModelChannelException(504, "MODEL_UPSTREAM_TIMEOUT",
                     "模型上游响应超时（" + timeout.toSeconds() + "s）");
@@ -115,13 +129,23 @@ public class LocalEndpointModelPort implements ModelPort {
         long durationMs = Math.max(0L, (System.nanoTime() - startNanos) / 1_000_000L);
 
         int status = response.statusCode();
-        if (status < 200 || status >= 300) {
-            // Never include upstream error body: it could contain credentials or arbitrary text.
-            throw new ModelChannelException(502, "MODEL_UPSTREAM_HTTP_ERROR", "模型上游返回 HTTP " + status);
+        byte[] responseBytes;
+        try (InputStream in = response.body()) {
+            if (status < 200 || status >= 300) {
+                // Drain boundedly to allow HTTP keep-alive reuse without exposing upstream error body.
+                in.readNBytes(4096);
+                throw new ModelChannelException(502, "MODEL_UPSTREAM_HTTP_ERROR", "模型上游返回 HTTP " + status);
+            }
+            responseBytes = in.readNBytes(MAX_UPSTREAM_RESPONSE_BYTES + 1);
+            if (responseBytes.length > MAX_UPSTREAM_RESPONSE_BYTES) {
+                throw new ModelChannelException(502, "MODEL_UPSTREAM_INVALID_RESPONSE", "模型上游响应体超过 16 MiB 上限");
+            }
+        } catch (IOException ex) {
+            throw new ModelChannelException(502, "MODEL_UPSTREAM_INVALID_RESPONSE", "读取模型上游响应失败");
         }
         JsonNode root;
         try {
-            root = MAPPER.readTree(response.body());
+            root = MAPPER.readTree(responseBytes);
         } catch (Exception ex) {
             throw new ModelChannelException(502, "MODEL_UPSTREAM_INVALID_RESPONSE", "模型上游响应不是合法 JSON");
         }
@@ -201,7 +225,7 @@ public class LocalEndpointModelPort implements ModelPort {
         if (content.isArray()) {
             StringBuilder text = new StringBuilder();
             for (JsonNode part : content) {
-                if (part != null && part.isObject() && "text".equals(part.path("type").asString())
+                if (part != null && part.isObject() && "text".equals(part.path("type").asString(""))
                         && part.path("text").isTextual()) {
                     text.append(part.get("text").textValue());
                 }

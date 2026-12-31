@@ -1322,12 +1322,12 @@
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
-  border: 1px solid var(--dsw-border, var(--dsw-alias-border-l2));
+  border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 6px;
-  background: var(--dsw-surface-subtle, var(--dsw-alias-fill-l1));
-  font-family: var(--dsw-font-mono, monospace);
-  font-size: 12px;
-  color: var(--dsw-text, inherit);
+  background: var(--dsw-alias-card-fill);
+  font-family: var(--ds-font-family-code, var(--dsw-font-family-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace));
+  font-size: 0.86em;
+  color: var(--dsw-alias-label-primary);
 }
 `
 
@@ -1804,26 +1804,48 @@ function formatOutcomeCounts(outcomeCounts) {
 
 /** Decidable = PASSED + FAILED only; INFRA_ERROR and PENDING_REVIEW never enter passRate denominator. */
 function computeRunMetrics(run) {
+  const caseResults = Array.isArray(run?.caseResults) ? run.caseResults : []
+  const counts = run?.outcomeCounts && typeof run.outcomeCounts === 'object' ? run.outcomeCounts : null
+  const useCounts = Boolean(counts && (run?.resultsIncluded === false || (caseResults.length === 0 && Object.keys(counts).length > 0)))
   let passed = 0
   let failed = 0
   let needsReview = 0
   let infraError = 0
   let notRun = 0
-  for (const item of run.caseResults || []) {
-    const v = item.verdict || item.status
-    if (v === 'PASSED' || v === 'PASS') passed += 1
-    else if (v === 'FAILED' || v === 'FAIL') failed += 1
-    else if (v === 'PENDING_REVIEW' || v === 'NEEDS_REVIEW') needsReview += 1
-    else if (v === 'INFRA_ERROR') infraError += 1
-    else if (v === 'NOT_RUN' || v === 'PENDING') notRun += 1
+  if (useCounts) {
+    const n = (key) => (counts[key] === null || counts[key] === undefined ? 0 : Number(counts[key]) || 0)
+    passed = n('PASSED') + n('PASS')
+    failed = n('FAILED') + n('FAIL')
+    needsReview = n('PENDING_REVIEW') + n('NEEDS_REVIEW')
+    infraError = n('INFRA_ERROR')
+    notRun = n('NOT_RUN') + n('PENDING')
+  } else {
+    for (const item of caseResults) {
+      const v = item.verdict || item.status
+      if (v === 'PASSED' || v === 'PASS') passed += 1
+      else if (v === 'FAILED' || v === 'FAIL') failed += 1
+      else if (v === 'PENDING_REVIEW' || v === 'NEEDS_REVIEW') needsReview += 1
+      else if (v === 'INFRA_ERROR') infraError += 1
+      else if (v === 'NOT_RUN' || v === 'PENDING') notRun += 1
+    }
+    passed += run?.basePassed || 0
+    failed += run?.baseFailed || 0
   }
-  passed += run.basePassed || 0
-  failed += run.baseFailed || 0
-  const decidable = passed + failed
-  const counts = run.outcomeCounts || {}
-  const total = run.totalCount !== undefined ? run.totalCount : (run.totalCases !== undefined ? run.totalCases : (decidable + needsReview + infraError + notRun))
-  const passRate = decidable > 0 ? passed / decidable : null
-  const coverage = total > 0 ? decidable / total : null
+  const computedDecidable = passed + failed
+  const decidable = useCounts && run?.decidableCount !== undefined && run?.decidableCount !== null
+    ? Number(run.decidableCount)
+    : computedDecidable
+  const total = run?.totalCount !== undefined && run?.totalCount !== null
+    ? Number(run.totalCount)
+    : (run?.totalCases !== undefined && run?.totalCases !== null
+        ? Number(run.totalCases)
+        : (decidable + needsReview + infraError + notRun))
+  const passRate = useCounts && run?.passRate !== undefined
+    ? (run.passRate === null ? null : Number(run.passRate))
+    : (decidable > 0 ? passed / decidable : null)
+  const coverage = useCounts && run?.coverageRate !== undefined
+    ? (run.coverageRate === null ? null : Number(run.coverageRate))
+    : (total > 0 ? decidable / total : null)
   return {
     passed,
     failed,
@@ -1944,12 +1966,12 @@ function formatPlatformError(error) {
 }
 
 function getCompatibleSuites(suites, agentKey) {
-  return suites.filter((s) => s.agents.includes(agentKey))
+  return suites.filter((s) => !Array.isArray(s.agents) || s.agents.length === 0 || s.agents.includes(agentKey))
 }
 
 function getCompatibleAgents(agents, suites, suiteVersionId) {
   const suite = suites.find((s) => s.suiteVersionId === suiteVersionId)
-  if (!suite) return agents
+  if (!suite || !Array.isArray(suite.agents) || suite.agents.length === 0) return agents
   return agents.filter((a) => suite.agents.includes(a.agentKey))
 }
 
@@ -2822,6 +2844,30 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       enabledModels.some((m) => m.modelDeploymentId === initialModelDeploymentId)
         ? initialModelDeploymentId : (enabledModels[0]?.modelDeploymentId || ''),
     )
+    useEffect(() => {
+      if (!runnableAgents.some((a) => a.agentKey === mAgentKey)) {
+        setMAgentKey(runnableAgents[0]?.agentKey || '')
+      }
+    }, [runnableAgents.map((a) => a.agentKey).join('|'), mAgentKey])
+    useEffect(() => {
+      if (!runnableReleases.some((rel) => rel.releaseId === mReleaseId)) {
+        setMReleaseId(
+          runnableReleases.some((rel) => rel.releaseId === mAgent?.activeReleaseId)
+            ? mAgent.activeReleaseId
+            : (runnableReleases[0]?.releaseId || ''),
+        )
+      }
+    }, [runnableReleases.map((r) => r.releaseId).join('|'), mAgent?.activeReleaseId, mReleaseId])
+    useEffect(() => {
+      if (!mSuites.some((s) => s.suiteVersionId === mSuiteId)) {
+        setMSuiteId(mSuites[0]?.suiteVersionId || '')
+      }
+    }, [mSuites.map((s) => s.suiteVersionId).join('|'), mSuiteId])
+    useEffect(() => {
+      if (!enabledModels.some((m) => m.modelDeploymentId === mModelDeploymentId)) {
+        setMModelDeploymentId(enabledModels[0]?.modelDeploymentId || '')
+      }
+    }, [enabledModels.map((m) => m.modelDeploymentId).join('|'), mModelDeploymentId])
     const [formError, setFormError] = useState('')
     const [submitting, setSubmitting] = useState(false)
     const idemStateRef = useRef({ fingerprint: '', key: '' })
@@ -2902,8 +2948,8 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                 setMReleaseId(nextAgent?.activeReleaseId && nextReleases.some((r) => r.releaseId === nextAgent.activeReleaseId)
                   ? nextAgent.activeReleaseId : (nextReleases[0]?.releaseId || ''))
                 const nextSuites = getCompatibleSuites(availableSuites, next)
-                if (nextSuites.length > 0 && !nextSuites.some((s) => s.suiteVersionId === mSuiteId)) {
-                  setMSuiteId(nextSuites[0].suiteVersionId)
+                if (!nextSuites.some((s) => s.suiteVersionId === mSuiteId)) {
+                  setMSuiteId(nextSuites[0]?.suiteVersionId || '')
                 }
               },
             },
@@ -3078,7 +3124,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
           h(
             'select',
             { id: 'pa-ns-purpose', className: 'pa-select', value: purpose, onChange: (e) => setPurpose(e.target.value) },
-            ['REGRESSION', 'TRAIN', 'VAL', 'TEST'].map((p) => h('option', { key: p, value: p }, formatSuitePurpose(p))),
+            ['REGRESSION', 'RSI_TRAIN', 'RSI_VAL', 'RSI_TEST', 'TRAIN', 'VAL', 'TEST'].map((p) => h('option', { key: p, value: p }, formatSuitePurpose(p))),
           ),
         ),
         h(
@@ -3224,23 +3270,48 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     const [platformStatus, setPlatformStatus] = useState('loading')
     const [platformError, setPlatformError] = useState('')
     const [currentRunDetail, setCurrentRunDetail] = useState(null)
+    const [runDetailError, setRunDetailError] = useState('')
     const [reviewDrafts, setReviewDrafts] = useState({})
     const [expandedResults, setExpandedResults] = useState({})
     const [evidencePreview, setEvidencePreview] = useState(null)
+    const runDetailSeqRef = useRef(0)
+    const rsiDetailSeqRef = useRef(0)
+    const evidenceSeqRef = useRef(0)
+    const previewUrlRef = useRef(null)
+
+    function revokePreviewUrl(url) {
+      if (url && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        try { URL.revokeObjectURL(url) } catch { /* ignore */ }
+      }
+    }
+
+    function updateEvidencePreview(next) {
+      const prevUrl = previewUrlRef.current
+      const nextUrl = next?.downloadUrl || null
+      if (prevUrl && prevUrl !== nextUrl) revokePreviewUrl(prevUrl)
+      previewUrlRef.current = nextUrl
+      setEvidencePreview(next)
+    }
+
+    useEffect(() => () => {
+      revokePreviewUrl(previewUrlRef.current)
+      previewUrlRef.current = null
+    }, [])
 
     function showToast(text) {
       setToast(text)
     }
 
     async function platformRequest(path, options = {}) {
+      const { headers: extraHeaders, ...restOptions } = options
       const response = await fetch(path, {
         credentials: 'same-origin',
+        ...restOptions,
         headers: {
           accept: 'application/json',
-          ...(options.body ? { 'content-type': 'application/json' } : {}),
-          ...(options.headers || {}),
+          ...(restOptions.body ? { 'content-type': 'application/json' } : {}),
+          ...(extraHeaders || {}),
         },
-        ...options,
       })
       const text = await response.text()
       let payload = null
@@ -3270,12 +3341,23 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     }
 
     async function loadRunDetail(runId, includeResults = true) {
-      const detail = await platformRequest(
-        `/paper-agent-platform/benchmark-runs/${encodeURIComponent(runId)}${includeResults ? '' : '?includeResults=false'}`,
-      )
-      const adapted = adaptPlatformRun(detail)
-      setCurrentRunDetail(adapted)
-      return adapted
+      const seq = ++runDetailSeqRef.current
+      try {
+        const detail = await platformRequest(
+          `/paper-agent-platform/benchmark-runs/${encodeURIComponent(runId)}${includeResults ? '' : '?includeResults=false'}`,
+        )
+        const adapted = adaptPlatformRun(detail)
+        if (seq === runDetailSeqRef.current) {
+          setCurrentRunDetail(adapted)
+          setRunDetailError('')
+        }
+        return adapted
+      } catch (error) {
+        if (seq === runDetailSeqRef.current) {
+          setRunDetailError(formatPlatformError(error))
+        }
+        throw error
+      }
     }
 
     async function loadRsiExperiments() {
@@ -3286,24 +3368,29 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         setRsiError('')
         return items
       } catch (error) {
-        setRsiList([])
+        // Keep last successful list on transient failure so active polling can recover (specs/009).
         setRsiError(formatPlatformError(error))
-        return []
+        return null
       } finally {
         setRsiLoading(false)
       }
     }
 
     async function loadRsiDetail(expId) {
+      const seq = ++rsiDetailSeqRef.current
       try {
         const detail = await platformRequest(`/paper-agent-platform/rsi-experiments/${encodeURIComponent(expId)}`)
         const normalized = normalizeRsiExperiment(detail)
-        setRsiDetail(normalized)
-        setRsiDetailError('')
+        if (seq === rsiDetailSeqRef.current) {
+          setRsiDetail(normalized)
+          setRsiDetailError('')
+        }
         return normalized
       } catch (error) {
-        setRsiDetail(null)
-        setRsiDetailError(formatPlatformError(error))
+        if (seq === rsiDetailSeqRef.current) {
+          setRsiDetail(null)
+          setRsiDetailError(formatPlatformError(error))
+        }
         throw error
       }
     }
@@ -3350,21 +3437,38 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       modalRunId && currentRunDetail?.runId === modalRunId && isActiveRunStatus(currentRunDetail.status),
     )
     useEffect(() => {
-      if (activeTab !== 'runs' || (!activeInList && !activeDetail) || typeof setInterval !== 'function') {
+      if (activeTab !== 'runs' || (!activeInList && !activeDetail) || typeof setTimeout !== 'function') {
         return undefined
       }
-      const timer = setInterval(() => {
-        loadRuns().catch(() => {})
-        if (modalRunId) loadRunDetail(modalRunId).catch(() => {})
-      }, 3000)
-      return () => clearInterval(timer)
+      let cancelled = false
+      let timer = null
+      const tick = async () => {
+        if (cancelled) return
+        try { await loadRuns() } catch { /* ignore transient polling error */ }
+        if (!cancelled && modalRunId) {
+          try { await loadRunDetail(modalRunId) } catch { /* surfaced via runDetailError */ }
+        }
+        if (!cancelled) timer = setTimeout(tick, 3000)
+      }
+      timer = setTimeout(tick, 3000)
+      return () => {
+        cancelled = true
+        if (timer !== null) clearTimeout(timer)
+      }
     }, [activeTab, activeInList, activeDetail, modalRunId])
 
     useEffect(() => {
+      evidenceSeqRef.current += 1
+      updateEvidencePreview(null)
+      setExpandedResults({})
+      setRunDetailError('')
       if (modalRunId && (!currentRunDetail || currentRunDetail.runId !== modalRunId)) {
         loadRunDetail(modalRunId).catch(() => {})
       }
-      if (!modalRunId && currentRunDetail) setCurrentRunDetail(null)
+      if (!modalRunId && currentRunDetail) {
+        runDetailSeqRef.current += 1
+        setCurrentRunDetail(null)
+      }
     }, [modalRunId])
 
     useEffect(() => {
@@ -3381,14 +3485,24 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       modalRsiId && rsiDetail?.id === modalRsiId && isActiveRsiExperiment(rsiDetail),
     )
     useEffect(() => {
-      if (activeTab !== 'rsi' || (!activeRsiInList && !activeRsiDetail) || typeof setInterval !== 'function') {
+      if (activeTab !== 'rsi' || (!activeRsiInList && !activeRsiDetail) || typeof setTimeout !== 'function') {
         return undefined
       }
-      const timer = setInterval(() => {
-        loadRsiExperiments().catch(() => {})
-        if (modalRsiId) loadRsiDetail(modalRsiId).catch(() => {})
-      }, 3000)
-      return () => clearInterval(timer)
+      let cancelled = false
+      let timer = null
+      const tick = async () => {
+        if (cancelled) return
+        try { await loadRsiExperiments() } catch { /* keep previous list */ }
+        if (!cancelled && modalRsiId) {
+          try { await loadRsiDetail(modalRsiId) } catch { /* surfaced via rsiDetailError */ }
+        }
+        if (!cancelled) timer = setTimeout(tick, 3000)
+      }
+      timer = setTimeout(tick, 3000)
+      return () => {
+        cancelled = true
+        if (timer !== null) clearTimeout(timer)
+      }
     }, [activeTab, activeRsiInList, activeRsiDetail, modalRsiId])
 
     useEffect(() => {
@@ -3397,6 +3511,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         loadRsiDetail(modalRsiId).catch(() => {})
       }
       if (!modalRsiId && (rsiDetail || rsiDetailError)) {
+        rsiDetailSeqRef.current += 1
         setRsiDetail(null)
         setRsiDetailError('')
       }
@@ -3455,15 +3570,15 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     const activeModelDeployment = modelDeployments.find(
       (deployment) => deployment.modelDeploymentId === selectedModelDeploymentId,
     ) || modelDeployments[0] || { modelDeploymentId: "", displayName: "暂无可用模型" }
-    const currentScopeKey = scopeKey(selectedAgentKey, selectedSuiteId, activeModelDeployment.modelDeploymentId)
+    const currentScopeKey = scopeKey(activeAgent.agentKey, activeSuite.suiteVersionId, activeModelDeployment.modelDeploymentId)
 
     const scopedRuns = useMemo(
       () => runs.filter((r) => (
-        r.agentKey === selectedAgentKey
-        && r.suiteVersionId === selectedSuiteId
+        r.agentKey === activeAgent.agentKey
+        && r.suiteVersionId === activeSuite.suiteVersionId
         && r.modelDeploymentId === activeModelDeployment.modelDeploymentId
       )),
-      [runs, selectedAgentKey, selectedSuiteId, activeModelDeployment.modelDeploymentId],
+      [runs, activeAgent.agentKey, activeSuite.suiteVersionId, activeModelDeployment.modelDeploymentId],
     )
 
     const latestDecidableRun = useMemo(
@@ -3613,46 +3728,62 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     }
 
     async function handleViewEvidence(runId, resultId, evidenceId) {
-      setEvidencePreview({ state: 'loading', evidenceId })
+      const seq = ++evidenceSeqRef.current
+      updateEvidencePreview({ state: 'loading', evidenceId })
       try {
         const response = await fetch(
           `/paper-agent-platform/benchmark-runs/${encodeURIComponent(runId)}/results/${encodeURIComponent(resultId)}/evidence/${encodeURIComponent(evidenceId)}`,
           { credentials: 'same-origin', headers: { accept: 'application/json, text/plain, */*' } },
         )
-        const text = await response.text()
+        if (seq !== evidenceSeqRef.current) return
         if (!response.ok) {
+          const errText = await response.text()
+          if (seq !== evidenceSeqRef.current) return
           let message = '证据不存在或已被清理'
           try {
-            const parsed = JSON.parse(text)
+            const parsed = JSON.parse(errText)
             if (parsed?.detail) message += `：${parsed.detail}`
           } catch { /* keep default message */ }
-          setEvidencePreview({ state: 'error', evidenceId, message })
+          updateEvidencePreview({ state: 'error', evidenceId, message })
           return
         }
-        const contentType = response.headers?.get?.('content-type') || ''
-        const disposition = response.headers?.get?.('content-disposition') || ''
+        const contentType = (response.headers?.get?.('content-type') || '').toLowerCase()
+        const disposition = (response.headers?.get?.('content-disposition') || '').toLowerCase()
         const sha256 = response.headers?.get?.('x-paper-agent-evidence-sha256') || ''
-        if (disposition.includes('attachment') || contentType.includes('application/octet-stream')) {
+        const isBinary = disposition.includes('attachment')
+          || contentType.includes('application/octet-stream')
+          || (contentType && !contentType.includes('json') && !contentType.startsWith('text/'))
+        if (isBinary) {
           let downloadUrl = null
-          if (typeof Blob === 'function' && typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+          if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
             try {
-              const blob = new Blob([text], { type: contentType || 'application/octet-stream' })
+              const blob = typeof response.blob === 'function'
+                ? await response.blob()
+                : new Blob([await response.arrayBuffer()], { type: contentType || 'application/octet-stream' })
+              if (seq !== evidenceSeqRef.current) return
               downloadUrl = URL.createObjectURL(blob)
             } catch { downloadUrl = null }
           }
-          setEvidencePreview({
+          if (seq !== evidenceSeqRef.current) {
+            revokePreviewUrl(downloadUrl)
+            return
+          }
+          updateEvidencePreview({
             state: 'binary', evidenceId, contentType, sha256, downloadUrl,
             message: `二进制附件（${contentType || 'application/octet-stream'}）${sha256 ? ` · sha256 ${sha256.slice(0, 12)}…` : ''}`,
           })
           return
         }
+        const text = await response.text()
+        if (seq !== evidenceSeqRef.current) return
         let content = text
         if (contentType.includes('application/json')) {
           try { content = JSON.stringify(JSON.parse(text), null, 2) } catch { content = text }
         }
-        setEvidencePreview({ state: 'ready', evidenceId, contentType, sha256, content })
+        updateEvidencePreview({ state: 'ready', evidenceId, contentType, sha256, content })
       } catch (error) {
-        setEvidencePreview({ state: 'error', evidenceId, message: `证据读取失败：${formatPlatformError(error)}` })
+        if (seq !== evidenceSeqRef.current) return
+        updateEvidencePreview({ state: 'error', evidenceId, message: `证据读取失败：${formatPlatformError(error)}` })
       }
     }
 
@@ -3660,11 +3791,11 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       showToast('基线管理与回归对照图表将在 R17/R18 提供，本批不在浏览器内存中写入假基线')
     }
 
-    async function handleCaseStatus(caseId, nextStatus) {
-      const item = cases.find((c) => c.caseId === caseId)
-      const benchmarkCaseId = item?.benchmarkCaseId || caseId
+    async function handleCaseStatus(caseKeyOrId, nextStatus) {
+      const item = cases.find((c) => c.benchmarkCaseId === caseKeyOrId || c.caseId === caseKeyOrId)
+      const benchmarkCaseId = item?.benchmarkCaseId || caseKeyOrId
       if (platformStatus !== 'connected') {
-        showToast(`平台未连接，无法更新用例 ${caseId}`)
+        showToast(`平台未连接，无法更新用例 ${benchmarkCaseId}`)
         return
       }
       try {
@@ -3684,7 +3815,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
           throw new Error(`不支持的用例状态：${nextStatus}`)
         }
         await refreshPlatformData()
-        showToast(`用例 ${caseId} 状态已更新为 ${formatCaseStatus(nextStatus).label}`)
+        showToast(`用例 ${benchmarkCaseId} 状态已更新为 ${formatCaseStatus(nextStatus).label}`)
       } catch (error) {
         showToast(error instanceof Error ? error.message : String(error))
       }
@@ -3713,10 +3844,10 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
       }
     }
 
-    async function handleUpdateCase(caseId, { title, type, prompt, rubric }) {
-      const item = cases.find((c) => c.caseId === caseId)
+    async function handleUpdateCase(caseKeyOrId, { title, type, prompt, rubric }) {
+      const item = cases.find((c) => c.benchmarkCaseId === caseKeyOrId || c.caseId === caseKeyOrId)
       if (!item) {
-        showToast(`未找到用例 ${caseId}`)
+        showToast(`未找到用例 ${caseKeyOrId}`)
         return
       }
       if (!isCaseEditable(item)) {
@@ -3724,11 +3855,11 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         return
       }
       if (platformStatus !== 'connected') {
-        showToast(`平台未连接，无法编辑用例 ${caseId}`)
+        showToast(`平台未连接，无法编辑用例 ${item.caseId || caseKeyOrId}`)
         return
       }
       try {
-        const benchmarkCaseId = item.benchmarkCaseId || caseId
+        const benchmarkCaseId = item.benchmarkCaseId || caseKeyOrId
         const updated = await platformRequest(`/paper-agent-platform/benchmark-cases/${encodeURIComponent(benchmarkCaseId)}`, {
           method: 'PUT',
           body: JSON.stringify(toUpdateCasePayload(item, { title, type, prompt, rubric })),
@@ -3736,7 +3867,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         await refreshPlatformData()
         setModal(null)
         const nextStatus = adaptPlatformCase(updated).status || item.status
-        showToast(`已保存用例 ${caseId} 的修改，当前状态：${formatCaseStatus(nextStatus).label}`)
+        showToast(`已保存用例 ${item.caseId || benchmarkCaseId} 的修改，当前状态：${formatCaseStatus(nextStatus).label}`)
       } catch (error) {
         showToast(error instanceof Error ? error.message : String(error))
       }
@@ -3777,7 +3908,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
               purpose,
               corpusRevisionId,
               caseIds: selectedMembers,
-              compatibleAgents: ['paper-agent'],
+              compatibleAgents: [],
             }),
           },
         )
@@ -3940,7 +4071,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                       key: su.suiteVersionId,
                       type: 'button',
                       className: 'pa-chip-btn',
-                      'aria-pressed': su.suiteVersionId === selectedSuiteId,
+                      'aria-pressed': su.suiteVersionId === activeSuite.suiteVersionId,
                       onClick: () => pickSuite(su.suiteVersionId),
                     }, `${su.suiteVersionId} · ${su.name}`)),
                   ),
@@ -3975,7 +4106,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                       key: su.suiteVersionId,
                       type: 'button',
                       className: 'pa-chip-btn',
-                      'aria-pressed': su.suiteVersionId === selectedSuiteId,
+                      'aria-pressed': su.suiteVersionId === activeSuite.suiteVersionId,
                       onClick: () => pickSuite(su.suiteVersionId),
                     }, `${su.suiteVersionId} · ${su.name}`)),
                   ),
@@ -3991,7 +4122,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                       key: ag.agentKey,
                       type: 'button',
                       className: 'pa-chip-btn',
-                      'aria-pressed': ag.agentKey === selectedAgentKey,
+                      'aria-pressed': ag.agentKey === activeAgent.agentKey,
                       onClick: () => pickAgent(ag.agentKey),
                     }, `${ag.name} · ${ag.activeRelease}`)),
                   ),
@@ -4283,12 +4414,13 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                 null,
                 filtered.map((item) => {
                   const st = formatCaseStatus(item.status)
-                  const refs = suites.filter((s) => s.members.some((m) => m.startsWith(`${item.caseId}@`)))
+                  const uniqueCaseId = item.benchmarkCaseId || `${item.caseId}@${item.version}`
+                  const refs = suites.filter((s) => s.members.includes(uniqueCaseId))
                   return h(
                     'tr',
                     {
-                      key: item.caseId,
-                      ...clickableRowProps(() => setModal({ type: 'case', caseId: item.caseId })),
+                      key: uniqueCaseId,
+                      ...clickableRowProps(() => setModal({ type: 'case', benchmarkCaseId: uniqueCaseId, caseId: item.caseId })),
                     },
                     h('td', { className: 'pa-mono pa-nowrap' }, `${item.caseId}@${item.version}`),
                     h('td', null, item.title),
@@ -4311,20 +4443,20 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                           ? h('button', {
                               type: 'button',
                               className: 'pa-btn pa-btn-sm',
-                              'data-case-edit': item.caseId,
+                              'data-case-edit': uniqueCaseId,
                               onClick: (e) => {
                                 e.stopPropagation()
-                                setModal({ type: 'editcase', caseId: item.caseId })
+                                setModal({ type: 'editcase', benchmarkCaseId: uniqueCaseId, caseId: item.caseId })
                               },
                             }, '编辑')
                           : null,
                         h('button', {
                           type: 'button',
                           className: 'pa-btn pa-btn-sm',
-                          'data-case-open': item.caseId,
+                          'data-case-open': uniqueCaseId,
                           onClick: (e) => {
                             e.stopPropagation()
-                            setModal({ type: 'case', caseId: item.caseId })
+                            setModal({ type: 'case', benchmarkCaseId: uniqueCaseId, caseId: item.caseId })
                           },
                         }, '详情 / 审核'),
                       ),
@@ -5200,7 +5332,18 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                 ),
                 h('td', { className: 'pa-card-meta' },
                   h('div', null, rsiRenderRunSummary(rsiField(round, 'trainRun', 'train_run'), '训练')),
-                  h('div', null, rsiRenderRunSummary(rsiField(round, 'valComparison', 'val_comparison'), '验证')),
+                  h('div', null, (() => {
+                    const directVal = rsiField(round, 'valComparison', 'val_comparison')
+                    if (directVal) return rsiRenderRunSummary(directVal, '验证')
+                    const candId = rsiField(parsed, 'candidateRunId', 'candidate_run_id')
+                    const candRate = parsed?.candidate?.passRate
+                    const parentId = rsiField(parsed, 'parentRunId', 'parent_run_id')
+                    if (candId) {
+                      const rateText = typeof candRate === 'number' ? ` · ${(candRate * 100).toFixed(1)}%` : ''
+                      return `验证：${candId}${rateText}${parentId ? ` (父 ${parentId})` : ''}`
+                    }
+                    return rsiRenderRunSummary(null, '验证')
+                  })()),
                 ),
               )
             })),
@@ -5310,13 +5453,14 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         return h(NewCaseModal, { onClose: closeModal, onSubmit: handleCreateCase })
       }
       if (modal.type === 'editcase') {
-        const item = cases.find((c) => c.caseId === modal.caseId)
+        const targetId = modal.benchmarkCaseId || modal.caseId
+        const item = cases.find((c) => c.benchmarkCaseId === targetId || c.caseId === targetId)
         if (!item || !isCaseEditable(item)) return null
         return h(NewCaseModal, {
           key: `edit-case-${item.benchmarkCaseId}`,
           initialCase: item,
           onClose: closeModal,
-          onSubmit: (fields) => handleUpdateCase(item.caseId, fields),
+          onSubmit: (fields) => handleUpdateCase(item.benchmarkCaseId || item.caseId, fields),
         })
       }
       if (modal.type === 'newsuite') {
@@ -5327,8 +5471,16 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
           ? currentRunDetail
           : runs.find((r) => r.runId === modal.runId)
         if (!run) {
-          return h(ModalFrame, { title: `运行详情 · ${modal.runId}`, subtitle: '正在从平台加载真实运行数据…', onClose: closeModal },
-            h('div', { className: 'pa-card-meta' }, '正在加载运行详情…'))
+          return h(ModalFrame, {
+            title: `运行详情 · ${modal.runId}`,
+            subtitle: runDetailError ? '加载运行详情失败' : '正在从平台加载真实运行数据…',
+            onClose: closeModal,
+          },
+          runDetailError
+            ? h('div', { className: 'pa-scope-row' },
+                h('span', { className: 'pa-card-meta' }, runDetailError),
+                h('button', { type: 'button', className: 'pa-btn pa-btn-sm', onClick: () => loadRunDetail(modal.runId).catch(() => {}) }, '重试'))
+            : h('div', { className: 'pa-card-meta' }, '正在加载运行详情…'))
         }
         const st = formatRunStatus(run.status)
         const allowManualReview = run.status === 'RUNNING' || run.status === 'REVIEW_REQUIRED'
@@ -5496,11 +5648,6 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                             ? h('a', {
                                 href: evidencePreview.downloadUrl,
                                 download: `${evidencePreview.evidenceId}.bin`,
-                                onClick: () => {
-                                  if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
-                                    setTimeout(() => URL.revokeObjectURL(evidencePreview.downloadUrl), 1000)
-                                  }
-                                },
                               }, '下载附件')
                             : null)
                       : h('pre', { className: 'pa-evidence-pre' }, evidencePreview.content),
@@ -5509,8 +5656,10 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         )
       }
       if (modal.type === 'case') {
-        const item = cases.find((c) => c.caseId === modal.caseId)
+        const targetId = modal.benchmarkCaseId || modal.caseId
+        const item = cases.find((c) => c.benchmarkCaseId === targetId || c.caseId === targetId)
         if (!item) return null
+        const uniqueCaseId = item.benchmarkCaseId || item.caseId
         const st = formatCaseStatus(item.status)
         return h(
           ModalFrame,
@@ -5524,20 +5673,20 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                     key: 'edit',
                     type: 'button',
                     className: 'pa-btn',
-                    'data-case-edit-modal': item.caseId,
-                    onClick: () => setModal({ type: 'editcase', caseId: item.caseId }),
+                    'data-case-edit-modal': uniqueCaseId,
+                    onClick: () => setModal({ type: 'editcase', benchmarkCaseId: uniqueCaseId, caseId: item.caseId }),
                   }, '编辑用例')
                 : null,
               item.status === 'DRAFT' || item.status === 'CHANGES_REQUESTED'
-                ? h('button', { key: 'sub', type: 'button', className: 'pa-btn', onClick: () => handleCaseStatus(item.caseId, 'IN_REVIEW') }, '提交审核')
+                ? h('button', { key: 'sub', type: 'button', className: 'pa-btn', onClick: () => handleCaseStatus(uniqueCaseId, 'IN_REVIEW') }, '提交审核')
                 : null,
               item.status === 'IN_REVIEW'
                 ? h('button', {
                     key: 'rej',
                     type: 'button',
                     className: 'pa-btn pa-btn-danger',
-                    'data-case-reject': item.caseId,
-                    onClick: () => handleCaseStatus(item.caseId, 'CHANGES_REQUESTED'),
+                    'data-case-reject': uniqueCaseId,
+                    onClick: () => handleCaseStatus(uniqueCaseId, 'CHANGES_REQUESTED'),
                   }, '退回修改')
                 : null,
               item.status === 'IN_REVIEW'
@@ -5545,8 +5694,8 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
                     key: 'app',
                     type: 'button',
                     className: 'pa-btn pa-btn-primary',
-                    'data-case-approve': item.caseId,
-                    onClick: () => handleCaseStatus(item.caseId, 'APPROVED'),
+                    'data-case-approve': uniqueCaseId,
+                    onClick: () => handleCaseStatus(uniqueCaseId, 'APPROVED'),
                   }, '通过审核')
                 : null,
             ],
@@ -5567,8 +5716,7 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
             onClose: closeModal,
           },
           suite.members.map((ref) => {
-            const cid = ref.split('@')[0]
-            const found = cases.find((c) => c.caseId === cid)
+            const found = cases.find((c) => c.benchmarkCaseId === ref || c.caseId === ref.split('@')[0])
             return h(
               'div',
               { key: ref, className: 'pa-scope-row' },
