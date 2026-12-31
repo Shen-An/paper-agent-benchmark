@@ -162,6 +162,36 @@ class ModelDeploymentScopeApiTest {
     }
 
     @Test
+    void acceptsResponsesProtocolWithCodexHeadersAndRejectsUnsafeEndpointPolicies() throws Exception {
+        String body = """
+                {"id":"md-uc02-responses","modelMode":"LOCAL_ENDPOINT","provider":"agentrouter",
+                 "modelId":"deepseek-v4.1-flash","displayName":"AgentRouter Responses",
+                 "endpointPolicy":{"baseUrl":"https://agentrouter.org/v1","protocol":"openai-responses",
+                   "headers":{"Originator":"codex_cli_rs","User-Agent":"codex_cli_rs/0.50.0","Version":"0.50.0"},
+                   "apiKey":"sk-uc02-secret-5678"}}
+                """;
+        create(body).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.endpointPolicy.protocol").value("openai-responses"))
+                .andExpect(jsonPath("$.endpointPolicy.headers.Originator").value("codex_cli_rs"))
+                .andExpect(jsonPath("$.endpointPolicy.headers['User-Agent']").value("codex_cli_rs/0.50.0"))
+                .andExpect(jsonPath("$.endpointPolicy.headers.Version").value("0.50.0"))
+                .andExpect(jsonPath("$.endpointPolicy.apiKey").doesNotExist())
+                .andExpect(jsonPath("$.apiKeyConfigured").value(true));
+
+        for (String policy : new String[]{
+                "{\"baseUrl\":\"https://agentrouter.org/v1\",\"protocol\":\"anthropic-messages\"}",
+                "{\"baseUrl\":\"https://agentrouter.org/v1\",\"headers\":{\"Authorization\":\"Bearer forged\"}}",
+                "{\"baseUrl\":\"https://agentrouter.org/v1\",\"headers\":{\"X-Test\":\"line1\\r\\nline2\"}}"}) {
+            create(String.format("""
+                    {"id":"md-uc02-policy-%d","modelMode":"LOCAL_ENDPOINT","provider":"local-openai",
+                     "modelId":"m1","endpointPolicy":%s}
+                    """, Math.abs(policy.hashCode()), policy))
+                    .andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.code").value("INVALID_MODEL_DEPLOYMENT"));
+        }
+    }
+
+    @Test
     void pinnedSnapshotHasFingerprintNoWarningAndIgnoresSpoofedFingerprint() throws Exception {
         String body = """
                 {"id":"md-uc03-pinned","modelMode":"LOCAL_ENDPOINT","provider":"local-openai","modelId":"m1",

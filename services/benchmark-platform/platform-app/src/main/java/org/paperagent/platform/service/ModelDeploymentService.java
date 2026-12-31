@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.paperagent.model.ModelChannelException;
 import org.paperagent.model.ModelEndpointValidator;
 import org.paperagent.model.ModelFingerprint;
+import org.paperagent.model.ModelUpstreamPolicy;
 import org.paperagent.platform.domain.ModelDeployment;
 import org.paperagent.platform.repository.ModelDeploymentRepository;
 import org.paperagent.platform.web.ApiException;
@@ -89,6 +90,14 @@ public class ModelDeploymentService {
         }
         String parameters = parametersTree == null ? null : mapper.writeValueAsString(parametersTree);
         String endpointPolicy = endpointPolicyTree == null ? null : mapper.writeValueAsString(endpointPolicyTree);
+
+        if (endpointPolicyTree != null && endpointPolicyTree.isObject()) {
+            try {
+                ModelUpstreamPolicy.validate(mapper.convertValue(endpointPolicyTree, Map.class));
+            } catch (ModelChannelException ex) {
+                throw toApi(ex);
+            }
+        }
 
         String baseUrl = extractBaseUrl(endpointPolicyTree);
         if (baseUrl != null) {

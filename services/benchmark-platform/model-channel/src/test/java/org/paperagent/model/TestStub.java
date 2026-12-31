@@ -9,6 +9,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.function.Function;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -21,6 +25,8 @@ final class TestStub implements AutoCloseable {
     final AtomicInteger calls = new AtomicInteger();
     final AtomicReference<String> lastBody = new AtomicReference<>();
     final AtomicReference<String> lastAuthorization = new AtomicReference<>();
+    final AtomicReference<String> lastPath = new AtomicReference<>();
+    final AtomicReference<Map<String, List<String>>> lastHeaders = new AtomicReference<>(Map.of());
 
     private final java.util.concurrent.atomic.AtomicReference<Function<JsonNode, StubResponse>> handlerRef;
 
@@ -35,6 +41,11 @@ final class TestStub implements AutoCloseable {
                 String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
                 lastBody.set(body);
                 lastAuthorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
+                lastPath.set(exchange.getRequestURI().getPath());
+                Map<String, List<String>> captured = new LinkedHashMap<>();
+                exchange.getRequestHeaders().forEach((name, values) ->
+                        captured.put(name.toLowerCase(Locale.ROOT), List.copyOf(values)));
+                lastHeaders.set(captured);
                 JsonNode request = body.isBlank() ? MAPPER.createObjectNode() : MAPPER.readTree(body);
                 StubResponse response = handlerRef.get().apply(request);
                 byte[] bytes = response.body().getBytes(StandardCharsets.UTF_8);
@@ -56,6 +67,10 @@ final class TestStub implements AutoCloseable {
     int port() { return server.getAddress().getPort(); }
     String baseUrl() { return "http://127.0.0.1:" + port() + "/v1"; }
     JsonNode lastRequestJson() { return MAPPER.readTree(lastBody.get()); }
+    String header(String name) {
+        List<String> values = lastHeaders.get().get(name.toLowerCase(Locale.ROOT));
+        return values == null || values.isEmpty() ? null : values.get(0);
+    }
 
     @Override
     public void close() {
