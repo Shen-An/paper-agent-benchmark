@@ -467,9 +467,9 @@ public final class SandboxRunner {
         }
         validateBindPath(hostBind.toString(), SandboxErrorCode.INVALID_CORPUS_REV, "corpus bind path");
 
+        String requestedDigest = normalizeDigest(request.evalImageDigest());
         inspectNetwork();
         ImageInfo image = inspectImage();
-        String requestedDigest = normalizeDigest(request.evalImageDigest());
         if (!requestedDigest.equals(image.idHex) && !image.repoDigestHexes.contains(requestedDigest)) {
             throw new SandboxValidationException(SandboxErrorCode.IMAGE_DIGEST_MISMATCH,
                     "evalImageDigest " + request.evalImageDigest() + " does not match local image " + config.sandboxImageRef()

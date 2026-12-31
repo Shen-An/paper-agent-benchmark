@@ -118,12 +118,21 @@ final class R03TestSupport {
         return testConfig(SANDBOX_NET, 2);
     }
 
+    static String corpusStoreDir() {
+        String p = System.getProperty("pa.r03.corpusStoreDir");
+        if (p != null && !p.isBlank()) return p.trim();
+        String env = System.getenv("CORPUS_STORE_DIR");
+        if (env != null && !env.isBlank()) return env.trim();
+        return SandboxRunnerConfig.DEFAULT_CORPUS_STORE_DIR;
+    }
+
     static SandboxRunnerConfig testConfig(String network, int maxConcurrent) {
         Map<String, String> labels = new LinkedHashMap<>();
         labels.put("paper-agent.test", "r03");
         return SandboxRunnerConfig.builder()
                 .sandboxImageRef(IMAGE_REF)
                 .sandboxNetwork(network)
+                .corpusStoreDir(corpusStoreDir())
                 .maxConcurrentSandboxes(maxConcurrent)
                 .killGraceSeconds(3)
                 .tmpfsSizeMb(32)
