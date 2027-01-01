@@ -8,6 +8,8 @@ spring:
     enabled: true
     locations: classpath:db/schema
 paper-agent:
+  release:
+    bootstrap-enabled: false
   security:
     dev-header-auth-enabled: true
   worker:

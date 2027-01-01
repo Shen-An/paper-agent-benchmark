@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "agentKey": "paper-agent",
+  "releaseId": "paper-agent@0.4.0-rc.2",
+  "version": "0.4.0-rc.2",
+  "contractVersion": "1.0",
+  "capabilities": ["QA", "CITATION_CHECK", "TASK"],
+  "bundleDigest": "a909fb9a1f08fb67bf52d9935914482a9726a516f7a2ce8349b5ce09c935ec9a",
+  "evalImageDigest": "e93bb34ed6021dae6fc584bfe7b9651a3e2aed68e6f8ee2dc484cb5480f578d5",
+  "dshVersion": "0.4.0-rc.2",
+  "imageRef": "paper-agent-sandbox:0.4.0-rc.2"
+}

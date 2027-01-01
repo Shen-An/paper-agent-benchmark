@@ -25,4 +25,6 @@ __pycache__/
 # Local tool state and generated artifacts (never commit)
 /.archify/
 /.dsh-meow/
+/deploy/compose/runtime/*
+!/deploy/compose/runtime/.gitkeep
 workers/rsi/.docker-baseline/

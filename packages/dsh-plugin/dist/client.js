@@ -3350,9 +3350,32 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
     const [name, setName] = useState(initial?.name || '')
     const [description, setDescription] = useState(initial?.description || '')
     const [purpose, setPurpose] = useState(initial?.purpose || 'REGRESSION')
+    const [caseQuery, setCaseQuery] = useState('')
     const [picked, setPicked] = useState(() => (
-      editing ? [...new Set(initial?.members || [])] : approved.map((c) => `${c.caseId}@${c.version}`)
+      editing ? [...new Set(initial?.members || [])] : []
     ))
+    const refOf = (c) => `${c.caseId}@${c.version}`
+    const query = caseQuery.trim().toLowerCase()
+    const tokens = query ? query.split(/\s+/).filter(Boolean) : []
+    const matchesQuery = (c) => {
+      if (tokens.length === 0) return true
+      const id = String(c.caseId || '').toLowerCase()
+      const key = String(c.caseKey || '').toLowerCase()
+      const title = String(c.title || '').toLowerCase()
+      const kind = String(c.kind || c.type || '').toLowerCase()
+      return tokens.every((token) => {
+        // A single letter is a suite prefix filter (C / I / W / ...), not a title substring.
+        if (/^[a-z]$/.test(token)) return id.startsWith(token) || key.startsWith(token)
+        return id.includes(token) || key.includes(token) || title.includes(token) || kind.includes(token)
+      })
+    }
+    const filtered = approved.filter(matchesQuery)
+    const filteredRefs = filtered.map(refOf)
+    const prefixes = [...new Set(approved.map((c) => String(c.caseId || '').split('-')[0]).filter(Boolean))]
+    const selectedInFiltered = filteredRefs.filter((ref) => picked.includes(ref)).length
+    const allFilteredSelected = filtered.length > 0 && selectedInFiltered === filtered.length
+    const selectFiltered = () => setPicked((prev) => [...new Set([...prev, ...filteredRefs])])
+    const clearFiltered = () => setPicked((prev) => prev.filter((ref) => !filteredRefs.includes(ref)))
     return h(
       ModalFrame,
       {
@@ -3407,21 +3430,75 @@ function createBenchmarkConsole(React, { seedDemoData = false } = {}) {
         h(
           'div',
           { className: 'pa-field' },
-          h('span', { className: 'pa-field-label' }, '勾选纳入冻结快照的已审核用例'),
+          h('span', { className: 'pa-field-label' }, `勾选纳入冻结快照的已审核用例（已选 ${picked.length} / 已审核 ${approved.length}）`),
+          h(
+            'div',
+            { className: 'pa-actions', style: { marginBottom: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+            h('input', {
+              id: 'pa-ns-case-filter',
+              className: 'pa-input',
+              type: 'search',
+              placeholder: '按编号或标题筛选，如 C、I、C-0001',
+              value: caseQuery,
+              'data-testid': 'suite-case-filter',
+              style: { flex: '1 1 220px', minWidth: '180px' },
+              onChange: (e) => setCaseQuery(e.target.value),
+            }),
+            prefixes.map((prefix) => {
+              const active = query === prefix.toLowerCase()
+              return h('button', {
+                key: `prefix-${prefix}`,
+                type: 'button',
+                className: 'pa-chip-btn pa-mono',
+                'aria-pressed': active,
+                'data-suite-prefix': prefix,
+                title: `只看 ${prefix} 类用例`,
+                onClick: () => setCaseQuery(active ? '' : prefix),
+              }, prefix)
+            }),
+          ),
+          h(
+            'div',
+            { className: 'pa-actions', style: { marginBottom: '8px', flexWrap: 'wrap', alignItems: 'center' } },
+            h('button', {
+              type: 'button',
+              className: 'pa-btn pa-btn-sm',
+              'data-action': 'select-filtered-cases',
+              disabled: filtered.length === 0 || allFilteredSelected,
+              onClick: selectFiltered,
+            }, `全选筛选结果（${filtered.length}）`),
+            h('button', {
+              type: 'button',
+              className: 'pa-btn pa-btn-sm',
+              'data-action': 'clear-filtered-cases',
+              disabled: selectedInFiltered === 0,
+              onClick: clearFiltered,
+            }, '取消筛选结果'),
+            h('button', {
+              type: 'button',
+              className: 'pa-btn pa-btn-sm',
+              'data-action': 'clear-all-cases',
+              disabled: picked.length === 0,
+              onClick: () => setPicked([]),
+            }, '清空已选'),
+            h('span', { className: 'pa-card-meta' }, `筛选后 ${filtered.length} 条 · 已选 ${picked.length} 条`),
+          ),
           h(
             'div',
             { className: 'pa-scope-group' },
-            approved.map((c) => {
-              const ref = `${c.caseId}@${c.version}`
-              const checked = picked.includes(ref)
-              return h('button', {
-                key: ref,
-                type: 'button',
-                className: 'pa-chip-btn pa-mono',
-                'aria-pressed': checked,
-                onClick: () => setPicked((prev) => (checked ? prev.filter((x) => x !== ref) : [...prev, ref])),
-              }, `${checked ? '✓ ' : ''}${ref}`)
-            }),
+            filtered.length === 0
+              ? h('span', { className: 'pa-card-meta' }, approved.length === 0 ? '暂无已审核用例' : '没有匹配筛选条件的用例')
+              : filtered.map((c) => {
+                  const ref = refOf(c)
+                  const checked = picked.includes(ref)
+                  return h('button', {
+                    key: ref,
+                    type: 'button',
+                    className: 'pa-chip-btn pa-mono',
+                    'aria-pressed': checked,
+                    onClick: () => setPicked((prev) => (checked ? prev.filter((x) => x !== ref) : [...prev, ref])),
+                  }, `${checked ? '✓ ' : ''}${ref}`)
+                }),
           ),
         ),
       ),

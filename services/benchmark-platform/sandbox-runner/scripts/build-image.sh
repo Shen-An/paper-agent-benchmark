@@ -65,6 +65,34 @@ docker build \
   -t "$IMAGE_REF" \
   "$BUILD_DIR"
 echo "imageRef=$IMAGE_REF"
-echo "imageId=$(docker image inspect --format '{{.Id}}' "$IMAGE_REF")"
+IMAGE_ID="$(docker image inspect --format '{{.Id}}' "$IMAGE_REF")"
+echo "imageId=$IMAGE_ID"
 echo "dshVersion=$DSH_VERSION"
 echo "bundleDigest=$DIGEST"
+
+# Publish the runtime release descriptor consumed by the platform's built-in release
+# bootstrap. Only the default evaluation image owns it; RSI candidate images such as
+# paper-agent-sandbox:<version>-rsi must not overwrite the evaluation release.
+if [ "$IMAGE_REF" = "paper-agent-sandbox:${DSH_VERSION}" ]; then
+  RELEASE_DIR="${PAPER_AGENT_RELEASE_METADATA_DIR:-$REPO_ROOT/deploy/compose/runtime}"
+  mkdir -p "$RELEASE_DIR"
+  IMAGE_ID_HEX="${IMAGE_ID#sha256:}"
+  node -e '
+const fs = require("node:fs");
+const [out, version, bundleDigest, evalImageDigest] = process.argv.slice(1);
+const release = {
+  schemaVersion: 1,
+  agentKey: "paper-agent",
+  releaseId: `paper-agent@${version}`,
+  version,
+  contractVersion: "1.0",
+  capabilities: ["QA", "CITATION_CHECK", "TASK"],
+  bundleDigest,
+  evalImageDigest,
+  dshVersion: version,
+  imageRef: `paper-agent-sandbox:${version}`,
+};
+fs.writeFileSync(out, JSON.stringify(release, null, 2) + "\n");
+console.log(`releaseDescriptor=${out}`);
+' "$RELEASE_DIR/sandbox-release.json" "$DSH_VERSION" "$DIGEST" "$IMAGE_ID_HEX"
+fi

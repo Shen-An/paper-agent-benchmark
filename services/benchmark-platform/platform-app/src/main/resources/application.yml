@@ -49,6 +49,14 @@ paper-agent:
     public-keys:
       # Base64-encoded SubjectPublicKeyInfo or PEM; configured by deployment.
       release-key-2026: "${PAPER_AGENT_RELEASE_KEY_2026:}"
+  release:
+    # Seeds and activates the built-in paper-agent release at startup so a fresh deployment
+    # can start evaluation runs without manual ES384 registration. Set false to manage
+    # releases exclusively through the admin API.
+    bootstrap-enabled: "${PAPER_AGENT_RELEASE_BOOTSTRAP_ENABLED:true}"
+    # Optional JSON written by sandbox-runner/scripts/build-image.sh for the built image digest.
+    metadata-file: "${PAPER_AGENT_RELEASE_METADATA_FILE:}"
+    agent-key: "paper-agent"
   worker:
     token: "${PAPER_AGENT_WORKER_TOKEN:}"
     max-attempts: "${PAPER_AGENT_WORKER_MAX_ATTEMPTS:3}"

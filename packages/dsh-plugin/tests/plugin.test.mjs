@@ -1519,6 +1519,10 @@ test('Benchmark Console panel supports all 6 tabs, modals surviving re-render & 
   const suiteNameInput = collectNodes(tree, (n) => n.type === 'input' && n.props?.id === 'pa-ns-name')[0]
   suiteNameInput.props.onChange({ target: { value: '公式与定理复核集' } })
   tree = reactRuntime.renderTree(bmMain.component)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-new-suite')[0].props.disabled, true,
+    'a new suite starts with no cases selected until the user picks them')
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'select-filtered-cases')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
   collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-new-suite')[0].props.onClick()
   await new Promise((resolve) => setTimeout(resolve, 0))
   tree = reactRuntime.renderTree(bmMain.component)
@@ -2898,4 +2902,81 @@ test('Batch A: computeRunMetrics uses summary fields when resultsIncluded is fal
   assert.equal(m.needsReview, 1)
   assert.equal(m.passRate, 0.75)
   assert.equal(m.coverage, 0.8)
+})
+
+test('评测集发布弹窗支持按 C/I/W 前缀筛选用例并全选筛选结果', async () => {
+  const reactRuntime = createMockReact()
+  const platform = createPlatformFetchMock()
+  const addApproved = (id, title) => {
+    platform.cases.set(id, {
+      benchmarkCaseId: id,
+      caseKey: id.split('@')[0],
+      version: 'v1',
+      title,
+      kind: 'QA',
+      status: 'APPROVED',
+      corpusRevisionId: 'd34620c9b4553320dbc8cdff7209536d16b19d33',
+      sourceIds: [],
+      input: '题目',
+      expectation: {},
+      rubric: '规则',
+      author: 'admin',
+      reviewedBy: 'admin',
+      reviewedAt: '2026-12-31T15:00:00Z',
+      reviewReason: null,
+      createdAt: '2026-12-31T15:00:00Z',
+      updatedAt: '2026-12-31T15:00:00Z',
+    })
+  }
+  addApproved('C-0001@v1', 'C 组引用题一')
+  addApproved('C-0002@v1', 'C 组引用题二')
+  addApproved('I-0001@v1', 'I 组诊断题一')
+  addApproved('I-0002@v1', 'I 组诊断题二')
+  addApproved('W-0001@v1', 'W 组摘要题')
+  const { pluginExports } = loadClientBundle(reactRuntime, { withDocument: false, fetchImpl: platform.fetchMock })
+  const instance = createFakeCtx()
+  pluginExports.apply(instance.ctx)
+  const bmMain = instance.registrations.find((r) => r.slotName === 'main' && r.options.key === 'paper-benchmark-preview')
+  let tree = reactRuntime.renderTree(bmMain.component)
+  await flushPromises()
+  tree = reactRuntime.renderTree(bmMain.component)
+
+  collectNodes(tree, (n) => n.props?.['data-benchmark-tab'] === 'suites')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'open-new-suite')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+
+  const filterInput = collectNodes(tree, (n) => n.props?.['data-testid'] === 'suite-case-filter')[0]
+  assert.ok(filterInput, 'suite publish modal must provide a case filter input')
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-suite-prefix'] === 'C').length, 1)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-suite-prefix'] === 'I').length, 1)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-suite-prefix'] === 'W').length, 1)
+
+  // Prefix quick-filter: only C cases remain visible.
+  collectNodes(tree, (n) => n.props?.['data-suite-prefix'] === 'C')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-testid'] === 'suite-case-filter')[0].props.value, 'C')
+  let modalText = collectText(tree)
+  assert.match(modalText, /C-0001@v1/)
+  assert.match(modalText, /C-0002@v1/)
+  assert.doesNotMatch(modalText, /I-0001@v1/)
+  assert.doesNotMatch(modalText, /W-0001@v1/)
+  assert.match(modalText, /筛选后 2 条/)
+
+  // Clear all, then select all filtered C cases and publish only them.
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'clear-all-cases')[0].props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.equal(collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-new-suite')[0].props.disabled, true)
+  const selectFiltered = collectNodes(tree, (n) => n.props?.['data-action'] === 'select-filtered-cases')[0]
+  assert.equal(selectFiltered.props.disabled, false)
+  assert.match(collectText(selectFiltered), /全选筛选结果（2）/)
+  selectFiltered.props.onClick()
+  tree = reactRuntime.renderTree(bmMain.component)
+  assert.match(collectText(tree), /已选 2 条/)
+  collectNodes(tree, (n) => n.props?.['data-action'] === 'confirm-new-suite')[0].props.onClick()
+  await flushPromises()
+  await flushPromises()
+  const publishRequest = platform.requests.find((r) => r.method === 'POST' && /\/benchmark-suites\/[^/]+\/versions$/.test(r.url))
+  assert.ok(publishRequest, 'suite publish must POST a version')
+  assert.deepEqual(JSON.parse(Buffer.from(publishRequest.body).toString('utf8')).caseIds, ['C-0001@v1', 'C-0002@v1'])
 })

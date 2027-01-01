@@ -31,11 +31,20 @@ java -jar services/benchmark-platform/platform-app/target/platform-app-0.1.0-SNA
 ```bash
 export DSH_HOME="$(mktemp -d)"
 dsh plugin --profile web add "link:$(pwd)/packages/dsh-plugin"
+dsh plugin --profile web add "link:$(pwd)/packages/dsh-claude-style"
 dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --dump-config
 dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --host 127.0.0.1 --port 0 --no-open
 ```
 
 插件激活时会向 DSH 全局技能注册表注册仓库内的论文 Agent 技能（`services/agents/paper-agent/.dsh/skills`）和项目工程技能（`.agents/skills`）。普通会话无需把技能复制到 `$DSH_HOME/skills`，也不依赖当前工作区是否位于仓库根目录；新增技能目录后重启 DSH Web 即可发现。
+
+## 评测发布版本与评测集发布
+
+平台启动时由 `PaperAgentReleaseBootstrap` 自动登记并激活内置发布版本 `paper-agent@0.4.0-rc.2`，无需手动调用签名接口。默认描述文件位于 `platform-app/src/main/resources/release/paper-agent-release.json`；Compose 同时挂载 `deploy/compose/runtime` 到 `/opt/paper-agent-release`，若 `sandbox-runner/scripts/build-image.sh` 重新构建了 `paper-agent-sandbox:0.4.0-rc.2`，会自动把最新镜像 `Id` 和 bundle digest 写入 `deploy/compose/runtime/sandbox-release.json`，平台重启后按该文件刷新内置发布版本（`signingKeyId=builtin`）。
+
+- 若管理员已通过 `POST /api/v1/admin/agents/paper-agent/releases` 登记了 ES384 签名发布版本（`signingKeyId != builtin`），或已显式把签名版本设为激活版本，自动引导不会覆盖。
+- 希望只通过管理接口维护发布版本时，设置 `PAPER_AGENT_RELEASE_BOOTSTRAP_ENABLED=false`。
+- 发布或编辑评测集时，已审核用例支持关键字、前缀（如 `C`、`I`、`W`）筛选，以及「全选筛选结果」「取消筛选结果」「清空已选」；新建评测集默认不预选，确认发布前按钮显示实际选中数量。
 
 ## 准备和验证 ARSI
 

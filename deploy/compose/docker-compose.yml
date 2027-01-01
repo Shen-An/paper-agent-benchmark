@@ -125,6 +125,8 @@ services:
       PAPER_AGENT_MODEL_ALLOWED_HOSTS: "${PAPER_AGENT_MODEL_ALLOWED_HOSTS:-model-stub,127.0.0.1,localhost,host.docker.internal}"
       PAPER_AGENT_BENCH_DOCS_DIR: "/opt/paper-agent-bench-docs"
       PAPER_AGENT_RELEASE_KEY_2026: "${PAPER_AGENT_RELEASE_KEY_2026:-}"
+      PAPER_AGENT_RELEASE_BOOTSTRAP_ENABLED: "${PAPER_AGENT_RELEASE_BOOTSTRAP_ENABLED:-true}"
+      PAPER_AGENT_RELEASE_METADATA_FILE: "/opt/paper-agent-release/sandbox-release.json"
       PAPER_AGENT_WORKER_TOKEN: "${PAPER_AGENT_WORKER_TOKEN:-}"
       PAPER_AGENT_RSI_TOKEN_SECRET: "${PAPER_AGENT_RSI_TOKEN_SECRET:-}"
       PAPER_AGENT_RSI_MAX_ACTIVE_EXPERIMENTS: "${PAPER_AGENT_RSI_MAX_ACTIVE_EXPERIMENTS:-1}"
@@ -138,6 +140,7 @@ services:
     volumes:
       - "${CORPUS_STORE_HOST_DIR:-/var/lib/paper-agent/corpora}:/corpora:ro"
       - "${BENCH_DOCS_HOST_DIR:-../../docs/bench}:/opt/paper-agent-bench-docs:ro"
+      - "${PAPER_AGENT_RELEASE_METADATA_DIR:-./runtime}:/opt/paper-agent-release:ro"
     networks:
       - platform-net
     mem_limit: 1g

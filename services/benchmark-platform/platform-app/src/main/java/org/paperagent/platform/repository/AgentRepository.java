@@ -62,6 +62,19 @@ public class AgentRepository {
                 value.notes());
     }
 
+    /** Refreshes a platform-owned built-in release when the evaluation image or bundle was rebuilt. */
+    public int updateRelease(AgentRelease value) {
+        return jdbc.update("""
+                UPDATE agent_releases SET version = ?, manifest_json = ?, manifest_sha256 = ?,
+                       bundle_digest = ?, eval_image_digest = ?, contract_version = ?, capabilities_json = ?,
+                       signature = ?, signing_key_id = ?, published_by = ?, notes = ?,
+                       updated_at = CURRENT_TIMESTAMP(6)
+                WHERE id = ? AND deleted_at IS NULL
+                """, value.version(), value.manifestJson(), value.manifestSha256(), value.bundleDigest(),
+                value.evalImageDigest(), value.contractVersion(), value.capabilitiesJson(), value.signature(),
+                value.signingKeyId(), value.publishedBy(), value.notes(), value.releaseId());
+    }
+
     public void setAvailability(String agentKey, boolean enabled, String reason) {
         jdbc.update("""
                 UPDATE agents SET enabled = ?, disabled_reason = ?, updated_at = CURRENT_TIMESTAMP(6)
