@@ -1,0 +1,6 @@
+# paper-agent 内置 Web 插件 bundle 补丁。
+# 各插件包由本包 dependencies 声明（bundle 层按声明绑定插件包目录），
+# 聚合包随补丁版 DSH 安装本体分发，插件管理器不可卸载。
+- insert:
+    - id: ui-skin-claude-style
+      name: 'dsh-claude-style'

@@ -4,5 +4,7 @@
   "mirrorBranch": "dsh-mirror",
   "version": "0.4.0-rc.2",
   "tag": "dsh-v0.4.0-rc.2",
-  "commit": "29eacede0b60be1d4943f53ab40854d55a207ffd"
+  "commit": "29eacede0b60be1d4943f53ab40854d55a207ffd",
+  "patchBranch": "paper-agent/dsh-v0.4.0-rc.2",
+  "patchCommit": "9aef61f50fe5e3a4471f0bb2ff320817d519667e"
 }

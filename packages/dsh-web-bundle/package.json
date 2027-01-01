@@ -1,0 +1,21 @@
+{
+  "name": "paper-agent-web-bundle",
+  "description": "paper-agent built-in DSH Web plugin bundle: aggregates third-party web plugins (currently dsh-claude-style). The patched DSH installation declares this bundle, so the plugin manager lists it as shipped and cannot remove the wrapped plugins.",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "dsh-claude-style": "link:../dsh-claude-style"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}

@@ -40,13 +40,15 @@ git log -1 --oneline dsh-mirror
 
 `vendor/dsh-claude-style/` 是指向第三方 DSH Web 皮肤上游仓库的 Git 子模块，和 `vendor/dsh/` 同样管理，当前固定到 `v0.25.0`（MIT，要求 DSH `>=0.4.0-rc.2`），来源、tag 和完整提交号记录在 [dsh-claude-style.lock.json](dsh-claude-style.lock.json)。上游源码自带预构建的 `lib/`，挂载无需额外构建。
 
-挂载入口与 `packages/dsh-plugin` 平齐：`packages/dsh-claude-style` 是指向子模块工作区的符号链接。DSH Web profile 通过该入口挂载，插件包以 `link:` 方式记录到 profile 的 `package.json`，并由插件自带的 Cordis 补丁注册 `ui-skin-claude-style` 行。在仓库根目录对目标 profile 执行：
+皮肤由 `packages/dsh-web-bundle/`（`paper-agent-web-bundle`）聚合：bundle 的 `dependencies` 声明皮肤包（`link:../dsh-claude-style`，指向子模块工作区），并自带 Cordis 补丁注册 `ui-skin-claude-style` 行。补丁分支让 DSH 安装本体把该 bundle 声明为 `apps/cli` 依赖，因此插件管理器将其列为安装内置（不可卸载），被聚合的皮肤包不出现在可卸载列表中。新克隆后在仓库根执行 `pnpm --dir packages/dsh-web-bundle install` 建立 bundle 的本地依赖链接（`node_modules/` 已忽略）。
+
+挂载入口与 `packages/dsh-plugin` 平齐，在仓库根目录对目标 profile 执行：
 
 ```bash
-dsh plugin --profile web add "link:$(pwd)/packages/dsh-claude-style"
+dsh plugin --profile web add "link:$(pwd)/packages/dsh-web-bundle"
 ```
 
-升级皮肤时，把子模块切到新的官方 tag 并更新锁定文件，符号链接无需变动。[插件主页](https://github.com/Nwflower/dsh-claude-style#readme)
+升级皮肤时，把子模块切到新的官方 tag 并更新锁定文件，再在 `packages/dsh-web-bundle/` 重新执行本地安装；聚合包与补丁分支无需变动。[插件主页](https://github.com/Nwflower/dsh-claude-style#readme)
 
 ## 从固定源码启动
 
@@ -57,10 +59,12 @@ export DSH_HOME="$(mktemp -d)"
 CI=true pnpm --dir vendor/dsh install --frozen-lockfile
 pnpm --dir vendor/dsh run build
 pnpm --dir vendor/dsh dsh plugin --profile web add "link:$(pwd)/packages/dsh-plugin"
-pnpm --dir vendor/dsh dsh plugin --profile web add "link:$(pwd)/packages/dsh-claude-style"
+pnpm --dir vendor/dsh dsh plugin --profile web add "link:$(pwd)/packages/dsh-web-bundle"
 pnpm --dir vendor/dsh dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --no-open --host 127.0.0.1 --port 0
 ```
 
 ## 维护项目补丁
+
+当前补丁：`paper-agent/dsh-v0.4.0-rc.2`，基线 tag `dsh-v0.4.0-rc.2`，补丁提交与基线记录在 [dsh.lock.json](dsh.lock.json)。补丁在 `apps/cli/package.json` 声明 `paper-agent-web-bundle`（link 到仓库根 `packages/dsh-web-bundle`），使聚合包随安装本体分发、插件管理器不可卸载；pnpm 对工作区外 `link:` 依赖写相对符号链接时少算一层目录，声明路径因此多用一层 `../`（`link:../../../../packages/dsh-web-bundle`），以安装后的实际链接落点为准。
 
 Agent 拟修改 DSH 源码时，先向用户说明文件、原因、扩展点为何无法满足需求、预期影响和验证方法，并取得确认。获准后从所选官方提交创建独立补丁分支，记录基线和补丁提交号。项目选用补丁时，确认子模块配置的远端可检出该补丁提交。`dsh-mirror` 始终保留官方历史。[软件工程规范](../.agents/skills/software-standards/SKILL.md)

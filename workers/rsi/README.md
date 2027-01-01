@@ -31,7 +31,7 @@ java -jar services/benchmark-platform/platform-app/target/platform-app-0.1.0-SNA
 ```bash
 export DSH_HOME="$(mktemp -d)"
 dsh plugin --profile web add "link:$(pwd)/packages/dsh-plugin"
-dsh plugin --profile web add "link:$(pwd)/packages/dsh-claude-style"
+dsh plugin --profile web add "link:$(pwd)/packages/dsh-web-bundle"
 dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --dump-config
 dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --host 127.0.0.1 --port 0 --no-open
 ```
