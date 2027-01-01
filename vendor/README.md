@@ -1,6 +1,6 @@
 # DSH 子模块与镜像
 
-`vendor/dsh/` 是指向 DeepSeek Harness 官方仓库的 Git 子模块。主仓库记录子模块提交，当前基线为 `dsh-v0.2.2-rc.5`，与已试装的 DSH 插件预览及论文 AgentBundle 一致。`dsh.lock.json` 同步记录官方来源、版本、tag 和完整提交号。[子模块配置](../.gitmodules) · [版本锁定](dsh.lock.json) · [论文 AgentBundle](../services/agents/paper-agent/bundle/bundle.yaml)
+`vendor/dsh/` 是指向 DeepSeek Harness 官方仓库的 Git 子模块。主仓库记录子模块提交，当前基线为 `dsh-v0.4.0-rc.2`，与论文 AgentBundle、沙箱镜像及项目运行时一致。`dsh.lock.json` 同步记录官方来源、版本、tag 和完整提交号。[子模块配置](../.gitmodules) · [版本锁定](dsh.lock.json) · [论文 AgentBundle](../services/agents/paper-agent/bundle/bundle.yaml)
 
 ## 初始化工作区
 
@@ -18,7 +18,7 @@ git submodule status -- vendor/dsh
 检查子模块工作区和暂存区，确认可切换后选定要验收的官方 tag。把下列 `dsh_tag` 改为该 tag，从仓库根目录执行。
 
 ```bash
-dsh_tag=dsh-v0.2.2-rc.5
+dsh_tag=dsh-v0.4.0-rc.2
 git -C vendor/dsh fetch origin tag "$dsh_tag"
 git -C vendor/dsh switch --detach "refs/tags/$dsh_tag"
 git -C vendor/dsh rev-parse HEAD
@@ -38,7 +38,7 @@ git log -1 --oneline dsh-mirror
 
 ## 从固定源码启动
 
-从仓库根目录对已初始化的 `vendor/dsh/` 执行下列命令。Node.js 和 pnpm 版本以当前检出的清单为准。安装步骤使用 `CI=true` 跳过 DSH 的 Git hooks 安装。[上游构建说明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/README.md#run-from-source) · [工具链版本](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/package.json)
+从仓库根目录对已初始化的 `vendor/dsh/` 执行下列命令。Node.js 和 pnpm 版本以当前检出的清单为准。安装步骤使用 `CI=true` 跳过 DSH 的 Git hooks 安装。[上游构建说明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/README.md#run-from-source) · [工具链版本](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/package.json)
 
 ```bash
 export DSH_HOME="$(mktemp -d)"

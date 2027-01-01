@@ -57,7 +57,7 @@ class FrozenManifestBuilderTest {
                 List.of("paper-agent"), "admin", Instant.parse("2026-12-24T00:00:00Z"),
                 Instant.parse("2026-12-24T00:00:00Z"), Instant.parse("2026-12-24T00:00:00Z"));
         Map<String, Object> runtime = new LinkedHashMap<>();
-        runtime.put("dshVersion", "0.2.2-rc.5");
+        runtime.put("dshVersion", "0.4.0-rc.2");
         runtime.put("cpus", 4.0);
         runtime.put("memoryMb", 4096);
         Map<String, Object> wall = new LinkedHashMap<>();

@@ -6,7 +6,7 @@
 import fs from 'node:fs'
 import net from 'node:net'
 import { spawn } from 'node:child_process'
-import WebSocket from '/home/shenan/.local/tools/dsh-0.2.2-rc.5/node_modules/ws/index.js'
+import WebSocket from '/home/shenan/.local/tools/dsh-0.4.0-rc.2/node_modules/ws/index.js'
 
 const REPO = '/home/shenan/github/paper-agent-benchmark'
 const REPORT = JSON.parse(fs.readFileSync(process.env.R06_REPORT || '/tmp/r06-verification-report.json', 'utf8'))

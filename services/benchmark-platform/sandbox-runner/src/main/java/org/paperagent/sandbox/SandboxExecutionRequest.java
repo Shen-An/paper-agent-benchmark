@@ -15,7 +15,7 @@ import tools.jackson.databind.JsonNode;
  * @param agentBundle frozen paper-agent bundle identity (digest of the baked bundle, optional bundleDir)
  * @param evalImageDigest expected local image digest ({@code sha256:<64hex>} or {@code <64hex>})
  * @param corpusRev   frozen corpus revision resolved under the corpus store
- * @param dshVersion  locked DSH version, must be {@code 0.2.2-rc.5}
+ * @param dshVersion  locked DSH version, must be {@code 0.4.0-rc.2}
  * @param model       controlled model channel description and per-execution token
  * @param runtime     resource limits, timeout, DSH_HOME subdir, tool policy and optional probe mode
  * @param input       original case snapshot

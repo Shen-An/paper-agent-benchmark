@@ -100,7 +100,7 @@ public record WorkerConfig(
                 defaultStr(env.apply("S3_BUCKET"), "paper-agent-evidence"),
                 defaultStr(env.apply("S3_ACCESS_KEY"), ""),
                 defaultStr(env.apply("S3_SECRET_KEY"), ""),
-                defaultStr(env.apply("SANDBOX_IMAGE_REF"), "paper-agent-sandbox:0.2.2-rc.5"),
+                defaultStr(env.apply("SANDBOX_IMAGE_REF"), "paper-agent-sandbox:0.4.0-rc.2"),
                 defaultStr(env.apply("SANDBOX_NETWORK"), "paper-agent-sandbox-net"),
                 parsePurposes(env.apply("WORKER_CLAIM_PURPOSES")),
                 parseExecutionIdPrefix(env.apply("WORKER_EXECUTION_ID_PREFIX")),

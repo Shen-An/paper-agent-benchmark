@@ -363,7 +363,7 @@ def phase_uc02() -> dict:
     manifest = {
         "agentKey": "paper-agent", "releaseId": release_id, "version": release_id.split("@")[1],
         "bundleDigest": "a" * 64, "evalImageDigest": "b" * 64, "capabilities": ["paper-qa", "citation-check"],
-        "contractVersion": "1.0", "compatibility": {"dsh": ">=0.2.2-rc.5"}, "signingKeyId": "release-key-2026",
+        "contractVersion": "1.0", "compatibility": {"dsh": ">=0.4.0-rc.2"}, "signingKeyId": "release-key-2026",
     }
     signature = es384_sign(manifest)
     status, created_release = admin_request("POST", "/api/v1/admin/agents/paper-agent/releases",

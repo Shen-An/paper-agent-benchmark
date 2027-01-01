@@ -33,7 +33,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Real DSH 0.2.2-rc.5 (pi-ai SSE client) <-> ModelRelayServer integration tests.
+/** Real DSH 0.4.0-rc.2 (pi-ai SSE client) <-> ModelRelayServer integration tests.
  *  Skipped automatically on machines without the local persistent DSH installation. */
 class ModelRelayDshIntegrationTest {
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -44,7 +44,7 @@ class ModelRelayDshIntegrationTest {
     private static final Path NODE_BIN = Path.of(System.getenv().getOrDefault("PA_DSH_NODE_BIN",
             "/home/shenan/.nvm/versions/node/v24.22.1/bin/node"));
     private static final Path DSH_BIN = Path.of(System.getenv().getOrDefault("PA_DSH_BIN_JS",
-            "/home/shenan/.local/tools/dsh-0.2.2-rc.5/node_modules/@deepseek-ai/dsh/lib/bin.js"));
+            "/home/shenan/.local/tools/dsh-0.4.0-rc.2/node_modules/@deepseek-ai/dsh/lib/bin.js"));
     private static final Path OVERLAY_REF = Path.of("/home/shenan/.local/share/pa-agent-handoff/sandbox-overlay-reference.yml");
     private static final Path CACHE_PLUGIN = Path.of("/home/shenan/.cache/dsh-plugin-test/plugins/paper-instructions");
 
@@ -59,7 +59,7 @@ class ModelRelayDshIntegrationTest {
 
     private static void assumeDshAvailable() {
         assumeTrue(Files.isRegularFile(NODE_BIN) && Files.isRegularFile(DSH_BIN),
-                "本机未安装持久 DSH 0.2.2-rc.5 / Node 24，跳过真实 DSH 联测");
+                "本机未安装持久 DSH 0.4.0-rc.2 / Node ^24.22.3 或 >=26.13.1，跳过真实 DSH 联测");
     }
 
     @Test
@@ -200,7 +200,7 @@ class ModelRelayDshIntegrationTest {
                         models:
                           - id: frozen-model
                             name: frozen-model
-                            reasoning: false
+                            reasoningEfforts: false
                 - id: agent-default-model
                   config:
                     provider: paper-agent-relay
@@ -226,6 +226,10 @@ class ModelRelayDshIntegrationTest {
                 - id: tool-subagent-fork
                   disabled: true
                 - id: tool-subagent-control
+                  disabled: true
+                - id: agent-team
+                  disabled: true
+                - id: tool-agent-team
                   disabled: true
                 - id: session-title-llm
                   disabled: true

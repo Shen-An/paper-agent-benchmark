@@ -40,8 +40,8 @@ final class R03TestSupport {
     static final String EXPECTED_TOKEN = "r03-valid-token-7f3a9c";
     static final String FROZEN_MODEL = "frozen-model";
     static final String CORPUS_REV = "706a2d470bbd97b020012b603d1b82994de0d2ca";
-    static final String DSH_VERSION = "0.2.2-rc.5";
-    static final String IMAGE_REF = "paper-agent-sandbox:0.2.2-rc.5";
+    static final String DSH_VERSION = "0.4.0-rc.2";
+    static final String IMAGE_REF = "paper-agent-sandbox:0.4.0-rc.2";
 
     static final ObjectMapper MAPPER = new ObjectMapper();
     static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();

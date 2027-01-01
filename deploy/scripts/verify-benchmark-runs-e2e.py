@@ -143,12 +143,12 @@ def compose_worker_container():
     return cid or WORKER_CONTAINER
 
 
-def image_id_hex(ref="paper-agent-sandbox:0.2.2-rc.5"):
+def image_id_hex(ref="paper-agent-sandbox:0.4.0-rc.2"):
     raw = docker("image", "inspect", ref, "--format", "{{.Id}}")
     return raw.split(":", 1)[1] if raw.startswith("sha256:") else raw
 
 
-def sandbox_bundle_digest(ref="paper-agent-sandbox:0.2.2-rc.5"):
+def sandbox_bundle_digest(ref="paper-agent-sandbox:0.4.0-rc.2"):
     value = docker("image", "inspect", ref, "--format",
                    '{{index .Config.Labels "paper-agent.bundle-digest"}}')
     if not value or value == "<no value>" or len(value) != 64:

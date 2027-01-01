@@ -93,6 +93,33 @@ function writeProxyJson(response, status, payload) {
   response.end(JSON.stringify(payload))
 }
 
+/**
+ * Extract the HTTP rejection status from either DSH 0.2.x `requestRejection`
+ * or DSH 0.4 `admit` connection trust APIs.
+ */
+function requestConnectionRejection(connection, request) {
+  if (typeof connection?.requestRejection === 'function') {
+    return connection.requestRejection(request)
+  }
+  if (typeof connection?.admit === 'function') {
+    const admission = connection.admit({
+      headers: request?.headers,
+      method: request?.method,
+      url: request?.url,
+      signal: request?.signal,
+      socket: request?.socket ? { destroyed: Boolean(request.socket.destroyed) } : undefined,
+    })
+    if (admission && typeof admission === 'object' && 'rejection' in admission) {
+      return admission.rejection
+    }
+    if (admission && typeof admission === 'object' && 'peer' in admission) {
+      return undefined
+    }
+    return 503
+  }
+  return 503
+}
+
 function matchAllowedRoute(pathname, method) {
   if (/(\.\.|\\|%2e|%2f|%5c|%00)/i.test(pathname)) return 'DENIED'
   let pathMatched = false
@@ -199,8 +226,12 @@ export function createPlatformProxyHandler(config, deps = {}) {
       })
       return
     }
-    const connection = typeof webCtx?.get === 'function' ? webCtx.get('connection') : webCtx?.connection
-    if (!connection || typeof connection.requestRejection !== 'function') {
+    // Cordis `ctx.inject` passes the injected services directly; prefer that facade
+    // over `get('connection')`, whose 0.4 service resolves `connection:authentication`
+    // from the caller's injected dependencies.
+    const connection = webCtx?.connection
+      ?? (typeof webCtx?.get === 'function' ? webCtx.get('connection') : undefined)
+    if (!connection || (typeof connection.requestRejection !== 'function' && typeof connection.admit !== 'function')) {
       writeProxyJson(response, 503, {
         status: 503,
         code: 'PLATFORM_PROXY_AUTH_UNAVAILABLE',
@@ -209,7 +240,21 @@ export function createPlatformProxyHandler(config, deps = {}) {
       })
       return
     }
-    const rejection = connection.requestRejection(request)
+    let rejection
+    try {
+      rejection = requestConnectionRejection(connection, request)
+    } catch (error) {
+      if (logger && typeof logger.warn === 'function') {
+        logger.warn('platform proxy connection admission failed: %s', error instanceof Error ? error.stack || error.message : String(error))
+      }
+      writeProxyJson(response, 503, {
+        status: 503,
+        code: 'PLATFORM_PROXY_AUTH_UNAVAILABLE',
+        title: '宿主连接鉴权服务未就绪',
+        detail: '代理默认拒绝访问，请稍后重试。',
+      })
+      return
+    }
     if (rejection) {
       response.writeHead(rejection, { 'content-type': 'text/plain; charset=utf-8' })
       response.end(rejection === 401 ? 'unauthorized' : 'forbidden')
@@ -361,7 +406,7 @@ export function apply(ctx, config) {
   }
 
   if (typeof ctx.inject === 'function') {
-    ctx.inject(['webServer', 'connection'], register)
+    ctx.inject(['webServer', 'connection', 'connection:authentication'], register)
   } else if (ctx.webServer) {
     register(ctx)
   }

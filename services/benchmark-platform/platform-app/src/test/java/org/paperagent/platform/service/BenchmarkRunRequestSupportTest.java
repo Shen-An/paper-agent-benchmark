@@ -41,9 +41,9 @@ class BenchmarkRunRequestSupportTest {
     void requestDigestIsCanonicalOrderIndependentAndExcludesIdempotencyKey() {
         Map<String, Object> profileA = new LinkedHashMap<>();
         profileA.put("cpus", 4.0);
-        profileA.put("dshVersion", "0.2.2-rc.5");
+        profileA.put("dshVersion", "0.4.0-rc.2");
         Map<String, Object> profileB = new LinkedHashMap<>();
-        profileB.put("dshVersion", "0.2.2-rc.5");
+        profileB.put("dshVersion", "0.4.0-rc.2");
         profileB.put("cpus", 4.0);
 
         String base = BenchmarkRunRequestSupport.requestDigest(

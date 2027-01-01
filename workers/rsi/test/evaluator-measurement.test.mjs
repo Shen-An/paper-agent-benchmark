@@ -230,7 +230,7 @@ test('measurement: five-state mapping, schemas, metrics, feedback and artifacts 
   assert.equal(conditions.fixed.benchmarkSuiteId, 'suite-train');
   assert.equal(conditions.fixed.scoringPolicy, 'RULES_ONLY_DEC04');
   assert.equal(conditions.fixed.llmJudgeEnabled, false);
-  assert.equal(conditions.fixed.dshVersion, '0.2.2-rc.5');
+  assert.equal(conditions.fixed.dshVersion, '0.4.0-rc.2');
   assert.equal(conditions.fixed.modelDeploymentId, 'md-1');
   assert.equal(conditions.fixed.modelId, 'model-1');
   assert.equal(conditions.fixed.modelFingerprint, 'fp-1');

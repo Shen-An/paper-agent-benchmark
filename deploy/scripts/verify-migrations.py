@@ -373,7 +373,7 @@ def scenario_a() -> dict:
         manifest = {
             "agentKey": "paper-agent", "releaseId": "paper-agent@0.4.3-legacy", "version": "0.4.3-legacy",
             "bundleDigest": "a" * 64, "evalImageDigest": "b" * 64, "capabilities": ["paper-qa"],
-            "contractVersion": "1.0", "compatibility": {"dsh": ">=0.2.2-rc.5"}, "signingKeyId": "release-key-2026",
+            "contractVersion": "1.0", "compatibility": {"dsh": ">=0.4.0-rc.2"}, "signingKeyId": "release-key-2026",
         }
         canonical = json.dumps(manifest, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
         manifest_sha = __import__("hashlib").sha256(canonical.encode("utf-8")).hexdigest()

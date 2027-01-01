@@ -67,7 +67,7 @@ class WorkerOrchestrationTest {
         m.put("executionId", "ex-unit"); m.put("epoch", 1L); m.put("status", status);
         m.put("exitCode", exitCode); m.put("durationMs", 125L); m.put("answerText", answer);
         m.put("stderr", "sandbox log"); m.put("stdout", "raw stdout");
-        m.put("artifacts", List.of()); m.put("dshVersion", "0.2.2-rc.5");
+        m.put("artifacts", List.of()); m.put("dshVersion", "0.4.0-rc.2");
         m.put("oomKilled", oom); m.put("timedOut", "TIMED_OUT".equals(status)); m.put("cancelled", "CANCELLED".equals(status));
         m.put("skillsLoaded", List.of()); m.put("toolCalls", List.of()); m.put("skillToolCalled", false); m.put("containerRemoved", true); m.put("volumeRemoved", true);
         return MAPPER.convertValue(m, SandboxExecutionResult.class);

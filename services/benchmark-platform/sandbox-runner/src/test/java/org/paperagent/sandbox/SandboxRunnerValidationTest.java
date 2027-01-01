@@ -26,7 +26,7 @@ class SandboxRunnerValidationTest {
 
     @Test
     void rejectsIllegalCorpusRevBeforeAnyDockerCall() {
-        for (String bad : new String[]{"", "..", "../x", "../../etc", "a/b", "a\u0001b", "x".repeat(129), "abc..def"}) {
+        for (String bad : new String[]{"", "..", "../x", "../../etc", "a//b", "a\u0001b", "x".repeat(129), "abc..def"}) {
             SandboxExecutionRequest good = R03TestSupport.request("pa-r03-u-valid", "case1", "probe prompt", R03TestSupport.runtime(1, 128, 10, "NONE"));
             SandboxExecutionRequest r = new SandboxExecutionRequest(good.executionId(), 1, good.agentBundle(), good.evalImageDigest(), bad,
                     good.dshVersion(), good.model(), good.runtime(), good.input());
@@ -86,9 +86,11 @@ class SandboxRunnerValidationTest {
                 "frozen-model", "super-secret-token-value");
         String overlay = SandboxRunner.buildOverlay(good.model());
         assertThat(overlay).contains("apiKeyEnv: PAPER_AGENT_CHANNEL_TOKEN", "api: openai-completions", "maxTokensField: max_tokens",
-                "maxRetries: 0", "defaultMaxTokens: 4096", "providerName: paper-agent-bundle", "includeDefaultRoots: false",
+                "maxRetries: 0", "defaultMaxTokens: 4096", "reasoningEfforts: false", "providerName: paper-agent-bundle", "includeDefaultRoots: false",
                 "/opt/paper-agent-bundle/plugins/paper-instructions/skills", "/opt/paper-agent-bundle/plugins/paper-instructions/index.js",
-                "id: tool-bash", "id: tool-plugin-manager", "id: subagent-spawn-in-process", "id: web-deepseek-api");
+                "id: tool-bash", "id: tool-plugin-manager", "id: subagent-spawn-in-process", "id: web-deepseek-api",
+                "id: agent-team", "id: tool-agent-team");
+        assertThat(overlay).doesNotContain("reasoning: false");
         assertThat(overlay).doesNotContain("super-secret-token-value");
     }
 

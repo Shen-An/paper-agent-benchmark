@@ -104,7 +104,7 @@ class PlatformApiTest {
         manifest.put("evalImageDigest", "b".repeat(64));
         manifest.put("capabilities", new String[]{"paper-qa"});
         manifest.put("contractVersion", "1.0");
-        manifest.put("compatibility", Map.of("dsh", ">=0.2.2-rc.5"));
+        manifest.put("compatibility", Map.of("dsh", ">=0.4.0-rc.2"));
         manifest.put("signingKeyId", "release-key-2026");
         String canonical = CanonicalJson.canonicalize(mapper.valueToTree(manifest));
         String signature = sign(keyPair, canonical);

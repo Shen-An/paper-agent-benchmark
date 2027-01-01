@@ -2,25 +2,25 @@
 # Build the paper-agent sandbox image from a prepared context.
 #
 # Usage: scripts/build-image.sh [IMAGE_REF]
-#   IMAGE_REF default: paper-agent-sandbox:0.2.2-rc.5
+#   IMAGE_REF default: paper-agent-sandbox:0.4.0-rc.2
 #
 # Environment:
-#   DSH_DSH_VERSION   locked DSH version to stage (default 0.2.2-rc.5; must stay locked)
+#   DSH_DSH_VERSION   locked DSH version to stage (default 0.4.0-rc.2; must stay locked)
 #   DSH_INSTALL_SOURCE optional path to an existing npm install directory whose
 #                     node_modules/@deepseek-ai/dsh/package.json version matches DSH_DSH_VERSION
-#                     (e.g. /home/shenan/.local/tools/dsh-0.2.2-rc.5). When unset, the script runs
+#                     (e.g. /home/shenan/.local/tools/dsh-0.4.0-rc.2). When unset, the script runs
 #                     `npm install --prefix <context>/dsh-install @deepseek-ai/dsh@<version>
 #                     --no-audit --no-fund` on the build host (needs registry access, uses npm cache).
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 MODULE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 REPO_ROOT="$(cd "$MODULE_DIR/../../.." && pwd)"
-IMAGE_REF="${1:-paper-agent-sandbox:0.2.2-rc.5}"
-DSH_VERSION="${DSH_DSH_VERSION:-0.2.2-rc.5}"
+IMAGE_REF="${1:-paper-agent-sandbox:0.4.0-rc.2}"
+DSH_VERSION="${DSH_DSH_VERSION:-0.4.0-rc.2}"
 BUILD_DIR="$MODULE_DIR/target/docker-build-context"
 
-if [ "$DSH_VERSION" != "0.2.2-rc.5" ]; then
-  echo "refusing to build sandbox image with unlocked DSH version: $DSH_VERSION (locked: 0.2.2-rc.5)" >&2
+if [ "$DSH_VERSION" != "0.4.0-rc.2" ]; then
+  echo "refusing to build sandbox image with unlocked DSH version: $DSH_VERSION (locked: 0.4.0-rc.2)" >&2
   exit 1
 fi
 

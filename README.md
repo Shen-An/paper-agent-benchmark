@@ -207,4 +207,4 @@ GitHub 不能内嵌交互 HTML，所以上面是静态预览、点击进入 HTML
 
 Paper Agent 自有代码采用 **PolyForm Strict License 1.0.0**。该许可允许非商业使用。商业使用、修改和再分发（含转售）需另行取得权利人的授权。[完整许可正文](LICENSE)
 
-`vendor/dsh/` 中的 DSH 官方代码适用原有 MIT 许可。随附的第三方组件和外部资料分别适用各自的许可或授权条款。[DSH 许可证](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/LICENSE) · [DSH 第三方声明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.2.2-rc.5/THIRD_PARTY_NOTICES.md)
+`vendor/dsh/` 中的 DSH 官方代码适用原有 MIT 许可。随附的第三方组件和外部资料分别适用各自的许可或授权条款。[DSH 许可证](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/LICENSE) · [DSH 第三方声明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/THIRD_PARTY_NOTICES.md)

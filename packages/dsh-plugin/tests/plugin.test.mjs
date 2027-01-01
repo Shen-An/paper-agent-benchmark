@@ -1914,6 +1914,59 @@ test('host platform proxy rejects untrusted callers, forwards allow-listed API p
   assert.equal(tooLarge.status, 413)
 })
 
+test('host platform proxy supports DSH 0.4 connection.admit without weakening trust checks', async () => {
+  const calls = []
+  const handler = createPlatformProxyHandler(
+    { platformBaseUrl: 'http://127.0.0.1:18080', devAdminUser: 'admin', devAdminRole: 'ADMIN' },
+    {
+      fetchImpl: async (url, options) => {
+        calls.push({ url, options })
+        return {
+          status: 200,
+          headers: { get: (name) => (name === 'content-type' ? 'application/json' : null) },
+          async arrayBuffer() { return new TextEncoder().encode('{"items":[]}').buffer },
+        }
+      },
+    },
+  )
+  const req = () => ({
+    url: `${PLATFORM_PROXY_PREFIX}/model-deployments?enabled=true`,
+    method: 'GET',
+    headers: { host: '127.0.0.1:18091' },
+  })
+  const makeRes = () => ({
+    status: 0,
+    headers: {},
+    body: '',
+    writeHead(status, headers) { this.status = status; this.headers = headers || {} },
+    end(body) { this.body = body ? Buffer.from(body).toString('utf8') : '' },
+  })
+
+  const seen = []
+  const admitted = makeRes()
+  await handler(req(), admitted, {
+    get: () => ({
+      admit(trust) {
+        seen.push(trust)
+        return { peer: { principal: { kind: 'owner' } } }
+      },
+    }),
+  })
+  assert.equal(admitted.status, 200)
+  assert.equal(calls.length, 1)
+  assert.equal(seen[0].headers.host, '127.0.0.1:18091')
+
+  const rejected = makeRes()
+  await handler(req(), rejected, { get: () => ({ admit: () => ({ rejection: 403 }) }) })
+  assert.equal(rejected.status, 403)
+  assert.equal(calls.length, 1, 'rejected 0.4 admission must never reach the platform')
+
+  const unavailable = makeRes()
+  await handler(req(), unavailable, { get: () => ({}) })
+  assert.equal(unavailable.status, 503)
+  assert.equal(calls.length, 1)
+})
+
 test('Workspace Workbench panel covers 3-pane layout, stable external store subscribe, bidirectional locate, collapsed->split restore, drag cleanup, and fallbacks', () => {
   const reactRuntime = createMockReact()
   const { pluginExports, winEvents, docEvents } = loadClientBundle(reactRuntime, { withDocument: false })

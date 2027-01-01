@@ -51,7 +51,7 @@ import java.util.regex.Pattern;
  */
 public final class SandboxRunner {
 
-    public static final String LOCKED_DSH_VERSION = "0.2.2-rc.5";
+    public static final String LOCKED_DSH_VERSION = "0.4.0-rc.2";
     public static final String LABEL_SANDBOX = "paper-agent.sandbox";
     public static final String LABEL_EXECUTION_ID = "paper-agent.execution-id";
     public static final String LABEL_EPOCH = "paper-agent.epoch";
@@ -77,6 +77,7 @@ public final class SandboxRunner {
     private static final List<String> DISABLED_PLUGINS = List.of(
             "tool-bash", "tool-pwsh", "tool-web", "web", "web-deepseek-api", "web-search-deepseek",
             "web-fetch-http", "session-log-deepseek", "session-telemetry-otel", "otel",
+            "agent-team", "tool-agent-team",
             "tool-subagent", "tool-subagent-fork", "tool-subagent-control",
             "subagent-spawn-in-process", "subagent-fork-in-process", "session-title-llm",
             "command-feedback", "plugin-manager", "tool-plugin-manager"
@@ -669,7 +670,7 @@ public final class SandboxRunner {
         sb.append("        models:\n");
         sb.append("          - id: \"").append(m).append("\"\n");
         sb.append("            name: \"").append(m).append("\"\n");
-        sb.append("            reasoning: false\n");
+        sb.append("            reasoningEfforts: false\n");
         sb.append("- id: agent-default-model\n");
         sb.append("  config:\n");
         sb.append("    provider: paper-agent-relay\n");

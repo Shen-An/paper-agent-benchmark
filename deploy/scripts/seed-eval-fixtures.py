@@ -65,7 +65,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base-url", default="http://127.0.0.1:18080")
     ap.add_argument("--model-base-url", default="http://model-stub:18099/v1")
-    ap.add_argument("--sandbox-image", default="paper-agent-sandbox:0.2.2-rc.5")
+    ap.add_argument("--sandbox-image", default="paper-agent-sandbox:0.4.0-rc.2")
     ap.add_argument("--key-dir", default="/home/shenan/.cache/pa-008-e2e-keys")
     ap.add_argument("--out", default="/home/shenan/.cache/pa-008-e2e/seed.json")
     ap.add_argument("--write-env-key", action="store_true")

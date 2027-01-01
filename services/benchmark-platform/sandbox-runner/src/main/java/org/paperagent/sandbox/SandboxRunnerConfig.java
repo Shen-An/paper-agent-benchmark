@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  */
 public final class SandboxRunnerConfig {
 
-    public static final String DEFAULT_SANDBOX_IMAGE_REF = "paper-agent-sandbox:0.2.2-rc.5";
+    public static final String DEFAULT_SANDBOX_IMAGE_REF = "paper-agent-sandbox:0.4.0-rc.2";
     public static final String DEFAULT_SANDBOX_NETWORK = "paper-agent-sandbox-net";
     public static final String DEFAULT_CORPUS_STORE_DIR = "/var/lib/paper-agent/corpora";
     public static final String DEFAULT_ARTIFACT_COLLECT_DIR = "/var/lib/pa-sandbox/artifacts";

@@ -11,7 +11,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /** Runtime profile normalization, digest and evaluator version (data-model.md RuntimeProfile.*). */
 public final class RuntimeProfileSupport {
-    public static final String DEFAULT_DSH_VERSION = "0.2.2-rc.5";
+    public static final String DEFAULT_DSH_VERSION = "0.4.0-rc.2";
     public static final String DEFAULT_TOOL_POLICY_VERSION = "restricted-tools-v1";
     public static final String DEFAULT_NETWORK_POLICY = "ISOLATED";
     public static final double DEFAULT_MAX_CPUS = 4.0;

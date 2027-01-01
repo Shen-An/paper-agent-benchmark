@@ -54,14 +54,14 @@ PREPARE_BUNDLE = BUNDLE_SCRIPTS / 'prepare-bundle.py'
 BUILD_IMAGE = BUNDLE_SCRIPTS / 'build-image.sh'
 FIXTURE_TOOL = REPO / 'specs/008-benchmark-run-execution/verification-assets/ReleaseFixtureTool.java'
 
-DEFAULT_IMAGE_REF = 'paper-agent-sandbox:0.2.2-rc.5-rsi'
+DEFAULT_IMAGE_REF = 'paper-agent-sandbox:0.4.0-rc.2-rsi'
 DEFAULT_S3_BUCKET = 'paper-agent-evidence'
 DEFAULT_S3_ACCESS_KEY = 'paper-agent-dev-access-key'
 DEFAULT_S3_SECRET_KEY = 'paper-agent-dev-secret-key-2026'
 DEFAULT_S3_HOST_PORT = '18333'
 DEFAULT_KEY_DIR = '/home/shenan/.cache/pa-rsi-baseline-keys'
 DEFAULT_OUT = '/home/shenan/.cache/pa-rsi-baseline/seed.json'
-DSH_INSTALL_SOURCE = '/home/shenan/.local/tools/dsh-0.2.2-rc.5'
+DSH_INSTALL_SOURCE = '/home/shenan/.local/tools/dsh-0.4.0-rc.2'
 PLATFORM_CONTAINER = 'paper-agent-bench-platform-app-1'
 CONTRACT_VERSION = '1.0'
 REQUIRED_BUNDLE_FILES = (
@@ -512,7 +512,7 @@ def parse_args(argv: list[str] | None = None):
         epilog=__doc__,
     )
     ap.add_argument('--repo-root', type=pathlib.Path, default=REPO, help='repository root (default: two levels above this script)')
-    ap.add_argument('--image-ref', default=DEFAULT_IMAGE_REF, help='new sandbox image tag; never overwrites paper-agent-sandbox:0.2.2-rc.5')
+    ap.add_argument('--image-ref', default=DEFAULT_IMAGE_REF, help='new sandbox image tag; never overwrites paper-agent-sandbox:0.4.0-rc.2')
     ap.add_argument('--platform-base-url', default='http://127.0.0.1:18080')
     ap.add_argument('--s3-endpoint', default=None, help='default: http://127.0.0.1:<S3_HOST_PORT from .env, 18333>')
     ap.add_argument('--s3-bucket', default=DEFAULT_S3_BUCKET)

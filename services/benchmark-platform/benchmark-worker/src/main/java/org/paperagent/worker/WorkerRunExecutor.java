@@ -364,7 +364,7 @@ public final class WorkerRunExecutor {
                         ? new SandboxExecutionRequest.AgentBundle("candidate", candidateBundle.localDir().toString(),
                                 bundleDigest, candidateBundle.hostBindSource())
                         : new SandboxExecutionRequest.AgentBundle("baked", null, bundleDigest),
-                imageDigest, effectiveCorpusRev, "0.2.2-rc.5",
+                imageDigest, effectiveCorpusRev, "0.4.0-rc.2",
                 new SandboxExecutionRequest.ModelSpec(model.modelDeploymentId(),
                         relayEndpoint,
                         token, model.provider(), model.modelId()),

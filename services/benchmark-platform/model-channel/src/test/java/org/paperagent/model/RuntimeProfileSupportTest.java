@@ -10,7 +10,7 @@ import org.junit.jupiter.api.Test;
 class RuntimeProfileSupportTest {
     private static Map<String, Object> defaults() {
         Map<String, Object> profile = new LinkedHashMap<>();
-        profile.put("dshVersion", "0.2.2-rc.5");
+        profile.put("dshVersion", "0.4.0-rc.2");
         profile.put("cpus", 4.0);
         profile.put("memoryMb", 4096);
         profile.put("wallTimeoutSeconds", 600);
@@ -33,7 +33,7 @@ class RuntimeProfileSupportTest {
         reordered.put("wallTimeoutSeconds", Map.of("default", 600));
         reordered.put("memoryMb", 4096.0);
         reordered.put("cpus", 4);
-        reordered.put("dshVersion", "0.2.2-rc.5");
+        reordered.put("dshVersion", "0.4.0-rc.2");
         assertThat(RuntimeProfileSupport.runtimeProfileDigest(reordered)).isEqualTo(baseline);
         assertThat(RuntimeProfileSupport.normalize(null)).containsKey("wallTimeoutSeconds");
     }

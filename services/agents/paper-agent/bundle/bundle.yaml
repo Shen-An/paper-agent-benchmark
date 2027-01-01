@@ -3,7 +3,7 @@ name: paper-agent
 kind: dsh-agent-bundle
 harness:
   name: dsh
-  version: '0.2.2-rc.5'
+  version: '0.4.0-rc.2'
 plugins:
   - path: plugins/paper-instructions
 entry: agent.yaml

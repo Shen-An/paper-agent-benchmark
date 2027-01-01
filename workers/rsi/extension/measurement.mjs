@@ -25,7 +25,7 @@ export const PAPER_PROFILE_SCHEMA_ID = 'profile.paper-benchmark/v1';
 export const EVALUATION_FEEDBACK_SCHEMA_ID = 'rsi.evaluation-feedback/v1';
 export const ARSI_COMMIT = '791be8e7fb9c537e9bf19796a1db289028b24141';
 export const BRIDGE_VERSION = 'evaluator.paper-benchmark/1';
-export const DSH_VERSION = '0.2.2-rc.5';
+export const DSH_VERSION = '0.4.0-rc.2';
 export const IMPLEMENTATION_DIGEST = 'paper-benchmark-v1';
 
 const nullableString = Object.freeze({ type: ['string', 'null'] });

@@ -82,7 +82,7 @@ class SandboxRunnerDockerIT {
         assertThat(result.durationMs()).isPositive();
         assertThat(result.answerText()).contains("SANDBOX_FINAL_OK", "CASE_ID=transferattack-qa-1", "TITLE_LINE=# 论文知识库",
                 "READ_CONFIRMED=true", "SKILL_CONFIRMED=true", "WRITE_CONFIRMED=true", "TransferAttack");
-        assertThat(result.dshVersion()).isEqualTo("0.2.2-rc.5");
+        assertThat(result.dshVersion()).isEqualTo("0.4.0-rc.2");
         assertThat(result.imageDigest()).isEqualTo(R03TestSupport.imageId()).startsWith("sha256:");
         assertThat(result.bundleDigest()).isEqualTo(R03TestSupport.imageLabel("paper-agent.bundle-digest"));
         assertThat(result.corpusRev()).isEqualTo(R03TestSupport.CORPUS_REV);

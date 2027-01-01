@@ -1,6 +1,6 @@
 # 项目骨架与 ARSI 接入
 
-ARSI 上游的 DSH WikiSkill、Harness² 和 GEPA 示例通过 `application.harness` 管理 DSH 原生插件资源树候选（旧版 `application.agentbundle` 已在提交 `791be8e7fb9` 删除）。其中 WikiSkill 的示例使用 Terminal-Bench。本项目将论文指令和论文研究 Skills 组织为 DSH 原生插件资源树，宿主基线为 `0.2.2-rc.5`；沙箱发布仍使用 AgentBundle 与 ES384 签名清单契约，详见 [03 RSI 策略可插拔详细设计](../../docs/design/03-rsi-strategy-pluggable-detailed-design.md)。[论文 Agent Skills](../../services/agents/paper-agent/README.md) · [上游 WikiSkill 示例](https://github.com/ARSI-LAB/ARSI/tree/791be8e7fb9c537e9bf19796a1db289028b24141/examples/harness/dsh-wikiskill)
+ARSI 上游的 DSH WikiSkill、Harness² 和 GEPA 示例通过 `application.harness` 管理 DSH 原生插件资源树候选（旧版 `application.agentbundle` 已在提交 `791be8e7fb9` 删除）。其中 WikiSkill 的示例使用 Terminal-Bench。本项目将论文指令和论文研究 Skills 组织为 DSH 原生插件资源树，宿主基线为 `0.4.0-rc.2`；沙箱发布仍使用 AgentBundle 与 ES384 签名清单契约，详见 [03 RSI 策略可插拔详细设计](../../docs/design/03-rsi-strategy-pluggable-detailed-design.md)。[论文 Agent Skills](../../services/agents/paper-agent/README.md) · [上游 WikiSkill 示例](https://github.com/ARSI-LAB/ARSI/tree/791be8e7fb9c537e9bf19796a1db289028b24141/examples/harness/dsh-wikiskill)
 
 | 路径 | 当前入口 |
 | --- | --- |
@@ -24,9 +24,9 @@ java -jar services/benchmark-platform/platform-app/target/platform-app-0.1.0-SNA
 
 ## 加载 DSH 原型插件
 
-在仓库根目录，用 DSH `0.2.2-rc.5` 和 pnpm 在独立的临时 DSH home 验证挂载。预览只显示本机演示文字。管理员入口、数据和权限校验由正式插件的 Spec Kit 实现交付。
+在仓库根目录，用 DSH `0.4.0-rc.2` 和 pnpm 在独立的临时 DSH home 验证挂载。预览只显示本机演示文字。管理员入口、数据和权限校验由正式插件的 Spec Kit 实现交付。
 
-同版本的官方源码位于 `vendor/dsh/`，其提交记录在 `vendor/dsh.lock.json`。下方命令使用当前环境已安装的 DSH CLI，运行前用 `dsh --version` 核对版本。[从固定源码启动](../../vendor/README.md#从固定源码启动)
+同版本的官方源码位于 `vendor/dsh/`，当前固定到 `dsh-v0.4.0-rc.2`，提交记录在 `vendor/dsh.lock.json`。下方命令使用当前环境已安装的 DSH CLI，运行前用 `dsh --version` 核对版本。[从固定源码启动](../../vendor/README.md#从固定源码启动)
 
 ```bash
 export DSH_HOME="$(mktemp -d)"
@@ -71,7 +71,7 @@ docker compose -p paper-agent-bench --env-file deploy/compose/.env \
   up -d --build rsi-runner
 ```
 
-注意：`mvn verify` 的 sandbox-runner 测试要求 `services/benchmark-platform/sandbox-runner/target/docker-build-context/bundle` 与默认镜像 `paper-agent-sandbox:0.2.2-rc.5` 的 `paper-agent.bundle-digest` label 一致；构建 RSI 基线镜像（`paper-agent-sandbox:0.2.2-rc.5-rsi`）后需还原该目录再跑 Maven 测试。
+注意：`mvn verify` 的 sandbox-runner 测试要求 `services/benchmark-platform/sandbox-runner/target/docker-build-context/bundle` 与默认镜像 `paper-agent-sandbox:0.4.0-rc.2` 的 `paper-agent.bundle-digest` label 一致；构建 RSI 基线镜像（`paper-agent-sandbox:0.4.0-rc.2-rsi`）后需还原该目录再跑 Maven 测试。
 
 验收脚本（宿主 WSL，Node 24）：
 
@@ -83,7 +83,7 @@ python3 deploy/scripts/verify-rsi-r06-security.py --experiment-id <UC05_EXP_ID> 
 python3 workers/rsi/src/test-fixtures/audit-canaries.py --optimizer-requests-dir /tmp/rsi-optimizer-requests --arsi-work-dir /tmp/rsi-uc05-work --experiment-id <UC05_EXP_ID>  # T056 哨兵审计
 node workers/rsi/src/test-fixtures/check-child-env.mjs  # T057 子进程环境白名单校验
 bash workers/rsi/src/test-fixtures/inject-test-interruption.sh --experiment <EXP_ID>  # T058 场景 B 故障注入（--restore 恢复）
-DSH_WEB_URL="http://127.0.0.1:18091/?token=..." node deploy/scripts/verify-rsi-r06-browser.mjs   # DSH Web 0.2.2-rc.5 实机 UC-07
+DSH_WEB_URL="http://127.0.0.1:18091/?token=..." node deploy/scripts/verify-rsi-r06-browser.mjs   # DSH Web 0.4.0-rc.2 实机 UC-07
 node workers/rsi/validate.mjs && node --test workers/rsi/test/*.test.mjs
 ```
 
@@ -92,7 +92,7 @@ node workers/rsi/validate.mjs && node --test workers/rsi/test/*.test.mjs
 ## 验证记录
 
 - 两个 Java 工程通过 Maven `verify`。启动打包后的 JAR，各自的 `/actuator/health` 返回 `UP`。
-- Linux DSH `0.2.2-rc.5` 在隔离 profile 安装预览包，认证后的 Web 响应包含该插件的启动记录。侧栏点击、页面渲染和 Windows 联调待实机验证。
-- 用 ARSI 锁文件固定修订的 AgentBundle SDK 校验论文 Bundle，并在 Linux DSH `0.2.2-rc.5` 隔离 profile 试装。DSH 逐项读取了 81 个 Skill 正文，也通过运行时文件系统读取了已安装的脚本、LaTeX 与海报模板、证明审计资料和评审连接器。共享指令随启动加载，Skill 正文在调用时加载。`node wiki/bootstrap.mjs` 核对了本机 OKF 固定修订。[论文 Skill 与执行依赖](../../services/agents/paper-agent/README.md#执行工具)
+- Linux DSH `0.4.0-rc.2` 在隔离 profile 安装预览包，认证后的 Web 响应包含该插件的启动记录。侧栏点击、页面渲染和 Windows 联调待实机验证。
+- 用 ARSI 锁文件固定修订的 AgentBundle SDK 校验论文 Bundle，并在 Linux DSH `0.4.0-rc.2` 隔离 profile 试装。DSH 逐项读取了 81 个 Skill 正文，也通过运行时文件系统读取了已安装的脚本、LaTeX 与海报模板、证明审计资料和评审连接器。共享指令随启动加载，Skill 正文在调用时加载。`node wiki/bootstrap.mjs` 核对了本机 OKF 固定修订。[论文 Skill 与执行依赖](../../services/agents/paper-agent/README.md#执行工具)
 - `cx_verify.py --selftest` 通过 121 项引文比对检查。用合成资料验证了实验清单的种子展开与阶段依赖、评审停止判定、离线 HTML 渲染和 Overleaf 凭据保护。两个评审 MCP 连接器通过本机模拟 API 检查。
 - 静态检查核对了 WikiSkill 的 Evaluator 绑定及三组用例互斥。完整 ARSI Runtime 的 Recipe 加载，以及真实评审、联网引文核验、编译、Overleaf 和远程实验待联调。
