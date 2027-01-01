@@ -35,6 +35,8 @@ dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --dump-config
 dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --host 127.0.0.1 --port 0 --no-open
 ```
 
+插件激活时会向 DSH 全局技能注册表注册仓库内的论文 Agent 技能（`services/agents/paper-agent/.dsh/skills`）和项目工程技能（`.agents/skills`）。普通会话无需把技能复制到 `$DSH_HOME/skills`，也不依赖当前工作区是否位于仓库根目录；新增技能目录后重启 DSH Web 即可发现。
+
 ## 准备和验证 ARSI
 
 使用 Node 24、pnpm 11.22.0 和 Git。ARSI 源码检出到本项目的忽略目录，版本以 [arsi.version](arsi.version) 为准。

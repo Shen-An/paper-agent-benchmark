@@ -1,4 +1,7 @@
+import { createPaperAgentSkillProvider, PROJECT_SKILL_PROVIDER_NAME } from './skill-provider.js'
+
 export const name = 'paper-benchmark-preview'
+export { PROJECT_SKILL_PROVIDER_NAME }
 
 export const DEFAULT_CONFIG = Object.freeze({
   profile: 'shared',
@@ -322,7 +325,28 @@ export function apply(ctx, config) {
   if (logger && typeof logger.debug === 'function') {
     logger.debug('activated with profile=%s defaultView=%s', effectiveConfig.profile, effectiveConfig.defaultView)
   }
-  if (!effectiveConfig.platformBaseUrl || !ctx) return
+  if (!ctx) return
+
+  const registerSkills = (skillCtx) => {
+    const skills = skillCtx?.skills || (typeof skillCtx?.get === 'function' ? skillCtx.get('skills') : undefined)
+    if (!skills || typeof skills.registerProvider !== 'function') return
+    if (typeof skillCtx.effect === 'function') {
+      skillCtx.effect(
+        () => skills.registerProvider(() => createPaperAgentSkillProvider({ logger })),
+        'paper-agent-project: skills',
+      )
+    } else {
+      skills.registerProvider(() => createPaperAgentSkillProvider({ logger }))
+    }
+  }
+
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['skills'], registerSkills)
+  } else if (ctx.skills) {
+    registerSkills(ctx)
+  }
+
+  if (!effectiveConfig.platformBaseUrl) return
 
   const register = (webCtx) => {
     const webServer = webCtx?.webServer || (typeof webCtx?.get === 'function' ? webCtx.get('webServer') : undefined)

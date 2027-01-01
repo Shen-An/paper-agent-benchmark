@@ -14,12 +14,13 @@
   },
   "files": [
     "index.js",
+    "skill-provider.js",
     "cordis.patch.yml",
     "dist/client.js"
   ],
   "scripts": {
     "build": "node scripts/build-client.mjs",
-    "check": "node --check index.js && node --check dist/client.js && node --check scripts/build-client.mjs && node --check src/client/index.js && node --check src/client/styles.js && node --check src/client/benchmark-data.js && node --check src/client/benchmark-console.js && node --check src/client/workspace-samples.js && node --check src/client/workspace-workbench.js",
+    "check": "node --check index.js && node --check skill-provider.js && node --check dist/client.js && node --check scripts/build-client.mjs && node --check src/client/index.js && node --check src/client/styles.js && node --check src/client/benchmark-data.js && node --check src/client/benchmark-console.js && node --check src/client/workspace-samples.js && node --check src/client/workspace-workbench.js",
     "test": "node --test tests/plugin.test.mjs"
   },
   "dsh": {

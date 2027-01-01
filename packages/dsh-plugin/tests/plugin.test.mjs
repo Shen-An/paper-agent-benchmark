@@ -1,12 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 
 import { DEFAULT_CONFIG, PLATFORM_PROXY_PREFIX, apply as applyHost, createPlatformProxyHandler, name as hostPluginName, resolvePluginConfig } from '../index.js'
+import { createPaperAgentSkillProvider, parseSkillMarkdown, PROJECT_SKILL_PROVIDER_NAME } from '../skill-provider.js'
 import { buildClientBundleSource } from '../scripts/build-client.mjs'
 import { INITIAL_RUNS, computeRunMetrics, canSetBaseline, formatSuitePurpose, toUpdateCasePayload } from '../src/client/benchmark-data.js'
 import {
@@ -967,6 +969,7 @@ test('dist/client.js matches src/client/*.js build output and npm pack includes 
   assert.ok(packedFiles.has('package.json'))
   assert.ok(packedFiles.has('cordis.patch.yml'))
   assert.ok(packedFiles.has('index.js'))
+  assert.ok(packedFiles.has('skill-provider.js'))
   assert.ok(packedFiles.has('dist/client.js'))
   assert.ok(!packedFiles.has('tests/plugin.test.mjs'))
 })
@@ -1001,6 +1004,125 @@ test('host index.js resolves defaults and profiles/web overrides safely and retu
   const logs = []
   assert.equal(applyHost({ logger: (s) => ({ debug: (...a) => logs.push([s, ...a]) }) }, { profile: 'web' }), undefined)
   assert.equal(logs.length, 1)
+})
+
+test('host plugin registers the repository paper-agent skills in the global skill registry', async () => {
+  const providers = []
+  const effectLabels = []
+  const ctx = {
+    logger: () => ({ debug() {}, warn() {} }),
+    inject(services, callback) {
+      if (!services.includes('skills')) return
+      const skills = {
+        registerProvider(create) {
+          const provider = create({ signal: new AbortController().signal, invalidate() {} })
+          providers.push(provider)
+          return () => {}
+        },
+      }
+      callback({
+        skills,
+        get: (key) => (key === 'skills' ? skills : undefined),
+        effect: (fn, label) => {
+          effectLabels.push(label)
+          return fn()
+        },
+      })
+    },
+  }
+
+  // Skills must register even when the platform proxy is not configured.
+  assert.equal(applyHost(ctx, { profile: 'web' }), undefined)
+  assert.equal(providers.length, 1)
+  assert.equal(providers[0].name, PROJECT_SKILL_PROVIDER_NAME)
+  assert.deepEqual(effectLabels, ['paper-agent-project: skills'])
+
+  const skills = await providers[0].list({})
+  assert.equal(skills.length, 102, '81 paper-agent workflow skills plus 21 repository project skills')
+  const names = new Set(skills.map((skill) => skill.name))
+  for (const expected of ['paper-reading', 'citation-check', 'paper-slides', 'software-standards', 'openspec']) {
+    assert.ok(names.has(expected), `${expected} must be discoverable without copying files into DSH_HOME`)
+  }
+  const citation = skills.find((skill) => skill.name === 'citation-check')
+  assert.equal(citation.provider, PROJECT_SKILL_PROVIDER_NAME)
+  assert.deepEqual(citation.invocation, { modelInvocable: true, userInvocable: true })
+  assert.match(citation.resourceBase.path, /services\/agents\/paper-agent\/\.dsh\/skills\/citation-check$/)
+  const loaded = await providers[0].get(citation, {})
+  assert.equal(loaded.name, 'citation-check')
+  assert.match(loaded.content, /提取待核主张及引用对象/)
+  assert.doesNotMatch(loaded.content, /^---/)
+})
+
+test('project skill provider parses invocation policy, folded descriptions, and skips malformed skills', async () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'pa-skill-provider-'))
+  try {
+    mkdirSync(path.join(root, 'visible-skill'))
+    writeFileSync(path.join(root, 'visible-skill', 'SKILL.md'), [
+      '---',
+      'name: visible-skill',
+      'description: "Visible \\"quoted\\" skill"',
+      'whenToUse: >-',
+      '  Use when',
+      '  testing folds.',
+      'disable-model-invocation: false',
+      'user-invocable: yes',
+      'metadata:',
+      '  owner: test',
+      '---',
+      '# Visible',
+      'Body line',
+      '',
+    ].join('\n'))
+    mkdirSync(path.join(root, 'user-only'))
+    writeFileSync(path.join(root, 'user-only', 'SKILL.md'), [
+      '---',
+      "name: user-only",
+      "description: 'It''s user only'",
+      'disable-model-invocation: true',
+      'user-invocable: false',
+      '---',
+      'Hidden body',
+      '',
+    ].join('\n'))
+    writeFileSync(path.join(root, 'flat-skill.md'), [
+      '---',
+      'name: flat-skill',
+      'description: Flat markdown skill',
+      '---',
+      'Flat body',
+      '',
+    ].join('\n'))
+    mkdirSync(path.join(root, 'broken'))
+    writeFileSync(path.join(root, 'broken', 'SKILL.md'), '---\nname: broken\n---\nMissing description')
+
+    const warnings = []
+    const provider = createPaperAgentSkillProvider({
+      roots: [{ dir: root, source: 'custom', rank: 300 }],
+      logger: { warn: (message) => warnings.push(message) },
+    })
+    const skills = await provider.list({})
+    assert.deepEqual(skills.map((skill) => skill.name), ['flat-skill', 'user-only', 'visible-skill'])
+    assert.equal(warnings.length, 1)
+    assert.match(warnings[0], /broken\/SKILL\.md ignored.*missing skill description/)
+
+    const visible = skills.find((skill) => skill.name === 'visible-skill')
+    assert.equal(visible.description, 'Visible "quoted" skill')
+    assert.equal(visible.whenToUse, 'Use when testing folds.')
+    assert.deepEqual(visible.invocation, { modelInvocable: true, userInvocable: true })
+    assert.deepEqual((await provider.get(visible, {})).content, '# Visible\nBody line\n')
+
+    const userOnly = skills.find((skill) => skill.name === 'user-only')
+    assert.equal(userOnly.description, "It's user only")
+    assert.deepEqual(userOnly.invocation, { modelInvocable: false, userInvocable: false })
+
+    const flat = skills.find((skill) => skill.name === 'flat-skill')
+    assert.equal(flat.resourceBase.path, root)
+    assert.equal(parseSkillMarkdown(readFileSync(path.join(root, 'flat-skill.md'), 'utf8')).content, 'Flat body\n')
+    assert.equal(await provider.get({ ...flat, locator: { file: path.join(root, 'missing.md'), directory: root } }, {}), undefined)
+    assert.equal(await provider.get({ ...visible, locator: { file: path.join(root, 'broken', 'SKILL.md'), directory: root } }, {}), undefined)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
 })
 
 test('benchmark data integrity, zero-denominator metrics, baseline guards, and collision-free workspace sample resolution', () => {
