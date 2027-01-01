@@ -1,0 +1,10 @@
+{
+  "upstream": "https://github.com/Nwflower/dsh-claude-style.git",
+  "version": "0.25.0",
+  "tag": "v0.25.0",
+  "commit": "eff39605a04eea0d471f73eff9ec27156f80f5f3",
+  "license": "MIT",
+  "engines": {
+    "dsh": ">=0.4.0-rc.2"
+  }
+}

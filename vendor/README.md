@@ -7,8 +7,8 @@
 新克隆可使用 `git clone --recurse-submodules`。已有工作区和 CI 在检出项目提交后，从仓库根目录运行下列命令。
 
 ```bash
-git submodule update --init --recursive -- vendor/dsh
-git submodule status -- vendor/dsh
+git submodule update --init --recursive -- vendor/dsh vendor/dsh-claude-style
+git submodule status -- vendor/dsh vendor/dsh-claude-style
 ```
 
 若旧工作区迁移后因 `vendor/dsh/` 残留本地文件而提示目录非空，先把该目录移到仓库外的备份位置，再初始化子模块。
@@ -36,6 +36,18 @@ git fetch --no-tags --no-write-fetch-head https://github.com/deepseek-ai/deepsee
 git log -1 --oneline dsh-mirror
 ```
 
+## Claude Style 皮肤插件
+
+`vendor/dsh-claude-style/` 是指向第三方 DSH Web 皮肤上游仓库的 Git 子模块，和 `vendor/dsh/` 同样管理，当前固定到 `v0.25.0`（MIT，要求 DSH `>=0.4.0-rc.2`），来源、tag 和完整提交号记录在 [dsh-claude-style.lock.json](dsh-claude-style.lock.json)。上游源码自带预构建的 `lib/`，挂载无需额外构建。
+
+挂载入口与 `packages/dsh-plugin` 平齐：`packages/dsh-claude-style` 是指向子模块工作区的符号链接。DSH Web profile 通过该入口挂载，插件包以 `link:` 方式记录到 profile 的 `package.json`，并由插件自带的 Cordis 补丁注册 `ui-skin-claude-style` 行。在仓库根目录对目标 profile 执行：
+
+```bash
+dsh plugin --profile web add "link:$(pwd)/packages/dsh-claude-style"
+```
+
+升级皮肤时，把子模块切到新的官方 tag 并更新锁定文件，符号链接无需变动。[插件主页](https://github.com/Nwflower/dsh-claude-style#readme)
+
 ## 从固定源码启动
 
 从仓库根目录对已初始化的 `vendor/dsh/` 执行下列命令。Node.js 和 pnpm 版本以当前检出的清单为准。安装步骤使用 `CI=true` 跳过 DSH 的 Git hooks 安装。[上游构建说明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/README.md#run-from-source) · [工具链版本](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/package.json)
@@ -45,6 +57,7 @@ export DSH_HOME="$(mktemp -d)"
 CI=true pnpm --dir vendor/dsh install --frozen-lockfile
 pnpm --dir vendor/dsh run build
 pnpm --dir vendor/dsh dsh plugin --profile web add "link:$(pwd)/packages/dsh-plugin"
+pnpm --dir vendor/dsh dsh plugin --profile web add "link:$(pwd)/packages/dsh-claude-style"
 pnpm --dir vendor/dsh dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --no-open --host 127.0.0.1 --port 0
 ```
 
