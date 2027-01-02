@@ -50,9 +50,20 @@ dsh plugin --profile web add "link:$(pwd)/packages/dsh-web-bundle"
 
 升级皮肤时，把子模块切到新的官方 tag 并更新锁定文件，再在 `packages/dsh-web-bundle/` 重新执行本地安装；聚合包与补丁分支无需变动。[插件主页](https://github.com/Nwflower/dsh-claude-style#readme)
 
+### npm 安装的 DSH 运行时（无需编译）
+
+也可以直接使用 npm 发布的官方预编译 `@deepseek-ai/dsh@0.4.0-rc.2`（任意 `npm install` 目录），对其安装清单做与源码补丁等价的修改，不需要 C 编译器：
+
+1. 在 `<dsh 安装前缀>/node_modules/@deepseek-ai/dsh/package.json` 的 `dependencies` 中加入 `"paper-agent-web-bundle": "link:<仓库根>/packages/dsh-web-bundle"`（仓库根用绝对路径）；
+2. 在 `<dsh 安装前缀>/node_modules/` 下建符号链接 `paper-agent-web-bundle -> <仓库根>/packages/dsh-web-bundle`；
+3. 用该 CLI 挂载 profile：`node <dsh 安装前缀>/node_modules/@deepseek-ai/dsh/lib/bin.js plugin --profile web add "link:<仓库根>/packages/dsh-web-bundle"`；
+4. 启动：`node <dsh 安装前缀>/node_modules/@deepseek-ai/dsh/lib/bin.js --profile web --patch "<仓库根>/profiles/web/cordis.patch.yml" --host 127.0.0.1 --port 18091 --no-open`。
+
+效果与源码补丁一致：插件管理页里 `paper-agent-web-bundle` 详情显示「代码来源：内置」，操作只有「停用插件 / 设置」，没有卸载按钮；皮肤组件 `ui-skin-claude-style` 状态为运行中。npm 运行时升级或重装后需重新打这处清单补丁。
+
 ## 从固定源码启动
 
-从仓库根目录对已初始化的 `vendor/dsh/` 执行下列命令。Node.js 和 pnpm 版本以当前检出的清单为准。安装步骤使用 `CI=true` 跳过 DSH 的 Git hooks 安装。[上游构建说明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/README.md#run-from-source) · [工具链版本](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/package.json)
+从仓库根目录对已初始化的 `vendor/dsh/` 执行下列命令。Linux 构建需要本机 C 编译器（`sudo apt install build-essential`）：native addon（flock）在源码构建时本机编译；npm 安装的 DSH 使用官方预编译二进制，无需编译器。Node.js 和 pnpm 版本以当前检出的清单为准。安装步骤使用 `CI=true` 跳过 DSH 的 Git hooks 安装。[上游构建说明](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/README.md#run-from-source) · [工具链版本](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.2/package.json)
 
 ```bash
 export DSH_HOME="$(mktemp -d)"
