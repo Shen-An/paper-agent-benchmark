@@ -31,7 +31,7 @@
 | 章程原则 | 核对结论 | 落实方式 |
 | --- | --- | --- |
 | I. 需求可验收 | PASS | 12 项 FR + 5 项 SC + UC-01～UC-07 全部映射到具体任务与 `verification-plan.md` 的可观察验收命令。 |
-| II. 改动围绕需求 | PASS | 复用既有 `AdminAuthorizationInterceptor`、`CanonicalJson`、`AgentRepository`、`BenchmarkSuiteRepository`、`model-channel` 与 `packages/dsh-plugin` 组件；只新增 1 张 Flyway 增量脚本（不增表）与 1 个 Maven 模块。 |
+| II. 改动围绕需求 | PASS | 复用既有 `AdminAuthorizationInterceptor`、`CanonicalJson`、`AgentRepository`、`BenchmarkSuiteRepository`、`model-channel` 与 `packages/dsh-benchmark` 组件；只新增 1 张 Flyway 增量脚本（不增表）与 1 个 Maven 模块。 |
 | III. 验证覆盖受影响的行为 | PASS | H2 状态机/并发复核/清单不可变单测 + 真实 MySQL 8.4 并发与迁移场景 A 测试 + Worker 租约/判分单测 + 插件 `node --test` + DSH Web 真实入口 E2E。 |
 
 *Gates*: Phase 0 与 Phase 1 后均 PASS，无违规项，Complexity Tracking 无需填写。
@@ -127,7 +127,7 @@ services/benchmark-platform/                        # 父 POM（Wave 1 末由 le
 
 ### 6. 前端真实改造入口（详见 `contracts/frontend-run-contract.md`）
 
-`packages/dsh-plugin/index.js` 白名单加 `'/benchmark-runs'` 并拒编码穿越；`src/client/benchmark-data.js` 增 `adaptPlatformRun`/`adaptPlatformResult`/`formatResultVerdict` 并校准 `computeRunMetrics`；`src/client/benchmark-console.js` 改 `refreshPlatformData`、`NewRunModal`、`handleCreateRun`、`handleCancelRun`、`handleRerun`、`handleManualReview`、`renderModal` 的 `modal.type === 'run'`，新增 `loadRuns()`、条件轮询 effect、证据查看与复核草稿 state map；改完必须 `npm run build` 更新 `dist/client.js`。
+`packages/dsh-benchmark/index.js` 白名单加 `'/benchmark-runs'` 并拒编码穿越；`src/client/benchmark-data.js` 增 `adaptPlatformRun`/`adaptPlatformResult`/`formatResultVerdict` 并校准 `computeRunMetrics`；`src/client/benchmark-console.js` 改 `refreshPlatformData`、`NewRunModal`、`handleCreateRun`、`handleCancelRun`、`handleRerun`、`handleManualReview`、`renderModal` 的 `modal.type === 'run'`，新增 `loadRuns()`、条件轮询 effect、证据查看与复核草稿 state map；改完必须 `npm run build` 更新 `dist/client.js`。
 
 ## Project Structure
 
@@ -182,7 +182,7 @@ deploy/compose/
 ├── .env.example                                   # 005 落盘
 └── model-stub/server.mjs                          # 008 新增
 deploy/scripts/seed-eval-fixtures.py               # 008 新增
-packages/dsh-plugin/
+packages/dsh-benchmark/
 ├── index.js / src/client/benchmark-console.js / src/client/benchmark-data.js # 改
 ├── dist/client.js                                 # npm run build 重生成
 └── tests/plugin.test.mjs                          # 新增/更新用例

@@ -2,9 +2,9 @@
 
 **Feature**: R04（`specs/009-rsi-splits-evidence-isolation`）
 **Canonical 约束**: [spec.md](../spec.md) §2.1（维护台插件代理与「反馈与 RSI」去假数据）、§6 UC-06；[research.md](../research.md) D14、D16；响应字段见 [rsi-admin-api.md](./rsi-admin-api.md)
-**相关实现（落盘目标）**: `packages/dsh-plugin/index.js`、`src/client/benchmark-data.js`、`src/client/benchmark-console.js`、`tests/plugin.test.mjs`、`dist/client.js`（`npm run build` 重生成）
+**相关实现（落盘目标）**: `packages/dsh-benchmark/index.js`、`src/client/benchmark-data.js`、`src/client/benchmark-console.js`、`tests/plugin.test.mjs`、`dist/client.js`（`npm run build` 重生成）
 
-## 1. Host 代理（`packages/dsh-plugin/index.js`）
+## 1. Host 代理（`packages/dsh-benchmark/index.js`）
 
 - `PLATFORM_PROXY_PATHS` 追加 `'/rsi-experiments'`（完整：`['/benchmark-cases','/benchmark-suites','/agents','/model-deployments','/benchmark-runs','/rsi-experiments']`）。
 - 沿用 `allowedProxyPath(pathname)`：先拒绝含 `..`、`\`、`%2e`、`%2f`、`%5c` 的路径（404），再按白名单前缀匹配；转发目标 `${baseUrl}/api/v1/admin${suffix}${search}`，Host 注入 `devAdminUser`/`devAdminRole`（管理员头），浏览器不持有管理员头。
@@ -58,7 +58,7 @@
   - 不提供任何采用/回退/编辑/创建按钮；关闭按钮沿用 `ModalFrame`。
 - 「评测运行」页签：列表请求固定带 `runPurpose=REGRESSION`；不展示 `RSI_TRAIN`/`RSI_VAL`/`RSI_TEST` 运行；发起运行弹窗的评测集下拉仍只列 `purpose=REGRESSION` 的已发布评测集（既有行为不变）。
 
-## 5. 测试契约（`packages/dsh-plugin/tests/plugin.test.mjs`）
+## 5. 测试契约（`packages/dsh-benchmark/tests/plugin.test.mjs`）
 
 - 代理测试（扩展现有 1320/1516 行风格）：
   - `GET ${PLATFORM_PROXY_PREFIX}/rsi-experiments?limit=5` → `200`，上游 URL `http://127.0.0.1:18080/api/v1/admin/rsi-experiments?limit=5`；`POST .../rsi-experiments/RSI-x/cancel` 带 body 转发；`GET .../rsi-experiments/RSI-0123456789ab` 转发。
@@ -72,5 +72,5 @@
   - 「非终态 3s 轮询、切页/卸载清理」：用可控假定时器（或在 mock React 的 effects/cleanup 上断言）确认 `activeTab==='rsi'` 且存在 `RUNNING`/`QUEUED` 时注册 `3000ms` interval；切到 `runs`/卸载后 cleanup 被调用；全终态时不注册 interval；打开非终态详情轮询详情。
   - 「`runPurpose=REGRESSION` 防混」：渲染后断言 `platform.requests` 中所有 `/benchmark-runs` 请求 URL 均含 `runPurpose=REGRESSION`，且 mock 只返回 `REGRESSION` 运行。
   - 「反馈审核部分不受影响」：保留既有 `data-fb-convert`/`data-fb-ignore` 断言。
-- 运行：`cd packages/dsh-plugin && npm run build && npm run check && node --test tests/plugin.test.mjs`（`npm run check` 覆盖 `index.js`、`dist/client.js`、`scripts/build-client.mjs`、`src/client/index.js`、`styles.js`、`benchmark-data.js`、`benchmark-console.js`、`workspace-samples.js`、`workspace-workbench.js` 的 `node --check`）。
+- 运行：`cd packages/dsh-benchmark && npm run build && npm run check && node --test tests/plugin.test.mjs`（`npm run check` 覆盖 `index.js`、`dist/client.js`、`scripts/build-client.mjs`、`src/client/index.js`、`styles.js`、`benchmark-data.js`、`benchmark-console.js`、`workspace-samples.js`、`workspace-workbench.js` 的 `node --check`）。
 - 真实入口验收（UC-06）见 [quickstart.md](../quickstart.md) §5：DSH Web `0.2.2-rc.5` + `profiles/web/cordis.patch.yml` + Chromium，控制台 0 报错、F5 恢复、代理穿越 404、无假按钮/假编号、评测运行页签只显示 `REGRESSION`。

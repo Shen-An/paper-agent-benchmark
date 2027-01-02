@@ -145,18 +145,18 @@
 
 **Goal**: 在 DSH Web 0.2.2-rc.5 的「反馈与 RSI」页签真实呈现多轮明细、四项判定、Memory/Reflection 版本与 H_0 vs H_T 对照，测试未完成时显示警示，不提供采用/回退按钮。
 
-**Independent Test**: packages/dsh-plugin 的 npm run check / node --test 与 quickstart.md §9 Chromium/Playwright 实机验收 UC-07（F5 刷新一致、控制台 0 报错、明暗主题可读）。
+**Independent Test**: packages/dsh-benchmark 的 npm run check / node --test 与 quickstart.md §9 Chromium/Playwright 实机验收 UC-07（F5 刷新一致、控制台 0 报错、明暗主题可读）。
 
 ### Tests for User Story 4
 
-- [x] T051 [P] [US4] 在 packages/dsh-plugin/tests/plugin.test.mjs 追加 RSI 视图渲染单测（UC-03 两轮判定、UC-04 场景 B 警示与「未完成」、UC-06 场景 D 的 H_T=H_0 与 0.00 pt、无采用/回退按钮）
+- [x] T051 [P] [US4] 在 packages/dsh-benchmark/tests/plugin.test.mjs 追加 RSI 视图渲染单测（UC-03 两轮判定、UC-04 场景 B 警示与「未完成」、UC-06 场景 D 的 H_T=H_0 与 0.00 pt、无采用/回退按钮）
 
 ### Implementation for User Story 4
 
-- [x] T052 [US4] 在 packages/dsh-plugin/src/client/benchmark-console.js 的 RSI 实验列表增加展示列/徽标（policyId、轮次进度、selectedRoundNo、executionStatus 与 adoptionStatus「候选待审批（未上线）」），去掉假数据与本地假创建/采用/回退按钮
-- [x] T053 [US4] 在 packages/dsh-plugin/src/client/benchmark-console.js 的实验详情弹窗增加冻结条件与预算区、迭代记录表（parentVersion→candidateVersion、candidate_diff 路径、selector_reason 四项判定徽标与 reasonCode、memoryVersion/reflectionVersion、训练/验证 runId 摘要）
-- [x] T054 [US4] 在 packages/dsh-plugin/src/client/benchmark-console.js 增加独立测试对照区（H_0/H_T 通过率、覆盖率、五态计数、testDelta 带符号百分点或「未完成」、顶部警示「独立测试验证未完成」、H_T=H_0 提示、逐例变化表），沿用 --dsw-* 主题、非终态 3s 轮询并清理定时器、F5 从后端恢复
-- [x] T055 [US4] 运行 npm --prefix packages/dsh-plugin run check && npm --prefix packages/dsh-plugin test，并在浏览器完成 UC-07 截图归档到 specs/011-rsi-multiround-independent-test/verification-assets/
+- [x] T052 [US4] 在 packages/dsh-benchmark/src/client/benchmark-console.js 的 RSI 实验列表增加展示列/徽标（policyId、轮次进度、selectedRoundNo、executionStatus 与 adoptionStatus「候选待审批（未上线）」），去掉假数据与本地假创建/采用/回退按钮
+- [x] T053 [US4] 在 packages/dsh-benchmark/src/client/benchmark-console.js 的实验详情弹窗增加冻结条件与预算区、迭代记录表（parentVersion→candidateVersion、candidate_diff 路径、selector_reason 四项判定徽标与 reasonCode、memoryVersion/reflectionVersion、训练/验证 runId 摘要）
+- [x] T054 [US4] 在 packages/dsh-benchmark/src/client/benchmark-console.js 增加独立测试对照区（H_0/H_T 通过率、覆盖率、五态计数、testDelta 带符号百分点或「未完成」、顶部警示「独立测试验证未完成」、H_T=H_0 提示、逐例变化表），沿用 --dsw-* 主题、非终态 3s 轮询并清理定时器、F5 从后端恢复
+- [x] T055 [US4] 运行 npm --prefix packages/dsh-benchmark run check && npm --prefix packages/dsh-benchmark test，并在浏览器完成 UC-07 截图归档到 specs/011-rsi-multiround-independent-test/verification-assets/
 
 **Checkpoint**: US4 独立通过（维护台只读视图与浏览器验收一致）
 
@@ -215,7 +215,7 @@
 - **最安全并行组 A（Phase 1 基础设施）**：T001/T002/T003/T004/T005/T006 各写独立文件，无交叉。
 - **最安全并行组 B（纯函数先行，可先于 R05）**：T007、T008、T009、T010、T011、T012、T013、T014、T015、T016 全部位于 workers/rsi/{lib,src/core,src/policy,tests} 不同文件，可同时开工；实现不依赖 R05 代码或运行中的平台。
 - **并行组 C（Java 后端）**：T018/T019/T030/T031/T032 不同文件；T033–T038 依赖 T018/T019 但与 Node 执行器（T042–T048）文件不重叠。
-- **并行组 D（前端）**：T051–T055 仅改 packages/dsh-plugin，可独立于 Node/Java 实现先写 UI 与单测。
+- **并行组 D（前端）**：T051–T055 仅改 packages/dsh-benchmark，可独立于 Node/Java 实现先写 UI 与单测。
 
 ---
 

@@ -6,11 +6,11 @@
 
 ```bash
 dsh --version
-node --check packages/dsh-plugin/index.js
-node --check packages/dsh-plugin/src/client/index.js
-node --test packages/dsh-plugin/tests/plugin.test.mjs
+node --check packages/dsh-benchmark/index.js
+node --check packages/dsh-benchmark/src/client/index.js
+node --test packages/dsh-benchmark/tests/plugin.test.mjs
 export DSH_HOME="$(mktemp -d)"
-dsh plugin --profile web add "link:$(pwd)/packages/dsh-plugin"
+dsh plugin --profile web add "link:$(pwd)/packages/dsh-benchmark"
 dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --dump-config
 dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --host 127.0.0.1 --port 0 --no-open
 ```
@@ -29,7 +29,7 @@ dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --host 127.0.0.
 
 ```bash
 phase1_plugin_dist="$(mktemp -d)"
-npm pack ./packages/dsh-plugin --ignore-scripts --pack-destination "$phase1_plugin_dist"
+npm pack ./packages/dsh-benchmark --ignore-scripts --pack-destination "$phase1_plugin_dist"
 ```
 
 首次启动 Desktop 后完全退出。在其安装目录的 `resources/runtime/cli/bin/` 中用内置 `dsh.cmd` 运行下面的命令，并填入插件包实际绝对路径。[Desktop 内置 CLI](../../vendor/dsh/apps/desktop/README.zh.md#bundled-command-runtime)

@@ -6,7 +6,7 @@ ARSI 上游的 DSH WikiSkill、Harness² 和 GEPA 示例通过 `application.harn
 | --- | --- |
 | `services/benchmark-platform/platform-app/` | Spring Boot 单体平台入口，开发端口 `8080`；已清理 Nacos/Spring Cloud 并接入 MySQL/Flyway。 |
 | `services/agents/paper-agent/` | 论文 Agent 的 `AGENTS.md`、`.dsh/skills/` 和 AgentBundle 模板。 |
-| `packages/dsh-plugin/` | 阶段 1 DSH Cordis 外部插件包（原 `clients/dsh-plugin/` 迁移而来），提供 Benchmark 后台与论文 Agent 前台静态预览。 |
+| `packages/dsh-benchmark/` | 阶段 1 DSH Cordis 外部插件包（原 `clients/dsh-plugin/` 迁移而来），提供 Benchmark 后台与论文 Agent 前台静态预览。 |
 | `profiles/web/cordis.patch.yml` | 阶段 1 项目级 DSH Web 覆盖配置，启动时通过 `--patch` 显式加载。 |
 | `wiki/transferattack-wiki/wiki/` | 本机 TransferAttack Wiki 语料根，版本由项目的 Wiki 来源清单固定。 |
 | `workers/rsi/` | ARSI 固定版本、WikiSkill Recipe、Skill 修改范围和论文 Benchmark Evaluator 注册入口。 |
@@ -30,7 +30,7 @@ java -jar services/benchmark-platform/platform-app/target/platform-app-0.1.0-SNA
 
 ```bash
 export DSH_HOME="$(mktemp -d)"
-dsh plugin --profile web add "link:$(pwd)/packages/dsh-plugin"
+dsh plugin --profile web add "link:$(pwd)/packages/dsh-benchmark"
 dsh plugin --profile web add "link:$(pwd)/packages/dsh-web-bundle"
 dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --dump-config
 dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --host 127.0.0.1 --port 0 --no-open

@@ -8,7 +8,7 @@
 1. **父 POM 与模块检查**：确认 `services/benchmark-platform/pom.xml` `<modules>` 含 `platform-app`、`model-channel`、`sandbox-runner`（lead Wave 1 末统一加入，缺哪个补哪个、不重复），再加入 `benchmark-worker`；`platform-app/pom.xml` 含 `org.paperagent:model-channel:0.1.0-SNAPSHOT`；`benchmark-worker` 无 JDBC/MySQL/HikariCP 传递依赖。
 2. **DDL 与契约落盘**：按 [data-model.md](./data-model.md) §2 原样创建 `db/schema/V003__benchmark_run_coordination.sql`；按 [internal-executor-api.md](./contracts/internal-executor-api.md) §6 增 `application.yml` 属性映射；`SchemaContractTest` 增 V003 6 列 2 索引断言（12 表/0 FK 原断言不动）。
 3. **后端构建与测试**：`source /home/shenan/.local/tools/env.sh && mvn -f services/benchmark-platform/pom.xml verify`（含 H2 契约/状态机/Worker 判分 + 真实 MySQL 8.4 集成测试）。
-4. **插件构建与测试**：`cd packages/dsh-plugin && npm run build && npm run check && node --test tests/plugin.test.mjs`。
+4. **插件构建与测试**：`cd packages/dsh-benchmark && npm run build && npm run check && node --test tests/plugin.test.mjs`。
 5. **镜像与 Bundle**：`docker image inspect docker:28-cli chrislusf/seaweedfs:latest paper-agent-sandbox:0.2.2-rc.5`；按 [contracts/compose-eval.md](./contracts/compose-eval.md) §5 准备论文 Agent Bundle 与 `evalImageDigest`（`docker image inspect -f '{{.Id}}'` 去 `sha256:` 的 64 hex）。
 6. **Compose 全栈**：用 `docker-compose.yml` + `docker-compose.eval.yml` + 本地 `.env` 以 `-p paper-agent-bench` 起栈，确认 `/actuator/health` UP、`s3` 桶存在、`model-stub` healthy、`benchmark-worker` 内嵌 relay 在 `sandbox-net` 上以 `model-relay` 可解析。
 7. **Seed fixtures**：`python3 deploy/scripts/seed-eval-fixtures.py` 生成 ES384 密钥对并写入 `.env` 后重启 `platform-app`/`worker`，签名发布、登记 `LOCAL_ENDPOINT` 模型、审核通过 4 类用例并发布 `REGRESSION` 评测集。

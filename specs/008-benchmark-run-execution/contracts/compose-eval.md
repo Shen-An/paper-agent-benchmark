@@ -83,7 +83,7 @@ ENTRYPOINT ["java", "-jar", "/opt/benchmark-worker.jar"]
 
 - Node24: `/home/shenan/.nvm/versions/node/v24.22.1/bin`；DSH `0.2.2-rc.5`: `/home/shenan/.local/tools/dsh-0.2.2-rc.5`；`DSH_HOME` 用非 `/tmp` 的持久目录 `/home/shenan/.local/share/pa-dsh-home-008-e2e`。
 - `profiles/web/cordis.patch.yml` 已配 `platformBaseUrl: http://127.0.0.1:18080`、`devAdminUser: admin`、`devAdminRole: ADMIN`，与 eval Compose `PAPER_AGENT_DEV_HEADER_AUTH=true` 对齐。
-- 插件加载：`dsh plugin --profile web add "link:/home/shenan/github/paper-agent-benchmark/packages/dsh-plugin"`（PATH 含 nvm pnpm）或 `--patch` overlay；浏览器 `/snap/bin/chromium --headless --no-sandbox --disable-gpu`（`/usr/bin/chromium-browser` 亦存在）或 CDP 验证页面与控制台 `0` 报错。
+- 插件加载：`dsh plugin --profile web add "link:/home/shenan/github/paper-agent-benchmark/packages/dsh-benchmark"`（PATH 含 nvm pnpm）或 `--patch` overlay；浏览器 `/snap/bin/chromium --headless --no-sandbox --disable-gpu`（`/usr/bin/chromium-browser` 亦存在）或 CDP 验证页面与控制台 `0` 报错。
 
 ## 7. 禁止项
 

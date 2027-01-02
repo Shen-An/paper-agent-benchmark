@@ -1,4 +1,4 @@
-cd packages/dsh-plugin && npm run build (exit 0) && npm run check (exit 0) && node --test tests/plugin.test.mjs (exit 0)
+cd packages/dsh-benchmark && npm run build (exit 0) && npm run check (exit 0) && node --test tests/plugin.test.mjs (exit 0)
 
 ✔ dist/client.js matches src/client/*.js build output and npm pack includes only runtime files (192.098867ms)
 ✔ bundle cordis.patch.yml and profiles/web/cordis.patch.yml align on id and complete config keys (0.495184ms)

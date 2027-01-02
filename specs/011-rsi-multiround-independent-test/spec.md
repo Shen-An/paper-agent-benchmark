@@ -536,7 +536,7 @@ budget: { timeoutSeconds: 300, evidenceBytes: 262144 }
     - `testIncomplete`（boolean，`executionStatus == 'COMPLETED_INCOMPLETE_TEST'` 或测试未完成时为 `true`）、`warning`（string 或 `null`，`testIncomplete` 时固定包含 `'独立测试验证未完成'` 文案）；
     - `cases`：当 `h0` 和 `ht` 都存在且有结果行时，给出独立测试逐例对照数组（按 `benchmarkCaseId` 对齐）：每项 `{ benchmarkCaseId, caseKey, h0Verdict, htVerdict, change }`（`change` 为 `'improved'`（H0 非 PASSED 且 HT PASSED）、`'regressed'`（H0 PASSED 且 HT 非 PASSED，含变 `FAILED`/`INFRA_ERROR`/`PENDING_REVIEW` 分类如实看原 verdict）、`'unchanged'`）以及两边可查看证据的链接标识（管理员点进对应运行详情用 008 已有证据接口查看，不在实验接口里直接塞回答全文）；
     - 派生口径实时由 `benchmark_results` 计算（遵循 `database-design.md`：查询实时值随最新 `verdict` 变化；`summary.result` 中的数值是 `finalize` 时刻的快照记录，管理员详情响应里明确标出 `snapshot` 与实时派生值——为避免前端显示两套不一致数字，详情 `independentTest.testDelta` 统一返回**实时计算值**（测试运行已完成且含 `PENDING_REVIEW == 0` 时实时算，未完成时返回 `null`），`summary.result` 快照仅作审计字段保留在 `summary` 中，页面只展示实时字段）。
-- 前端（`packages/dsh-plugin/src/client/benchmark-console.js`「反馈与 RSI」页签 RSI 部分，沿用现有组件与 `--dsw-*` 主题，不复制原型 HTML）：
+- 前端（`packages/dsh-benchmark/src/client/benchmark-console.js`「反馈与 RSI」页签 RSI 部分，沿用现有组件与 `--dsw-*` 主题，不复制原型 HTML）：
   - 实验列表在 R04 基础上增加展示列/徽标：`policyId`（首期显示 `WikiSkill (policy.paper-wikiskill)`）、当前轮次（`rounds.length` / `maxRounds`）、`selectedRoundNo` 与当前最优版本（无晋级显示「基线 H0」）、`executionStatus` 与 `adoptionStatus`（`CANDIDATE_READY` 显示「候选待审批（未上线）」徽标，明确提示不会自动切换线上版本）；「发起新 RSI 实验」仍按 R04 边界不在本批开放本地假创建（管理员可通过 API 创建，页面提示走管理员创建入口）。
   - 实验详情弹窗（或抽屉）分区只读展示：
     1. 冻结条件与预算：`baseReleaseId`、`targetModelDeploymentId` 与模型标识、`runtimeProfileDigest`、`evaluatorVersion`、三套评测集 ID 与题数、`targetScope`、`policyId`、`budget`（`caseExecutionLimit`、`hardReserveTestCases`、`usedCaseExecutions` 等）；

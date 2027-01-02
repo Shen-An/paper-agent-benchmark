@@ -21,7 +21,7 @@
 | 沙箱运行时 | 固定 DSH `0.2.2-rc.5` + Node `>=24.9.0`（WSL 可用 nvm 的 `v24.22.1`）+ 论文 Agent Bundle（`services/agents/paper-agent` 的 `AGENTS.md` 与 `.dsh/skills/`） |
 | 数据库 | 目标与验收均为 MySQL `8.4`（WSL Compose 真库）；H2 `MODE=MySQL` 只用于 JUnit 单元测试 |
 | 缓存与对象存储 | Redis 7（只做唤醒通知/缓存，不当账本）；S3 兼容存储（默认 MinIO，Compose 内部端点 `8333`） |
-| 客户端 | DSH `0.2.2-rc.5` Web，插件包 `@paper-agent/dsh-benchmark-preview`（`packages/dsh-plugin`） |
+| 客户端 | DSH `0.2.2-rc.5` Web，插件包 `@paper-agent/dsh-benchmark-preview`（`packages/dsh-benchmark`） |
 | 执行环境 | WSL `Ubuntu-24.04`（Linux），原生 Docker `29.10.0`（snap），Compose `v5.7.2`，cgroup `v2`；仓库路径 `/home/shenan/github/paper-agent-benchmark` |
 | 默认端口 | Compose 宿主机平台映射 `127.0.0.1:18080 → 8080`；MySQL 内部 `3306`（可选宿主回环 `127.0.0.1:13306`）；Redis `6379`、S3 `8333`、relay 仅容器网络内部可达；沙箱不发布任何端口 |
 | 文档日期 | 2026-12-24 |
@@ -192,7 +192,7 @@ docker run -d \
 
 ### 前端：状态放在哪、怎么不丢
 
-前端还在 `packages/dsh-plugin/src/client/`，`scripts/build-client.mjs` 按固定顺序拼成 `dist/client.js`。当前代码（`benchmark-console.js`）里跟本批直接相关的现状是：
+前端还在 `packages/dsh-benchmark/src/client/`，`scripts/build-client.mjs` 按固定顺序拼成 `dist/client.js`。当前代码（`benchmark-console.js`）里跟本批直接相关的现状是：
 
 - `BenchmarkConsolePanel` 用 `usePersistedState(store, key, init)` 把状态挂在插件内存对象 `sessionStore` 上，切侧栏页签状态还在，刷新页面清空。
 - `refreshPlatformData()`（第 529 行附近）目前只拉 `/benchmark-cases?limit=200` 和 `/benchmark-suites?limit=200`，并过滤掉 `DRAFT` 草稿评测集——所以 `suites` 里已经只有已发布评测集，这点本批可以直接复用。
@@ -212,7 +212,7 @@ docker run -d \
   这里有一个单位陷阱要记下来：**后端 API JSON 里的 `passRate` 和 `coverageRate` 是 `0`–`1` 的小数（例如 `0.75`），而前端 `computeRunMetrics` 返回的 `passRate` 是百分数数值（例如 `75`，配 `passRateText: '75.0%'`）。** 前端详情页和列表统一走 `computeRunMetrics(run).passRateText` 渲染，不要直接把 API 的 `0.75` 当 `0.75%` 显示，也不要再混用 `basePassed` 非零值造成重复计数。如果直接展示后端字段（比如导出 JSON），用 `metrics` 原对象并注明比例是 `0`–`1`。
 - **状态与标签函数**：`formatRunStatus(status)` 已覆盖 7 种运行状态（排队中、执行中、待复核、已完成、取消中、已取消、失败），直接复用。新增 `formatResultVerdict(verdict)` 负责把前端 `PASS`/`FAIL`/`NEEDS_REVIEW`/`INFRA_ERROR`/`PENDING` 显示成 `通过`/`未通过`/`待复核`/`运行异常`/`未执行`（带 tone 颜色），跟用例审核状态用的 `formatCaseStatus` 分开，不混在一个映射表里。
 - **按钮与测试钩子**：保留现有 `data-action="confirm-new-run"`，新增 `data-run-id`、`data-result-id` 以及 `data-action="cancel-run"`、`"rerun-run"`、`"open-run-detail"`、`"review-run-pass"`、`"review-run-fail"`、`"open-evidence"`。插件 `node --test` 继续用 01 已有的 `createMockReact` + `vm.runInNewContext` 方式跑打包后的 `dist/client.js`，mock 掉 `fetch`（或注入 `fetchImpl`）来断言调用了正确的 `/paper-agent-platform/benchmark-runs...` 路径和请求体，并断言非终态按钮、复核按钮的显隐和禁用状态。
-- **代理白名单**：`packages/dsh-plugin/index.js` 的 `PLATFORM_PROXY_PATHS` 从四项改成五项，追加 `'/benchmark-runs'`。`index.js` 里的代理路径校验仍然先匹配前缀列表再拼 `${baseUrl}/api/v1/admin${suffix}`；本批同时给路径检查补一道防线：拒绝 suffix 中出现 `..`、反斜杠或百分号编码的路径分隔符（如 `%2e%2e`、`%2f`、`%5c`），防止有人写 `/paper-agent-platform/benchmark-runs/%2e%2e/...` 绕去别的后端路径。测试里加一条编码穿越请求返回 `404` 的断言。
+- **代理白名单**：`packages/dsh-benchmark/index.js` 的 `PLATFORM_PROXY_PATHS` 从四项改成五项，追加 `'/benchmark-runs'`。`index.js` 里的代理路径校验仍然先匹配前缀列表再拼 `${baseUrl}/api/v1/admin${suffix}`；本批同时给路径检查补一道防线：拒绝 suffix 中出现 `..`、反斜杠或百分号编码的路径分隔符（如 `%2e%2e`、`%2f`、`%5c`），防止有人写 `/paper-agent-platform/benchmark-runs/%2e%2e/...` 绕去别的后端路径。测试里加一条编码穿越请求返回 `404` 的断言。
 
 ## 5. 流程图
 

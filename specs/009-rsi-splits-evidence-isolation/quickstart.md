@@ -89,7 +89,7 @@ docker compose -p paper-agent-bench --env-file deploy/compose/.env -f deploy/com
 ## 3. 插件构建、静态检查与单元测试
 
 ```bash
-cd /home/shenan/github/paper-agent-benchmark/packages/dsh-plugin
+cd /home/shenan/github/paper-agent-benchmark/packages/dsh-benchmark
 npm run build           # 更新 dist/client.js（src/client 修改后必须执行）
 npm run check           # 9 个 node --check（含 dist/client.js）
 node --test tests/plugin.test.mjs
@@ -171,7 +171,7 @@ python3 specs/009-rsi-splits-evidence-isolation/verification-assets/verify-rsi-e
 
 ```bash
 mvn -B -f services/benchmark-platform/pom.xml verify
-cd packages/dsh-plugin && npm run build && npm run check && node --test tests/plugin.test.mjs
+cd packages/dsh-benchmark && npm run build && npm run check && node --test tests/plugin.test.mjs
 ```
 
 预期：全反应堆与插件全绿；把命令输出摘要/关键行分别保存到 `verification-assets/evidence/reactor-verify.txt`、`plugin-tests.txt`、`mysql-it-default.txt`、`mysql-it-external-13306.txt`、`compose-rsi-e2e.txt`、`perf-rsi.txt`，并在 `verification-report.md` 逐条列出 UC-01～UC-07、FR-001～FR-012、SC-001～SC-005 的证据索引、未验证项（R05/R06 范围）与限制（如无 GPU 端点时模型用 `model-stub` 的 `LOCAL_ENDPOINT` 快照，判分 0 次 LLM Judge）。

@@ -8,7 +8,7 @@
 
 **关联变更** `paper-agent-benchmark-platform / R02`
 
-阶段 1 在 R01 的同一插件包（`packages/dsh-plugin/`）中新增独立侧栏入口 **`论文工作空间`**（`sidebar.panellist.id` 与 `main.key` 均为 `paper-workspace-workbench`），与 `Benchmark · 维护台`（`paper-benchmark-preview`）在宿主侧栏并列切换，而非挤在同一个页面内切换。前台采用三段式工作台：上方左侧是文件树与带行号的 LaTeX 源码，上方右侧显示静态渲染占位，下方是带工作区选择的聊天框，支持回答与文档双向定位、对话区收起/最大化及高度拖动，并复用 DSH `--dsw-alias-*` / `--ds-font-family-code` 主题与字体变量。[R01 规格](../001-dsh-benchmark-console/spec.md) · [插件源码入口](../../packages/dsh-plugin/src/client/index.js) · [阶段 1 设计](../../docs/design/phase1-dsh-benchmark-plugin.md)
+阶段 1 在 R01 的同一插件包（`packages/dsh-benchmark/`）中新增独立侧栏入口 **`论文工作空间`**（`sidebar.panellist.id` 与 `main.key` 均为 `paper-workspace-workbench`），与 `Benchmark · 维护台`（`paper-benchmark-preview`）在宿主侧栏并列切换，而非挤在同一个页面内切换。前台采用三段式工作台：上方左侧是文件树与带行号的 LaTeX 源码，上方右侧显示静态渲染占位，下方是带工作区选择的聊天框，支持回答与文档双向定位、对话区收起/最大化及高度拖动，并复用 DSH `--dsw-alias-*` / `--ds-font-family-code` 主题与字体变量。[R01 规格](../001-dsh-benchmark-console/spec.md) · [插件源码入口](../../packages/dsh-benchmark/src/client/index.js) · [阶段 1 设计](../../docs/design/phase1-dsh-benchmark-plugin.md)
 
 ## User Scenarios & Testing *(mandatory)*
 

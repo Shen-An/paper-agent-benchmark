@@ -12,7 +12,7 @@
 | 后端 | `services/benchmark-platform/platform-app`，Spring Boot 4.0.0、Java 21、Spring JDBC、Flyway |
 | 数据库 | MySQL 8.4（目标），H2 2.4.240 `MODE=MySQL`（自动化与本机验收） |
 | 客户端 | DSH `0.2.2-rc.5`，插件包 `@paper-agent/dsh-benchmark-preview` |
-| 插件入口 | Host `packages/dsh-plugin/index.js`，浏览器 `packages/dsh-plugin/dist/client.js` |
+| 插件入口 | Host `packages/dsh-benchmark/index.js`，浏览器 `packages/dsh-benchmark/dist/client.js` |
 | 默认端口 | 后端 8080，DSH Web 本机验收 18081 |
 | 文档日期 | 2026-12-23 |
 
@@ -110,7 +110,7 @@ Agent 发布清单要过验签。`CanonicalJson` 先把 JSON 对象的键递归�
 
 ### 前端：状态放在哪、怎么不丢
 
-前端文件在 `packages/dsh-plugin/src/client/`，最后拼成一个 `dist/client.js`。`createPlugin(React, options)` 挂样式、桥接宿主 `workspaces`、注册两个面板。所有会话状态挂在插件内存对象 `benchmarkStore` 上，用 `usePersistedState(store, key, init)` 读写：键已存在就取旧值，否则用 init 初始化，再在 effect 里写回。
+前端文件在 `packages/dsh-benchmark/src/client/`，最后拼成一个 `dist/client.js`。`createPlugin(React, options)` 挂样式、桥接宿主 `workspaces`、注册两个面板。所有会话状态挂在插件内存对象 `benchmarkStore` 上，用 `usePersistedState(store, key, init)` 读写：键已存在就取旧值，否则用 init 初始化，再在 effect 里写回。
 
 所以切侧栏页签时状态不丢，刷新页面或重启 DSH 就清空。20 个状态键分三组：
 
@@ -137,7 +137,7 @@ flowchart LR
   subgraph Local["用户设备"]
     Browser["浏览器\nBenchmark 维护台 / 论文工作台"]
     DSH["DSH Host\nCordis 容器 + webServer"]
-    HostPlugin["packages/dsh-plugin/index.js\n同源代理"]
+    HostPlugin["packages/dsh-benchmark/index.js\n同源代理"]
     Client["dist/client.js\n两个侧栏面板"]
     Browser --> Client
     Client -->|同源 fetch| DSH
@@ -160,7 +160,7 @@ DSH 锁定在 `0.2.2-rc.5`（`vendor/dsh.lock.json`），没有改 `vendor/dsh/`
 
 ### 插件怎么挂上去
 
-`packages/dsh-plugin/cordis.patch.yml` 用 `- insert` 注册插件，给五个默认键：`profile=shared`、`defaultView=benchmark`、空的 `platformBaseUrl`、`devAdminUser`、`devAdminRole`。项目级覆盖在 `profiles/web/cordis.patch.yml`，用 `- id: paper-benchmark-preview` 把 `config` 整块换成：
+`packages/dsh-benchmark/cordis.patch.yml` 用 `- insert` 注册插件，给五个默认键：`profile=shared`、`defaultView=benchmark`、空的 `platformBaseUrl`、`devAdminUser`、`devAdminRole`。项目级覆盖在 `profiles/web/cordis.patch.yml`，用 `- id: paper-benchmark-preview` 把 `config` 整块换成：
 
 ```yaml
 - id: paper-benchmark-preview
@@ -180,7 +180,7 @@ dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --host 127.0.0.
 
 `resolvePluginConfig` 对配置做保守归一化：`profile` 空值回退 `shared`，`defaultView` 只认 `benchmark` 和 `workspace`，`platformBaseUrl` 去掉尾部斜杠，空字符串表示禁用代理。
 
-`packages/dsh-plugin/index.js` 的 `apply(ctx, config)` 注入 `webServer`，注册 `{ kind: 'prefix', path: '/paper-agent-platform', handler }`，返回 void（Cordis fiber 的约定）。`createPlatformProxyHandler` 按这个顺序处理请求：
+`packages/dsh-benchmark/index.js` 的 `apply(ctx, config)` 注入 `webServer`，注册 `{ kind: 'prefix', path: '/paper-agent-platform', handler }`，返回 void（Cordis fiber 的约定）。`createPlatformProxyHandler` 按这个顺序处理请求：
 
 1. `platformBaseUrl` 为空，返回 503 `PLATFORM_PROXY_DISABLED`。
 2. 调 `connection.requestRejection(request)`，宿主说不行就按它的状态码回 401 或 403，不往下走。
@@ -192,7 +192,7 @@ dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --host 127.0.0.
 
 这套代理只解决真实登录接入前的开发联调。真上线得关掉 `PAPER_AGENT_DEV_HEADER_AUTH`，换真实登录态，别把 `devAdminUser=admin` 带到公网。
 
-浏览器产物由 `packages/dsh-plugin/scripts/build-client.mjs` 按固定顺序拼 `src/client/*.js`：`styles.js`、`benchmark-data.js`、`workspace-samples.js`、`benchmark-console.js`、`workspace-workbench.js`、`index.js`。拼接时只剥相对 import 和 export 前缀，残留 ESM 语法直接报错。产物包进 `window.__ModuleLoader__.load({ id, factory(require, options) { ... } })`，最后用 `new vm.Script` 检查语法。宿主生产环境只调 `factory(require)`，options 为 undefined；改过前端源码要跑 `npm --prefix packages/dsh-plugin run build`，否则 `dist/client.js` 和源码对不上，单测第一条就会失败。
+浏览器产物由 `packages/dsh-benchmark/scripts/build-client.mjs` 按固定顺序拼 `src/client/*.js`：`styles.js`、`benchmark-data.js`、`workspace-samples.js`、`benchmark-console.js`、`workspace-workbench.js`、`index.js`。拼接时只剥相对 import 和 export 前缀，残留 ESM 语法直接报错。产物包进 `window.__ModuleLoader__.load({ id, factory(require, options) { ... } })`，最后用 `new vm.Script` 检查语法。宿主生产环境只调 `factory(require)`，options 为 undefined；改过前端源码要跑 `npm --prefix packages/dsh-benchmark run build`，否则 `dist/client.js` 和源码对不上，单测第一条就会失败。
 
 样式挂载用 `data-paper-agent-plugin-style` 和引用计数 `data-paper-agent-ref-count` 管 `<style>` 节点：重复挂载加计数，卸载减计数，归零才删节点，HMR 下不会残留重复样式。
 

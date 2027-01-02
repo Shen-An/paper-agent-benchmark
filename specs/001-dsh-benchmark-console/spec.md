@@ -10,11 +10,11 @@
 
 ## 1. 背景
 
-仓库原有的 `clients/dsh-plugin/` 插件原型仅包含单一占位页，R01 已将其整理迁入 `packages/dsh-plugin/` 外部插件包。阶段 1 在本机 DSH Web 验证插件装载与**双侧栏独立面板入口**的展示与交互链路：左侧栏注册 `Benchmark · 维护台` 与 `论文工作空间` 两个独立选项，由宿主侧栏直接切换两页。Benchmark 维护台基于内置本地假数据实现 6 大页签、双入口与按钮/弹窗交互（暂不接后端与数据库）；发起评测时可从演示模型部署中选择目标模型，运行列表与结果详情显示模型名称和版本标识。论文前台是三段式工作台（左文件树与 LaTeX 源码、右渲染占位、下方带工作区选择的聊天框）。[插件源码入口](../../packages/dsh-plugin/src/client/index.js) · [OpenSpec 父需求](../../openspec/changes/paper-agent-benchmark-platform/specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览) · [模型部署与可比组](../../openspec/changes/paper-agent-benchmark-platform/specs/benchmark-evaluation/spec.md#requirement-模型部署与可比组)
+仓库原有的 `clients/dsh-plugin/` 插件原型仅包含单一占位页，R01 已将其整理迁入 `packages/dsh-benchmark/` 外部插件包。阶段 1 在本机 DSH Web 验证插件装载与**双侧栏独立面板入口**的展示与交互链路：左侧栏注册 `Benchmark · 维护台` 与 `论文工作空间` 两个独立选项，由宿主侧栏直接切换两页。Benchmark 维护台基于内置本地假数据实现 6 大页签、双入口与按钮/弹窗交互（暂不接后端与数据库）；发起评测时可从演示模型部署中选择目标模型，运行列表与结果详情显示模型名称和版本标识。论文前台是三段式工作台（左文件树与 LaTeX 源码、右渲染占位、下方带工作区选择的聊天框）。[插件源码入口](../../packages/dsh-benchmark/src/client/index.js) · [OpenSpec 父需求](../../openspec/changes/paper-agent-benchmark-platform/specs/agent-access/spec.md#requirement-dsh-插件展示前后台预览) · [模型部署与可比组](../../openspec/changes/paper-agent-benchmark-platform/specs/benchmark-evaluation/spec.md#requirement-模型部署与可比组)
 
 ## 2. 架构
 
-使用项目锁定的 DSH `0.2.2-rc.5`。R01 已将预览原型整理迁入 `packages/dsh-plugin/` 外部插件包：模块源码拆分在 `src/client/`（维护台数据/视图、工作台样例/视图、样式与入口），由零外部依赖脚本 `scripts/build-client.mjs` 构建经典脚本产物 `dist/client.js`（`exports["./client"]` 指向 `./dist/client.js`）；包清单与随包注册补丁放在包根，项目 Web 覆盖放在仓库根目录的 `profiles/web/cordis.patch.yml`。维护者将插件链接到临时 DSH home 的 `web` profile，通过 `dsh --profile web --patch` 显式传入覆盖文件。[插件与配置目录示例](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
+使用项目锁定的 DSH `0.2.2-rc.5`。R01 已将预览原型整理迁入 `packages/dsh-benchmark/` 外部插件包：模块源码拆分在 `src/client/`（维护台数据/视图、工作台样例/视图、样式与入口），由零外部依赖脚本 `scripts/build-client.mjs` 构建经典脚本产物 `dist/client.js`（`exports["./client"]` 指向 `./dist/client.js`）；包清单与随包注册补丁放在包根，项目 Web 覆盖放在仓库根目录的 `profiles/web/cordis.patch.yml`。维护者将插件链接到临时 DSH home 的 `web` profile，通过 `dsh --profile web --patch` 显式传入覆盖文件。[插件与配置目录示例](../../openspec/changes/paper-agent-benchmark-platform/architecture.md#dsh-外部插件与项目配置)
 
 Browser 模块复用宿主 React 与 `workspaces` 服务，两页通过 `--dsw-alias-*` / `--ds-font-family-code` 变量沿用宿主主题和字体。插件在宿主侧栏 `sidebar.panellist` 与主面板 `main` 分别注册两个独立条目（`paper-benchmark-preview` 对应 `Benchmark · 维护台`，`paper-workspace-workbench` 对应 `论文工作空间`），由宿主侧栏直接切换页面，并通过插件会话级内存存储保留跨面板切换时的本地状态。[阶段 1 页面设计](../../docs/design/phase1-dsh-benchmark-plugin.md#模块)
 
@@ -22,7 +22,7 @@ Browser 模块复用宿主 React 与 `workspaces` 服务，两页通过 `--dsw-a
 flowchart TB
     profiles["项目 Web 覆盖 · profiles/"]
     host["本机 DSH Host"]
-    plugin["项目 Cordis 插件包 · packages/dsh-plugin"]
+    plugin["项目 Cordis 插件包 · packages/dsh-benchmark"]
     subgraph web["DSH Web 浏览器界面"]
         entry["Browser 入口 · dist/client.js"]
         sb1["宿主侧栏 · Benchmark · 维护台"]

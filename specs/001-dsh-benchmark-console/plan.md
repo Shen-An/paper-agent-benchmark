@@ -47,7 +47,7 @@ specs/001-dsh-benchmark-console/
 ### Source Code (repository root)
 
 ```text
-packages/dsh-plugin/
+packages/dsh-benchmark/
 ├── package.json
 ├── cordis.patch.yml
 ├── index.js
@@ -61,7 +61,7 @@ profiles/web/
 └── cordis.patch.yml
 ```
 
-**Structure Decision** 按最新 `spec.md` 与 `architecture.md` 将原 `clients/dsh-plugin/` 迁入 `packages/dsh-plugin/`，Browser 源码放在 `src/client/index.js`（零构建经典脚本，直接满足 DSH `/plugins/??...` 加载与 `node --check`），项目级 Web 覆盖放在 `profiles/web/cordis.patch.yml`，并补充 `node --test` 契约与组件回归测试。[项目插件清单](../../packages/dsh-plugin/package.json) · [项目 Web 覆盖](../../profiles/web/cordis.patch.yml)
+**Structure Decision** 按最新 `spec.md` 与 `architecture.md` 将原 `clients/dsh-plugin/` 迁入 `packages/dsh-benchmark/`，Browser 源码放在 `src/client/index.js`（零构建经典脚本，直接满足 DSH `/plugins/??...` 加载与 `node --check`），项目级 Web 覆盖放在 `profiles/web/cordis.patch.yml`，并补充 `node --test` 契约与组件回归测试。[项目插件清单](../../packages/dsh-benchmark/package.json) · [项目 Web 覆盖](../../profiles/web/cordis.patch.yml)
 
 ## Implementation Approach
 

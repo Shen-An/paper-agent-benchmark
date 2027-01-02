@@ -28,7 +28,7 @@ mvn -f services/benchmark-platform/pom.xml -pl platform-app -am test \
 ## 2. 前端插件构建、静态检查与单元测试
 
 ```bash
-cd packages/dsh-plugin
+cd packages/dsh-benchmark
 npm run build           # 更新 dist/client.js（src/client 修改后必须执行）
 npm run check           # 8 个 node --check
 node --test tests/plugin.test.mjs

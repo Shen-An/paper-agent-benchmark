@@ -47,7 +47,7 @@ specs/002-dsh-workspace-preview/
 ### Source Code (repository root)
 
 ```text
-packages/dsh-plugin/
+packages/dsh-benchmark/
 ├── src/
 │   └── client/
 │       ├── index.js
@@ -56,7 +56,7 @@ packages/dsh-plugin/
     └── plugin.test.mjs
 ```
 
-**Structure Decision** 在 R01 迁移后的 `packages/dsh-plugin/src/client/index.js` 经典脚本 Browser 模块中组织 `AppShell` 与三段式工作台组件，同用 R01 的宿主挂载契约与作用域 `--dsw-alias-*` 样式；样例内容（LaTeX 源码、文件树、渲染占位、聊天记录）放在同目录的 `workspace-samples.js`，避免预览组件与样例文本混在一处，并复用 `packages/dsh-plugin/tests/plugin.test.mjs` 验证切换与工作区选择。[Browser 入口](../../packages/dsh-plugin/src/client/index.js)
+**Structure Decision** 在 R01 迁移后的 `packages/dsh-benchmark/src/client/index.js` 经典脚本 Browser 模块中组织 `AppShell` 与三段式工作台组件，同用 R01 的宿主挂载契约与作用域 `--dsw-alias-*` 样式；样例内容（LaTeX 源码、文件树、渲染占位、聊天记录）放在同目录的 `workspace-samples.js`，避免预览组件与样例文本混在一处，并复用 `packages/dsh-benchmark/tests/plugin.test.mjs` 验证切换与工作区选择。[Browser 入口](../../packages/dsh-benchmark/src/client/index.js)
 
 ## Implementation Approach
 

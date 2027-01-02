@@ -4,7 +4,7 @@
 >
 > 范围：DSH Benchmark 维护台及当前页面闭环所需的平台数据。
 >
-> 依据：`packages/dsh-plugin/src/client/benchmark-data.js`、`benchmark-console.js`、`specs/001-dsh-benchmark-console/`、`openspec/changes/paper-agent-benchmark-platform/design.md`、`development/agent-access/api.md`。
+> 依据：`packages/dsh-benchmark/src/client/benchmark-data.js`、`benchmark-console.js`、`specs/001-dsh-benchmark-console/`、`openspec/changes/paper-agent-benchmark-platform/design.md`、`development/agent-access/api.md`。
 >
 > 说明：本文替代此前的 47 张表设计，作为首期数据库设计的单一来源；OpenSpec 目录不再保留重复副本。当前插件使用 `sessionStore` 内置假数据，本文定义接入后端后的最小持久化模型，并在必要处保留接口已约定的签名、可比性、反馈归因和 RSI 字段。
 

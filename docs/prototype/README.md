@@ -87,7 +87,7 @@ benchmark-console.html?page=overview|cases|suites|runs|report|rsi
 
 | 原型里的东西 | 真实实现位置 |
 | --- | --- |
-| 左侧栏「面板」区入口 | `ctx.slots.inject('sidebar.panellist')`（`packages/dsh-plugin/src/client/index.js`） |
+| 左侧栏「面板」区入口 | `ctx.slots.inject('sidebar.panellist')`（`packages/dsh-benchmark/src/client/index.js`） |
 | 主区整块内容 | `ctx.slots.inject('main')`，阶段 1 由 `AppShell` 切换 `PreviewBenchmark` 与 `PreviewWorkspace` |
 | `--bg / --fg / --border / --accent` 等变量 | 宿主 `--dsw-*` 语义变量，跟随明暗主题 |
 | 分段标签、Tag、Modal、Toast | DSH `SegmentedTabs`、`Tag`、`Modal`、`Toast` |
@@ -184,7 +184,7 @@ workspace-workbench.html?theme=light|dark
 | 原型里的东西 | 真实实现位置 |
 | --- | --- |
 | 左侧栏「论文工作空间」 | `sidebar.panellist`，面板标识 `paper-benchmark-preview` |
-| 三段式区域 | `packages/dsh-plugin/src/client/index.js` 的 `WorkspaceWorkbench` |
+| 三段式区域 | `packages/dsh-benchmark/src/client/index.js` 的 `WorkspaceWorkbench` |
 | 文件树 | 阶段 1 为随包交付的样例树；真实读取工作区目录属后续的文件桥接（R13） |
 | 工作区选择器选项 | 宿主 `workspaces` 服务的只读列表快照（`items[].workspaceId/title/path`） |
 | 颜色与字体变量 | 宿主 `--dsw-*` 语义变量 |

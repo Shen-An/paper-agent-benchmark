@@ -14,7 +14,7 @@
 | 平台 Worker | 复用 R04/R05 交付的 `benchmark-worker-rsi` 与候选 Bundle 只读挂载，无新增 |
 | 执行器 `workers/rsi` | 新模块 `runner/`（`index.mjs` 监督进程、`supervisor.mjs` FIFO 单活跃调度 + 孤儿收敛、`child-runner.mjs` fork 子进程 + 真实 `runtime.manager.run`、`workspace.mjs` 私有工作区/Recipe/Memory/Reflection YAML、`platform-client.mjs`、`rsitok.mjs`、`rescue.mjs` 独立测试补救、`prepare-baseline-bundle.mjs`）；`extension/evaluator.mjs`、`operations/guards.mjs`、`operations/persist.mjs`、`operations/finalize.mjs`、`lib/bundle-tree.mjs`、`lib/target-scope.mjs`、`lib/canonical-digest.mjs`、`lib/canonical-zip.mjs`、`policy/paper-wikiskill/policy.yaml`、`recipe.yaml`、`validate.mjs` |
 | 构建/部署 | `workers/rsi/Dockerfile`、`.dockerignore`、`.docker-baseline/bundle`（由 `runner/prepare-baseline-bundle.mjs` 生成，与 Python `prepare-bundle.py` 摘要逐字节一致）、`deploy/compose/docker-compose.rsi.yml` |
-| 维护台 UI | `packages/dsh-plugin/src/client/benchmark-console.js`「反馈与 RSI」只读列表与详情弹窗：冻结条件与预算、迭代记录（父→候选、差异路径、四项判定徽标、原因码、Memory/Reflection 版本、训练/验证运行）、独立测试对照（`H_0`/`H_T`、`testDelta` 带符号百分点或「未完成」、警示条、`H_T = H_0` 提示、逐例变化表）、非终态 3s 轮询；无采用/回退按钮 |
+| 维护台 UI | `packages/dsh-benchmark/src/client/benchmark-console.js`「反馈与 RSI」只读列表与详情弹窗：冻结条件与预算、迭代记录（父→候选、差异路径、四项判定徽标、原因码、Memory/Reflection 版本、训练/验证运行）、独立测试对照（`H_0`/`H_T`、`testDelta` 带符号百分点或「未完成」、警示条、`H_T = H_0` 提示、逐例变化表）、非终态 3s 轮询；无采用/回退按钮 |
 | 验收脚本 | `deploy/scripts/verify-rsi-r06-e2e.py`（真实栈 UC-03/UC-06-D/UC-04-B）、`deploy/scripts/optimizer-tool-stub.mjs`（OpenAI SSE `tool_calls` 提议桩，累积候选内容、`/__mode` 按实验切换场景）、`deploy/scripts/verify-rsi-r06-browser.mjs`（Chromium CDP 实机验收 UC-07） |
 
 ### 1.1 实现过程中修复的真实缺陷

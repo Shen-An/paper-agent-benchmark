@@ -45,7 +45,7 @@ R04 是 RSI 离线进化的**权限与归属底座**：它不跑 Proposer、不�
 | 章程原则 | 核对结论 | 落实方式 |
 | --- | --- | --- |
 | I. 需求可验收 | PASS | `spec.md` 的 12 项 FR、5 项 SC、UC-01～UC-07 全部映射到 `tasks.md` 的 US1–US7 与最终验证阶段；每条验收都有可执行命令/可观察响应（`quickstart.md`、`verification-report.md`）。 |
-| II. 改动围绕需求 | PASS | 复用 008 的 `AdminAuthorizationInterceptor`、`WorkerAuthorizationInterceptor`、`ApiException`/`GlobalExceptionHandler`（已支持 `extensions`）、`CanonicalJson`、`BenchmarkRunMetrics`、`BenchmarkRunRequestSupport.normalizeIdempotencyKey`、`BenchmarkSuiteRepository`/`BenchmarkCaseRepository`/`AgentRepository`/`ModelDeploymentService.requireUsableForCloudRun`、`RuntimeProfileSupport`/`ComparisonScopeSupport`、`FrozenManifestBuilder.redactEndpointPolicy`、`BenchmarkRunService.evidence`、`BenchmarkRunRepository` 的租约/epoch/keyset 模式、`packages/dsh-plugin` 既有代理与 `--dsw-*` 组件；只新增 1 个 Flyway 增量脚本与若干 RSI 专属类，不引入新框架、新表、新存储。 |
+| II. 改动围绕需求 | PASS | 复用 008 的 `AdminAuthorizationInterceptor`、`WorkerAuthorizationInterceptor`、`ApiException`/`GlobalExceptionHandler`（已支持 `extensions`）、`CanonicalJson`、`BenchmarkRunMetrics`、`BenchmarkRunRequestSupport.normalizeIdempotencyKey`、`BenchmarkSuiteRepository`/`BenchmarkCaseRepository`/`AgentRepository`/`ModelDeploymentService.requireUsableForCloudRun`、`RuntimeProfileSupport`/`ComparisonScopeSupport`、`FrozenManifestBuilder.redactEndpointPolicy`、`BenchmarkRunService.evidence`、`BenchmarkRunRepository` 的租约/epoch/keyset 模式、`packages/dsh-benchmark` 既有代理与 `--dsw-*` 组件；只新增 1 个 Flyway 增量脚本与若干 RSI 专属类，不引入新框架、新表、新存储。 |
 | III. 验证覆盖受影响的行为 | PASS | H2 API 契约/状态机/幂等/权限矩阵/并发测试 + 真实 MySQL 8.4 迁移（V001–V003 历史数据 → V004）与并发槽位测试 + Worker 单测（`claimPurposes`、候选占位）+ 插件 `node --test`（代理/只读/轮询/防混）+ Compose 全栈 UC-03/UC-06 + DSH Web 真实入口浏览器验收 + 20 并发性能检查；008 既有测试全量回归。 |
 
 *Gates*: Phase 0 与 Phase 1 后均 PASS，无章程违规项，`Complexity Tracking` 无需填写。
@@ -106,7 +106,7 @@ Phase 1 Setup：V004 DDL + application*.yml 属性 + .env.example（互不依赖
 | `config` | `RsiCoordinationConfiguration`（新，`@Scheduled` 触发 `sweepCancellingExperiments`）；`application.yml`/`application-test.yml`（改，追加 `paper-agent.rsi.*`）；`RunCoordinationConfiguration`（不改） | 调度与配置映射 |
 | `benchmark-worker` | `WorkerConfig`（改：`claimPurposes`）、`WorkerApiClient`（改：claim 重载）、`PlatformGateway`（改：default 4 参重载）、`WorkerScheduler`（改：透传 purposes）、`WorkerRunExecutor`（改：候选占位分支）；`SandboxRunner`/`model-channel`（不改） | 队列隔离、候选占位 |
 | `deploy/compose` | `docker-compose.eval.yml`（改：`benchmark-worker-rsi`、常规 Worker 显式 `WORKER_CLAIM_PURPOSES=REGRESSION`、`WORKER_ID` 前缀、`platform-app` 增 `PAPER_AGENT_RSI_TOKEN_SECRET`）；`docker-compose.yml`（改：platform-app 传 `PAPER_AGENT_RSI_TOKEN_SECRET`）；`docker-compose.local.yml`（按需透传）；`.env.example`（改：占位说明） | 两个队列、relay 别名隔离、密钥注入 |
-| `packages/dsh-plugin` | `index.js`（改：白名单 +`/rsi-experiments`）、`src/client/benchmark-console.js`（改：RSI 真实加载/只读详情/轮询/去假逻辑/`runPurpose=REGRESSION`）、`src/client/benchmark-data.js`（改：RSI 适配纯函数）、`tests/plugin.test.mjs`（改：代理/RSI 测试）、`dist/client.js`（`npm run build` 重生成） | 维护台只读接入 |
+| `packages/dsh-benchmark` | `index.js`（改：白名单 +`/rsi-experiments`）、`src/client/benchmark-console.js`（改：RSI 真实加载/只读详情/轮询/去假逻辑/`runPurpose=REGRESSION`）、`src/client/benchmark-data.js`（改：RSI 适配纯函数）、`tests/plugin.test.mjs`（改：代理/RSI 测试）、`dist/client.js`（`npm run build` 重生成） | 维护台只读接入 |
 | `specs/009.../verification-assets/` | `seed-rsi-fixtures.py`、`verify-rsi-e2e.py`、`verify-rsi-browser.mjs`、`evidence/`、`screenshots/`（新，验证资产，不进入生产代码） | 可复现验收证据 |
 
 ### 2. 后端关键实现点（细节见 research.md / contracts）
@@ -146,7 +146,7 @@ Phase 1 Setup：V004 DDL + application*.yml 属性 + .env.example（互不依赖
 | `repository/RsiExperimentRepository.java`、`repository/RsiRoundRepository.java` | 后端数据层 agent | 与 `RsiExperimentService` 同属一个写者时最安全；若拆分，先冻结 SQL 契约再并行 |
 | `benchmark-worker/**` | Worker agent | `WorkerConfig`/`WorkerApiClient`/`PlatformGateway`/`WorkerScheduler`/`WorkerRunExecutor` + 对应测试；不改 `SandboxRunner`/`model-channel` |
 | `deploy/compose/**`、`.env.example` | Compose agent | `docker-compose.eval.yml`、`docker-compose.yml`、`docker-compose.local.yml`、`.env.example`；不改 `model-stub/server.mjs`、不碰 `deploy/compose/.env` 真实密钥 |
-| `packages/dsh-plugin/**`（`index.js`、`src/client/*`、`tests/plugin.test.mjs`、`dist/client.js`） | 前端 agent | 代理白名单 + 维护台；改完 `npm run build` 重生成 `dist/client.js` |
+| `packages/dsh-benchmark/**`（`index.js`、`src/client/*`、`tests/plugin.test.mjs`、`dist/client.js`） | 前端 agent | 代理白名单 + 维护台；改完 `npm run build` 重生成 `dist/client.js` |
 | `specs/009.../**`、`verification-report.md`、`docs/design/database-design.md`、`openspec/.../api.md` | lead / 文档 agent（验收阶段） | 本轮只写 `specs/009` 规划产物；文档同步在实现验收时做；**不改 `spec.md`** |
 
 **可并行的安全分组（不同 agent 同时开工互不冲突）**：
@@ -154,7 +154,7 @@ Phase 1 Setup：V004 DDL + application*.yml 属性 + .env.example（互不依赖
 - **组 A（后端核心，单 agent 串行）**：`RunRecord`/`RunSummary`/`BenchmarkRunRepository`/`BenchmarkRunService`/`BenchmarkRunController` + 全部 `Rsi*` 服务/控制器/Repository/安全类（文件重叠最多，建议一个 agent 按 US1→US2→US3→US4 顺序做；若必须拆分，先完成 Foundational 再按「数据层 vs 业务层」两写者并在接口冻结后合并）。
 - **组 B（Worker，独立 agent，可并行）**：`benchmark-worker/**` + `WorkerConfigTest`/`WorkerApiClientTest`/`WorkerOrchestrationTest`；与组 A 仅通过 `contracts/rsi-worker-claim.md` 和 `ClaimRequest` JSON 契约耦合。
 - **组 C（Compose，独立 agent，可并行）**：`deploy/compose/docker-compose.eval.yml`、`docker-compose.yml`、`.env.example`；与组 B 约定服务名/环境变量/别名（见契约）。
-- **组 D（前端插件，独立 agent，可并行）**：`packages/dsh-plugin/**`；只依赖 `contracts/rsi-admin-api.md` 的响应字段与 `rsi-frontend.md`。
+- **组 D（前端插件，独立 agent，可并行）**：`packages/dsh-benchmark/**`；只依赖 `contracts/rsi-admin-api.md` 的响应字段与 `rsi-frontend.md`。
 - **组 E（真实 MySQL 集成测试 + 验证资产，独立 agent，可在组 A 落盘后并行）**：`src/test/java/.../integration/RsiMySqlIntegrationTest.java`、`specs/009.../verification-assets/**`；不改生产代码（发现缺陷回报给组 A/组 B 修复）。
 - **组 F（文档同步，验收阶段）**：`docs/design/database-design.md`、`openspec/changes/.../api.md`、`verification-report.md`；不碰源码。
 
@@ -262,7 +262,7 @@ deploy/compose/
 ├── .env.example                              # 改：PAPER_AGENT_RSI_TOKEN_SECRET= 占位与说明
 └── .env                                      # 已有 gitignored；验收时由主控注入本地随机密钥（不提交、不在文档写真实值）
 
-packages/dsh-plugin/
+packages/dsh-benchmark/
 ├── index.js                                  # 改：PLATFORM_PROXY_PATHS + '/rsi-experiments'
 ├── src/client/benchmark-console.js           # 改：RSI 真实加载/只读详情/轮询/去假逻辑/runPurpose=REGRESSION
 ├── src/client/benchmark-data.js              # 改：adaptPlatformRsiExperiment 等纯函数

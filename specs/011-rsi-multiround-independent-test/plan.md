@@ -16,11 +16,11 @@ R06 在 R04（三集划分、内部受理、`rsitok` 权限矩阵、9 态状态�
 
 **Language/Version**: Java 21（Spring Boot / JdbcTemplate / Flyway V001–V004）；Node 24.22.1（ARSI engines.node >=24.22.1 <25）；pnpm 11.22.0；锁定 ARSI 791be8e7fb9c537e9bf19796a1db289028b24141；DSH Web 0.2.2-rc.5。
 
-**Primary Dependencies**: ARSI 上游导出（createRuntime、Registry、Manager、Recipe、Policy、defineContract、runtimeEvolutionFileSchema、metricSelectorContract、agentbenchContract，见 workers/rsi/.upstream/arsi-source/src/index.ts:1-69 与 package.json exports）；@deepseek-ai/cordis@4.0.2、@earendil-works/pi-coding-agent@1.5.0、yaml、ajv、@logtape/logtape；平台 BenchmarkRunMetrics、CanonicalJson、MySQL 8.4 / H2、SeaweedFS S3；前端 packages/dsh-plugin 原生 JS（无新框架）。
+**Primary Dependencies**: ARSI 上游导出（createRuntime、Registry、Manager、Recipe、Policy、defineContract、runtimeEvolutionFileSchema、metricSelectorContract、agentbenchContract，见 workers/rsi/.upstream/arsi-source/src/index.ts:1-69 与 package.json exports）；@deepseek-ai/cordis@4.0.2、@earendil-works/pi-coding-agent@1.5.0、yaml、ajv、@logtape/logtape；平台 BenchmarkRunMetrics、CanonicalJson、MySQL 8.4 / H2、SeaweedFS S3；前端 packages/dsh-benchmark 原生 JS（无新框架）。
 
 **Storage**: MySQL 8.4 现有 12 张业务表、0 物理外键（R06 不新增 Flyway 迁移，仅读写 rsi_experiments、rsi_rounds、benchmark_runs、benchmark_results 已有列）；S3 候选/基线 Bundle；命名卷 rsi-runner-work 挂 /app/.work；ARSI 实验本地 .rsi 文件事实与 artifact store；Compose 覆盖文件 deploy/compose/docker-compose.rsi.yml。
 
-**Testing**: JUnit 5 + H2 MySQL 模式 + 真实 MySQL 8.4 集成测试；mvn -s /home/shenan/.local/tools/mvn-settings-mirror.xml -f services/benchmark-platform/pom.xml verify；node --test workers/rsi/tests/*.test.mjs；node workers/rsi/validate.mjs；npm run check、npm test（packages/dsh-plugin）；Chromium/Playwright 实机验收 UC-07；哨兵串与全量优化器请求日志审计 UC-05。
+**Testing**: JUnit 5 + H2 MySQL 模式 + 真实 MySQL 8.4 集成测试；mvn -s /home/shenan/.local/tools/mvn-settings-mirror.xml -f services/benchmark-platform/pom.xml verify；node --test workers/rsi/tests/*.test.mjs；node workers/rsi/validate.mjs；npm run check、npm test（packages/dsh-benchmark）；Chromium/Playwright 实机验收 UC-07；哨兵串与全量优化器请求日志审计 UC-05。
 
 **Target Platform**: WSL Ubuntu-24.04 本机 Docker Compose（paper-agent-bench）+ DSH Web 0.2.2-rc.5；JDK 21 /home/shenan/.local/tools/jdk-21.0.13.1+2、Maven /home/shenan/.local/tools/apache-maven-3.9.16/bin/mvn、Node /home/shenan/.nvm/versions/node/v24.22.1/bin、pnpm /home/shenan/.local/pnpm-11.22.0/bin、环境脚本 /home/shenan/.local/tools/env.sh。
 
@@ -109,7 +109,7 @@ services/benchmark-platform/platform-app/src/main/java/org/paperagent/platform/
     ├── InternalRsiController.java    # R04 新增，R06 追加 /rounds/persist 与 /finalize 路由
     └── AdminRsiExperimentController.java # R04 新增，R06 扩展详情字段
 
-packages/dsh-plugin/
+packages/dsh-benchmark/
 ├── index.js                          # R04 已加 /rsi-experiments 代理白名单
 └── src/client/benchmark-console.js   # R06 补全「反馈与 RSI」只读多轮/独立测试视图
 

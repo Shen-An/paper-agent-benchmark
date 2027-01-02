@@ -1,4 +1,4 @@
-# Contract · 维护台「评测运行」真实数据流（`packages/dsh-plugin`）
+# Contract · 维护台「评测运行」真实数据流（`packages/dsh-benchmark`）
 
 **红线**：禁止复制或改写 `docs/prototype/benchmark-console.html`；沿用 `src/client/` 现有 React 组件与 `--dsw-*` 主题；`runs` 页签不产生内存假编号（无 `RUN-2413`、无 `md-demo-standard` 假兜底）。
 **构建与校验**：改 `src/client/*.js` 后必须在 Node 24（`source /home/shenan/.local/tools/env.sh`）执行 `npm run build` 重生成 `dist/client.js`，再执行 `npm run check` 与 `node --test tests/plugin.test.mjs`。

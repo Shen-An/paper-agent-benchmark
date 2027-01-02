@@ -11,7 +11,7 @@
 - **后端 `platform-app`**：`BenchmarkRunController`（创建/列表/详情/取消/复跑/复核/证据 7 个管理接口）、`InternalExecutorController`（`claim`/`heartbeat`/`results`/`complete` 内部接口 + Worker Bearer 拦截器，token 未配置时默认 `503 WORKER_API_DISABLED`）、`BenchmarkRunService`（准入、冻结清单 `FrozenManifestBuilder`、幂等与原子预插 `NOT_RUN`、主键有序行锁租约与代次、取消/兜底扫描、复跑依赖预检、行级锁复核与自动收尾、S3 证据回读校验）、`BenchmarkRunMetrics` 五态指标计算；保留并兼容 005/007 既有能力与测试。
 - **执行器 `benchmark-worker`（独立 Maven 模块，非 Spring 纯 Java 21）**：`WorkerScheduler`（周期 `claim` 轮询、心跳续租与取消感知、15s + 启动时孤儿沙箱回收）、`WorkerRunExecutor`（逐用例冻结参数解析、签发单次模型通道 token 与用后吊销、调用 006 `SandboxRunner`、采集 `modelChannelFailureCount`、调用 `RuleBasedEvaluator` 判分并直传证据到 S3、回写结果与 `complete` 状态机）、`WorkerS3EvidenceUploader`（AWS SDK 2.40 适配 SeaweedFS 配置、前缀与哈希校验）、`BenchmarkWorkerMain`（启动内嵌 007 `ModelRelayServer` 于 `8317`，不开放任何其它端口，缺 token 退出码 1）、多阶段 `Dockerfile`（内置 `docker:28-cli`）。
 - **Compose 评估栈**：`deploy/compose/docker-compose.eval.yml`（不修改 005 原有 Compose 文件）、`deploy/compose/model-stub/server.mjs`（复制已验证资产）。Worker 同时接 `platform-net` 与 `internal: true` 的 `sandbox-net`（别名 `model-relay`），无宿主端口映射；`model-stub` 只接 `platform-net`，宿主仅映射回环 `127.0.0.1:18099`。
-- **维护台插件 `packages/dsh-plugin`**：`/benchmark-runs` 白名单代理与编码穿越防护、「评测运行」真实列表/详情/轮询/新建/取消/复跑/复核/证据原文查看、`LOCAL_ENDPOINT` 与 `UNPINNED` 展示、`passRate` 0–1 小数与空值 `'—'` 展示，移除本批范围外的浏览器内存假运行/假复核/假基线行为（R17/R18 显示明确范围说明）。
+- **维护台插件 `packages/dsh-benchmark`**：`/benchmark-runs` 白名单代理与编码穿越防护、「评测运行」真实列表/详情/轮询/新建/取消/复跑/复核/证据原文查看、`LOCAL_ENDPOINT` 与 `UNPINNED` 展示、`passRate` 0–1 小数与空值 `'—'` 展示，移除本批范围外的浏览器内存假运行/假复核/假基线行为（R17/R18 显示明确范围说明）。
 - **可复跑验收脚本**：`deploy/scripts/seed-eval-fixtures.py`（签名发布/模型/用例/评测集种子）、`deploy/scripts/verify-benchmark-runs-e2e.py`（API + 实栈 UC-01～UC-07、SC-004 与 SC-005）、`deploy/scripts/verify-benchmark-runs-browser.mjs`（真实 Chromium CDP 维护台闭环 + 截图 + 控制台 0 报错核验）。
 
 ## 2. 自动化与实库迁移验证汇总
@@ -42,7 +42,7 @@
 
 ## 4. 真实维护台浏览器 E2E（SC-001 / UC-02 闭环）
 
-- 环境：WSL `Ubuntu-24.04`；DSH Web `0.2.2-rc.5`（`--profile web --patch profiles/web/cordis.patch.yml --host 127.0.0.1 --port 18091`），独立 `DSH_HOME=/home/shenan/.local/share/pa-dsh-home-008-e2e`（预链接仓库 `packages/dsh-plugin`，**绝不使用/修改用户真实 `~/.dsh`**）；`profiles/web/cordis.patch.yml` 配置 `platformBaseUrl=http://127.0.0.1:18080`、`devAdminUser=admin`、`devAdminRole=ADMIN`；宿主 Chromium headless 经 CDP 驱动真实点击。
+- 环境：WSL `Ubuntu-24.04`；DSH Web `0.2.2-rc.5`（`--profile web --patch profiles/web/cordis.patch.yml --host 127.0.0.1 --port 18091`），独立 `DSH_HOME=/home/shenan/.local/share/pa-dsh-home-008-e2e`（预链接仓库 `packages/dsh-benchmark`，**绝不使用/修改用户真实 `~/.dsh`**）；`profiles/web/cordis.patch.yml` 配置 `platformBaseUrl=http://127.0.0.1:18080`、`devAdminUser=admin`、`devAdminRole=ADMIN`；宿主 Chromium headless 经 CDP 驱动真实点击。
 - 脚本：`deploy/scripts/verify-benchmark-runs-browser.mjs`（退出码 **0**，`BROWSER_E2E_ALL_PASSED`；完整日志 [verification-assets/evidence/browser-e2e.log](./verification-assets/evidence/browser-e2e.log)）。
 
 | 浏览器步骤 | 实测结果 |

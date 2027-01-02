@@ -1,11 +1,11 @@
 # 008 前端与插件接入验证报告（R16 / US6）
 
-日期：2026-12-24　执行者：lead　模块：`packages/dsh-plugin`
+日期：2026-12-24　执行者：lead　模块：`packages/dsh-benchmark`
 
 ## 1. 自动化测试命令与结果
 
 ```
-cd packages/dsh-plugin
+cd packages/dsh-benchmark
 npm run build     # exit 0
 npm run check     # exit 0
 node --test tests/plugin.test.mjs   # exit 0

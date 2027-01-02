@@ -97,8 +97,8 @@ docker compose -p paper-agent-bench logs --tail=80 rsi-runner
 
 ```bash
 mvn -s /home/shenan/.local/tools/mvn-settings-mirror.xml -f services/benchmark-platform/pom.xml verify
-npm --prefix packages/dsh-plugin run check
-npm --prefix packages/dsh-plugin test
+npm --prefix packages/dsh-benchmark run check
+npm --prefix packages/dsh-benchmark test
 node workers/rsi/validate.mjs
 node --test workers/rsi/tests/*.test.mjs
 ```
