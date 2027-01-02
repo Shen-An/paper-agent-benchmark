@@ -1,6 +1,71 @@
-# paper-agent 内置 Web 插件 bundle 补丁。
+# paper-agent 内置 Web 插件 bundle 补丁：把聚合包内的第三方插件注册进 web 名单。
 # 各插件包由本包 dependencies 声明（bundle 层按声明绑定插件包目录），
 # 聚合包随补丁版 DSH 安装本体分发，插件管理器不可卸载。
 - insert:
     - id: ui-skin-claude-style
       name: 'dsh-claude-style'
+    - id: better-sidebar
+      name: dsh-better-sidebar
+      disabled: !!js "[...ctx.loader.entries()].some((e) => e.options.name === 'dsh-better-sidebar' && e.options.id !== 'better-sidebar' && !e.disabled)"
+    - id: dsh-ops
+      name: dsh-ops
+      config:
+        # Four bundle switches that gate the same-named preset switch; then each
+        # preset. All default on. The default preset has no key: it is a one-shot
+        # action on the row's detail page, never an automatic write.
+        global:
+          bash: true
+          hidePwsh: true
+          hideOfficialTools: true
+          dynamicTools: true
+        # Spill retention keeps its code defaults (30 days, 256 MiB, sweep on);
+        # the merged configuration supplies them, so a section names only a
+        # deliberate deviation.
+        minimal:
+          enabled: true
+        standard:
+          enabled: true
+          residentTools: true
+        ptc:
+          enabled: true
+          residentTools: true
+        # OPS PTC publishes only the JSON directory first and keeps the external
+        # batching guidance on. Other modes keep the key absent (default false).
+        ops-ptc:
+          enabled: true
+          residentTools: true
+          batchingGuidance: true
+        cordis:
+          enabled: true
+          residentTools: true
+        discovery:
+          enabled: true
+        # Inert until template is set; off by default so an install that never
+        # opted in gets no listener at all.
+        download-guard:
+          enabled: false
+          downloadGuard:
+            template: ""
+        # Result-cache retention. The aggregate budgets stay 0 (report only): the default sweep
+        # only reclaims roots whose cache data is already gone. maxAgeMs is the idle grace that
+        # protects another live host sharing the temp directory.
+        resultCache:
+          enabled: true
+          maxRoots: 0
+          maxTotalBytes: 0
+          maxAgeMs: 3600000
+          sweepEnabled: true
+        panel:
+          enabled: false
+        tui:
+          enabled: false
+        # Read-only disk ownership reporting. The retention block is a validated
+        # contract only: this release evicts nothing.
+        disk:
+          status:
+            includeRepository: false
+            maxEntries: 5000
+          retention:
+            enabled: false
+            maxAgeDays: 0
+            maxBytes: 0

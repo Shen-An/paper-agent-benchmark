@@ -4,3 +4,9 @@
 [submodule "vendor/dsh-claude-style"]
 	path = vendor/dsh-claude-style
 	url = https://github.com/Nwflower/dsh-claude-style.git
+[submodule "vendor/dsh-better-sidebar"]
+	path = vendor/dsh-better-sidebar
+	url = https://github.com/omdsh-dev/DSH-better-sidebar.git
+[submodule "vendor/dsh-ops"]
+	path = vendor/dsh-ops
+	url = https://github.com/T-Auto/dsh-ops.git

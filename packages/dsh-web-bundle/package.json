@@ -1,6 +1,6 @@
 {
   "name": "paper-agent-web-bundle",
-  "description": "paper-agent built-in DSH Web plugin bundle: aggregates third-party web plugins (currently dsh-claude-style). The patched DSH installation declares this bundle, so the plugin manager lists it as shipped and cannot remove the wrapped plugins.",
+  "description": "paper-agent built-in DSH Web plugin bundle: aggregates third-party web plugins (dsh-claude-style, dsh-better-sidebar, dsh-ops). The patched DSH installation declares this bundle, so the plugin manager lists it as shipped and cannot remove the wrapped plugins.",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,9 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
-    "dsh-claude-style": "link:../dsh-claude-style"
+    "dsh-better-sidebar": "link:../dsh-better-sidebar",
+    "dsh-claude-style": "link:../dsh-claude-style",
+    "dsh-ops": "link:../dsh-ops"
   },
   "dsh": {
     "bundle": {

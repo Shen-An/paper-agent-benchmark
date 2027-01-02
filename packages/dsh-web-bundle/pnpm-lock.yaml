@@ -8,6 +8,12 @@ importers:
 
   .:
     dependencies:
+      dsh-better-sidebar:
+        specifier: link:../dsh-better-sidebar
+        version: link:../dsh-better-sidebar
       dsh-claude-style:
         specifier: link:../dsh-claude-style
         version: link:../dsh-claude-style
+      dsh-ops:
+        specifier: link:../dsh-ops
+        version: link:../dsh-ops

@@ -7,8 +7,8 @@
 新克隆可使用 `git clone --recurse-submodules`。已有工作区和 CI 在检出项目提交后，从仓库根目录运行下列命令。
 
 ```bash
-git submodule update --init --recursive -- vendor/dsh vendor/dsh-claude-style
-git submodule status -- vendor/dsh vendor/dsh-claude-style
+git submodule update --init --recursive -- vendor/dsh vendor/dsh-claude-style vendor/dsh-better-sidebar vendor/dsh-ops
+git submodule status -- vendor/dsh vendor/dsh-claude-style vendor/dsh-better-sidebar vendor/dsh-ops
 ```
 
 若旧工作区迁移后因 `vendor/dsh/` 残留本地文件而提示目录非空，先把该目录移到仓库外的备份位置，再初始化子模块。
@@ -36,11 +36,31 @@ git fetch --no-tags --no-write-fetch-head https://github.com/deepseek-ai/deepsee
 git log -1 --oneline dsh-mirror
 ```
 
-## Claude Style 皮肤插件
+## 内置 Web 插件 bundle
 
-`vendor/dsh-claude-style/` 是指向第三方 DSH Web 皮肤上游仓库的 Git 子模块，和 `vendor/dsh/` 同样管理，当前固定到 `v0.25.0`（MIT，要求 DSH `>=0.4.0-rc.2`），来源、tag 和完整提交号记录在 [dsh-claude-style.lock.json](dsh-claude-style.lock.json)。上游源码自带预构建的 `lib/`，挂载无需额外构建。
+`packages/dsh-web-bundle/`（包名 `paper-agent-web-bundle`）聚合三个第三方 DSH Web 插件，每个插件以 Git 子模块固定在官方 tag，来源和提交记录在各自 lock 文件：
 
-皮肤由 `packages/dsh-web-bundle/`（`paper-agent-web-bundle`）聚合：bundle 的 `dependencies` 声明皮肤包（`link:../dsh-claude-style`，指向子模块工作区），并自带 Cordis 补丁注册 `ui-skin-claude-style` 行。补丁分支让 DSH 安装本体把该 bundle 声明为 `apps/cli` 依赖，因此插件管理器将其列为安装内置（不可卸载），被聚合的皮肤包不出现在可卸载列表中。新克隆后在仓库根执行 `pnpm --dir packages/dsh-web-bundle install` 建立 bundle 的本地依赖链接（`node_modules/` 已忽略）。
+| 子模块 | 版本 / tag | lock 文件 | 注册行 |
+| --- | --- | --- | --- |
+| `vendor/dsh-claude-style/` | `0.25.0` / `v0.25.0` | [dsh-claude-style.lock.json](dsh-claude-style.lock.json) | `ui-skin-claude-style` |
+| `vendor/dsh-better-sidebar/` | `0.37.0` / `v0.37.0` | [dsh-better-sidebar.lock.json](dsh-better-sidebar.lock.json) | `better-sidebar` |
+| `vendor/dsh-ops/` | `0.5.13` / `v0.5.13` | [dsh-ops.lock.json](dsh-ops.lock.json) | `dsh-ops` |
+
+bundle 的 `dependencies` 用 `link:../<子模块>` 指向各子模块工作区，`cordis.patch.yml` 汇总三者的注册行（dsh-ops 的默认配置、better-sidebar 的防重复挂载守卫均按上游补丁原样保留）。`packages/dsh-claude-style`、`packages/dsh-better-sidebar`、`packages/dsh-ops` 是指向对应子模块的符号链接，与 `packages/dsh-plugin` 平齐。补丁分支让 DSH 安装本体把该 bundle 声明为 `apps/cli` 依赖，因此插件管理器将其列为安装内置（不可卸载），被聚合的插件包不出现在可卸载列表中。
+
+新克隆或升级子模块后，需要为每个子模块准备构建产物（`lib/` 与 `node_modules/` 均已忽略）：
+
+```bash
+# dsh-claude-style：上游自带预构建 lib/，无需构建
+# dsh-better-sidebar：安装依赖并构建
+pnpm --dir vendor/dsh-better-sidebar install
+pnpm --dir vendor/dsh-better-sidebar build
+# dsh-ops：安装依赖并构建；runtime/ 为平台 native worker，从 npm 发布包（dsh-ops@0.5.13）拷贝 lib/ 与 runtime/，或按上游 native 构建说明生成
+npm ci --ignore-scripts --prefix vendor/dsh-ops
+( cd vendor/dsh-ops && node scripts/build.mjs )
+# 建立聚合包链接
+pnpm --dir packages/dsh-web-bundle install
+```
 
 挂载入口与 `packages/dsh-plugin` 平齐，在仓库根目录对目标 profile 执行：
 
@@ -48,7 +68,7 @@ git log -1 --oneline dsh-mirror
 dsh plugin --profile web add "link:$(pwd)/packages/dsh-web-bundle"
 ```
 
-升级皮肤时，把子模块切到新的官方 tag 并更新锁定文件，再在 `packages/dsh-web-bundle/` 重新执行本地安装；聚合包与补丁分支无需变动。[插件主页](https://github.com/Nwflower/dsh-claude-style#readme)
+升级任一插件时，把对应子模块切到新的官方 tag 并更新其锁定文件，重新构建，再在 `packages/dsh-web-bundle/` 重新执行本地安装；聚合包与补丁分支无需变动。
 
 ### npm 安装的 DSH 运行时（无需编译）
 

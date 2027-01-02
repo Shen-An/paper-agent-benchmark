@@ -1,0 +1,11 @@
+{
+  "upstream": "https://github.com/omdsh-dev/DSH-better-sidebar.git",
+  "version": "0.37.0",
+  "tag": "v0.37.0",
+  "commit": "ede7f7dc2fe9ea822af932f53b7f925e0de3c03d",
+  "license": "MIT",
+  "engines": {
+    "dsh": ">=0.4.0-rc.1 <0.5.0",
+    "node": "^24.22.3 || >=26.13.1"
+  }
+}
