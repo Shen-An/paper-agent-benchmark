@@ -16,12 +16,12 @@ MODEL_STUB = 'http://127.0.0.1:18099'
 NODE = '/home/shenan/.nvm/versions/node/v24.22.1/bin/node'
 ADMIN_H = {'X-Paper-Agent-User': 'admin', 'X-Paper-Agent-Role': 'ADMIN', 'Content-Type': 'application/json'}
 def _default_corpus_rev():
-    """默认跟随 wiki/sources.json 的语料修订（服务器快照目录需同名存在）；可用 E2E_CORPUS_REV 覆盖。"""
+    """默认跟随 vendor/transferattack-wiki.lock.json 的语料修订（服务器快照目录需同名存在）；可用 E2E_CORPUS_REV 覆盖。"""
     try:
-        sources = json.loads((REPO / "wiki/sources.json").read_text(encoding="utf-8"))
-        return sources[0]["gitSha"]
+        lock = json.loads((REPO / "vendor/transferattack-wiki.lock.json").read_text(encoding="utf-8"))
+        return lock["commit"]
     except Exception:
-        return "706a2d470bbd97b020012b603d1b82994de0d2ca"
+        return "d34620c9b4553320dbc8cdff7209536d16b19d33"
 
 
 CORPUS_REV = os.environ.get("E2E_CORPUS_REV") or _default_corpus_rev()

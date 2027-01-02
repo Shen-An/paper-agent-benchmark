@@ -2,9 +2,9 @@
 
 The paper Agent's input is a single bound corpus ID, revision, and OKF content
 root from the workspace. In this repository's development workspace, look up
-the entry in `wiki/sources.json`. The current corpus starts at
-`wiki/transferattack-wiki/wiki/index.md`. The repository bootstrap
-(`node wiki/bootstrap.mjs`) checks the revision and root files. At runtime,
+the entry in `vendor/transferattack-wiki.lock.json`. The current corpus starts at
+`vendor/transferattack-wiki/wiki/index.md`. The repository verifier
+(`node vendor/verify-transferattack-wiki.mjs`) checks the revision and root files. At runtime,
 use the workspace's binding. Every source bundle, reviewer dossier, and final
 report records the actual corpus ID and revision used.
 

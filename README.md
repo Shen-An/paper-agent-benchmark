@@ -8,7 +8,7 @@ Paper Agent Benchmark 是一个 **给 Agent 出题、找出缺陷、自动提出
 
 假设用户问「论文表 2 的两组结果能直接比较吗？请给出实验条件和出处。」Agent 引用了正确的表号，却用了另一组实验的条件。用户可以点踩，并选择共享这段回答和相关证据。
 
-1. **从知识库出题。** 管理员审核反馈，核对论文原文，把这次失败整理成一道可复跑的题。题目记录问题、参考要点、引用位置和通过条件。首个题库来源是 TransferAttack Wiki 的固定修订。其他题也可以要求 Agent 交付阅读卡或文献对照表，再按产物要求判分。[本机知识库](wiki/README.md)
+1. **从知识库出题。** 管理员审核反馈，核对论文原文，把这次失败整理成一道可复跑的题。题目记录问题、参考要点、引用位置和通过条件。首个题库来源是 TransferAttack Wiki 的固定修订。其他题也可以要求 Agent 交付阅读卡或文献对照表，再按产物要求判分。[本机知识库](vendor/README.md)
 2. **让当前版本做题。** Benchmark 用固定的语料、题目和评分规则运行 Agent，记录答案、引用、任务结果和可核查的执行证据。逐题报告会指出哪项没达标，例如表号对了，实验条件却对不上。环境故障单独记录。
 3. **根据失败改 Prompt 或 Skill。** RSI（Recursive Self-Improvement，递归自我改进）以 ARSI 的 WikiSkill 为第一个落地方法；平台按「底座方法无关 + 策略可插拔」构造，后续可扩展 Harness²、GEPA 及第三方方法。优化 Agent 在候选版本里调整论文 Agent 的行为 Prompt 或 Skill，例如在 Prompt 里要求交代缺失证据，或在引用核对 Skill 里加入“先匹配实验条件，再引用表格”。这可以调整已有工具怎么用。工具代码由团队评审和发布。[首期优化范围](openspec/changes/paper-agent-benchmark-platform/design.md#首期优化范围)
 4. **拿固定验证集挑版本。** 每轮让当前版本和候选在同一组验证题上比较。达到改进条件的候选成为下一轮起点。持平、退化或结果不可比时，沿用当前版本。
@@ -187,12 +187,12 @@ GitHub 不能内嵌交互 HTML，所以上面是静态预览、点击进入 HTML
 
 ## 项目文档
 
-从源码构建 DSH 前，在项目根目录运行 `git submodule update --init --recursive -- vendor/dsh`，检出项目固定的官方版本。
+从源码构建 DSH 或准备本机知识库前，在项目根目录运行 `git submodule update --init --recursive -- vendor/dsh vendor/transferattack-wiki`，检出项目固定的官方版本与语料修订。
 
 - [需求与验收目标](openspec/changes/paper-agent-benchmark-platform/proposal.md)
 - [详细设计](openspec/changes/paper-agent-benchmark-platform/design.md)
 - [本机与云端 API、开发端口](openspec/changes/paper-agent-benchmark-platform/development/agent-access/api.md)
-- [本机知识库与语料版本](wiki/README.md)
+- [知识库子模块与语料版本](vendor/README.md#知识库子模块)
 - [骨架启动与 ARSI 验证](workers/rsi/README.md)
 - [03 RSI 策略可插拔详细设计](docs/design/03-rsi-strategy-pluggable-detailed-design.md)
 - [DSH 子模块初始化、升级与镜像维护](vendor/README.md)

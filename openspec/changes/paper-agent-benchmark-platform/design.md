@@ -181,7 +181,7 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 
 ### 语料修订与检索
 
-- **开发语料。** 从项目根目录运行 `node wiki/bootstrap.mjs`，按 `wiki/sources.json` 检出 TransferAttack Wiki。上游仓库的 `wiki/` 是 OKF 语料根，本机入口为 `wiki/transferattack-wiki/wiki/index.md`。平台按语料来源及 Git 提交生成坐标一致的只读快照，供客户端和评测执行器读取。[本机知识库](../../../wiki/README.md)
+- **开发语料。** 从项目根目录运行 `git submodule update --init -- vendor/transferattack-wiki` 并运行 `node vendor/verify-transferattack-wiki.mjs`，按 `vendor/transferattack-wiki.lock.json` 核验 TransferAttack Wiki。上游仓库的 `wiki/` 是 OKF 语料根，本机入口为 `vendor/transferattack-wiki/wiki/index.md`。平台按语料来源及 Git 提交生成坐标一致的只读快照，供客户端和评测执行器读取。[子模块与知识库维护](../../../vendor/README.md)
 - **来源与绑定。** 首期从 OKF/Git 导入适配器开始。同格式的新知识库通过配置登记，其他格式通过增加导入适配器接入。适配器交付稳定文档标识、版本与引用定位。Agent 可绑定多个允许访问的知识库。单次会话和独立任务固定一个绑定库及其修订，已开立会话沿用原修订。停用绑定时拒绝该库的新会话及任务，已保存历史仍可查询。
 - **导入和检索。** 维护台指定允许来源和 Git SHA，从 `wiki/` 的 OKF 索引解析论文、速览、章节及可用图表位置，校验相对路径、内容摘要和可归档权限。先在暂存区生成快照与索引，校验成功后事务切换生效版本。已授权客户端下载并校验冻结快照后建立本机只读检索缓存，已缓存修订缺失时提示下载。首期用论文标识、标题、主题与章名检索，再按 `digest.md` 和相关章节取证。源内容使用版本化对象引用，MySQL 保存结构化索引。基线先验证这种检索覆盖代表性问题，再根据语料规模和命中情况评估全文或向量索引。引用保存仓库、提交、文件路径及可用的章节、页码或图表定位。[知识库结构](https://github.com/vjp2964ztn-cyber/transferattack-wiki/blob/706a2d470bbd97b020012b603d1b82994de0d2ca/ARCHITECTURE.md)
 
@@ -220,7 +220,7 @@ DSH React 插件通过已认证的本机 Host 桥接（`ctx.connection.rpc`）�
 
 **方法定位**：WikiSkill 是**首期第一个落地的方法**，不是平台唯一支持的策略。ARSI 把「方法」作为 Recipe 里的 Policy 选择，内置 Harness²、WikiSkill、GEPA 三种针对 Agent 的策略；本平台按「底座方法无关 + 策略可插拔」构造——三集准入、证据隔离、候选 Bundle 进沙箱、评测执行、通用守卫、状态机与报告属于所有方法共用的底座，Policy 与插件绑定是可替换的策略层。后续扩展 Harness²、GEPA 或第三方方法时，主要新增 Recipe/Policy 与必要插件，不改底座。三种策略对照、WikiSkill 首期具体设计与扩展步骤见 [03 RSI 策略可插拔详细设计](../../../docs/design/03-rsi-strategy-pluggable-detailed-design.md)；阶段 3 的可验收 Spec Kit 规格为 [009（R04 三集与证据隔离）](../../../specs/009-rsi-splits-evidence-isolation/spec.md)、[010（R05 候选评测接入）](../../../specs/010-rsi-candidate-evaluation/spec.md)、[011（R06 多轮 RSI 与独立测试）](../../../specs/011-rsi-multiround-independent-test/spec.md)（当前状态均为「待实现」，验收后按拆分记录更新）。
 
-首期选用 TransferAttack Wiki 的固定 OKF 修订作为论文证据源。Benchmark 评测清单记录语料修订，WikiSkill Memory 从获准的训练证据提炼经验，保存在实验目录。[语料与实验目录](../../../wiki/README.md#与-arsi-wikiskill-的关系)
+首期选用 TransferAttack Wiki 的固定 OKF 修订作为论文证据源。Benchmark 评测清单记录语料修订，WikiSkill Memory 从获准的训练证据提炼经验，保存在实验目录。[语料与实验目录](../../../../../../vendor/README.md#与-arsi-wikiskill-的关系)
 
 #### 首期优化范围
 

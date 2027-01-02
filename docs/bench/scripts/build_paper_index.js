@@ -17,21 +17,21 @@ function opt(name, fallback) {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 }
 
-const corpus = path.resolve(opt('--corpus', path.join(here, '../../../wiki/transferattack-wiki/wiki')));
+const corpus = path.resolve(opt('--corpus', path.join(here, '../../../vendor/transferattack-wiki/wiki')));
 const yearsFile = path.resolve(opt('--years', path.join(here, '../paper-years.yaml')));
 const outFile = path.resolve(opt('--out', path.join(here, '../paper-index.yaml')));
 
-// 语料修订：默认读仓库 wiki/sources.json 的 gitSha，可用 --revision 覆盖
+// 语料修订：默认读仓库 vendor/transferattack-wiki.lock.json 的 commit，可用 --revision 覆盖
 function defaultRevision() {
   try {
     const repoRoot = path.resolve(here, '../../..');
-    const src = JSON.parse(fs.readFileSync(path.join(repoRoot, 'wiki/sources.json'), 'utf8'));
-    return src[0] && src[0].gitSha ? src[0].gitSha : '';
+    const lock = JSON.parse(fs.readFileSync(path.join(repoRoot, 'vendor/transferattack-wiki.lock.json'), 'utf8'));
+    return lock && lock.commit ? lock.commit : '';
   } catch { return ''; }
 }
 const revision = opt('--revision', defaultRevision());
 if (!revision) {
-  console.error('无法确定 corpus revision：请传 --revision <sha> 或先更新 wiki/sources.json');
+  console.error('无法确定 corpus revision：请传 --revision <sha> 或先更新 vendor/transferattack-wiki.lock.json');
   process.exit(2);
 }
 

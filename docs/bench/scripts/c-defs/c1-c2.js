@@ -1,6 +1,6 @@
 // C 集题目定义（part 1）：C1 定位核验 15 题 + C2 数值核验 15 题。
 // 所有断言锚定 28 篇 digest（语料修订 fa008af2），由 build_c_cases.js 组装成 JSONL。
-// 路径约定：retrievalAnchors.paths 相对语料根（wiki/transferattack-wiki），与设计文档 §3.1 样例一致。
+// 路径约定：retrievalAnchors.paths 相对语料根（vendor/transferattack-wiki），与设计文档 §3.1 样例一致。
 const D = (dir, slug) => `wiki/adversarial-examples/${dir}/papers/${slug}/digest.md`;
 
 const MI = D('gradient-based', 'boosting-adversarial-attacks-with-momentum');

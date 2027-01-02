@@ -1003,7 +1003,7 @@ AgentIdeaBench（arXiv 2609.07611，HKUST-KnowComp，2026-09）的观察是：�
 node scripts/check_c_cases.js cases/C.jsonl --corpus <28 篇语料检出目录>
 ```
 
-语料修订已对齐：`wiki/sources.json` 的 `gitSha` 已升到 `fa008af2`（28 篇），与 `paper-index.yaml`、全部用例的 `corpus.revision`、快照 manifest 一致；`scripts/check_corpus_revision.js` 负责这项一致性检查。平台部署脚本（`deploy/scripts/*.py`）的 `CORPUS_REV` 已改为默认读 `wiki/sources.json`（可用 `E2E_CORPUS_REV` 覆盖）；服务器侧只需放入 28 篇快照目录，见 §10 第 11 条。
+语料修订已对齐：`vendor/transferattack-wiki.lock.json` 的 `commit` 已升到 `fa008af2`（28 篇），与 `paper-index.yaml`、全部用例的 `corpus.revision`、快照 manifest 一致；`scripts/check_corpus_revision.js` 负责这项一致性检查。平台部署脚本（`deploy/scripts/*.py`）的 `CORPUS_REV` 已改为默认读 `vendor/transferattack-wiki.lock.json`（可用 `E2E_CORPUS_REV` 覆盖）；服务器侧只需放入 28 篇快照目录，见 §10 第 11 条。
 
 **C 集 active 轨已补齐**（v6 扩到 91 题，当前语料修订 `d34620c9`；首期 60 题绑定 `fa008af2`）：由 `scripts/build_c_active.js` 从 static 轨派生，输出 [cases/C-active.jsonl](cases/C-active.jsonl) 与 [manifests/C-active.yaml](manifests/C-active.yaml)。同题不同给定条件：题面只给主题论文标题与主题词，不给锚点文件路径，要求先用 MCP 内存检索工具定位；caseId 加 `-A` 后缀（`C-0001-A`），并保留 `staticTrackCaseId` 回指。C5 不预给标题——3 条参考文献里本就有一条伪造，预给真实条目标题会直接暴露答案，因此只给 arXiv 编号主题词。active 轨主题词经 `filterTopicKeywords` 过滤：剔除与 gate 定位符重合的词、题面未出现的数字（含正确答案值与章节号）、判定性措辞（未报告/待核/没有/不对等）以及答案才有的限定条件，不足 2 个时用实体名 + 中性节名（设定/结果）兜底——原先 11 题的主题词直接含 gate 定位符（如 C-0001-A 的主题词含 §4.2，问的正是「是否出自 §4.2」）。两轨分别用 `node scripts/check_c_cases.js cases/C.jsonl --corpus <语料>` 与 `... cases/C-active.jsonl ...` 自检，均 91 题全通过。
 
@@ -1038,7 +1038,7 @@ node scripts/run_gates.js --cases cases/C.jsonl --corpus <目录> --answers answ
 **扩库后的发布流程**（顺序执行）：
 
 ```bash
-# 1. 语料侧：升级语料修订（wiki/sources.json）、重建 paper-index / 用例 / 快照
+# 1. 语料侧：升级语料修订（vendor/transferattack-wiki.lock.json）、重建 paper-index / 用例 / 快照
 # 2. 全量回归（此时数据已变、旧版本摘要未更新，用 --allow-dirty-version 跳过摘要校验）
 node scripts/release_bench.js --corpus <语料目录> --allow-dirty-version
 # 3. 发新版本：内部再跑一遍回归，写 versions/bench-v(N+1).yaml 并切换 current.yaml（旧版本文件不动）
@@ -1091,7 +1091,7 @@ node scripts/bench_runner_bridge.js --cases cases/C.jsonl --corpus <语料目录
 8. ~~参考要点 `expectedPoints` 的人工成本~~ **已缓解**：W 集 40 题的 `expectedPoints` 已由脚本从 `human/zh-CN` 自动提炼，数值溯源 144/144 通过；剩余只是人工抽检要点是否提炼得准。
 9. **gate 实现的归属**：gate 执行器在 bench 侧独立实现，不 import 任何 skill 的代码。若后续需要跟知识库的校验器对齐，只对齐"事实来源"（同一份冻结语料、同一个论文索引），不对齐"规则实现"。
 10. ~~时间衰减系数要校准~~ **已用合成产物标定**：T1（cutoff 2019）仅命中 2025 机制（Δ=6，hitRate=1）得 `0.1353`，仅命中 2021 主目标 1/3 得 `0.3333`，两者都命中取 max；`check_it_cases.js` 校验衰减参数与 `w(2)=1 / w(6)=0.1353 / w(8)=0.05`。真实模型跑出结果后可再按需调 λ（调参只改 reward 配置，出 v3）。
-11. ~~语料修订要对齐~~ **已对齐**：`wiki/sources.json` 的 `gitSha` 已从 `706a2d47` 升到 `fa008af2`（28 篇），v5 又升到 `d34620c9`（55 篇），与 `paper-index.yaml`、全部用例 `corpus.revision`、快照 manifest 一致，由 `scripts/check_corpus_revision.js` 守护；`deploy/scripts/*.py` 的 `CORPUS_REV` 已改为默认读 `wiki/sources.json`（可用 `E2E_CORPUS_REV` 覆盖），不再硬编码旧修订。**剩余（部署侧）**：服务器 `/home/shenan/paper-agent-corpora/` 下需放入 `d34620c9.../wiki/` 快照目录，否则平台验证脚本找不到快照。
+11. ~~语料修订要对齐~~ **已对齐**：`vendor/transferattack-wiki.lock.json` 的 `commit` 已从 `706a2d47` 升到 `fa008af2`（28 篇），v5 又升到 `d34620c9`（55 篇），与 `paper-index.yaml`、全部用例 `corpus.revision`、快照 manifest 一致，由 `scripts/check_corpus_revision.js` 守护；`deploy/scripts/*.py` 的 `CORPUS_REV` 已改为默认读 `vendor/transferattack-wiki.lock.json`（可用 `E2E_CORPUS_REV` 覆盖），不再硬编码旧修订。**剩余（部署侧）**：服务器 `/home/shenan/paper-agent-corpora/` 下需放入 `d34620c9.../wiki/` 快照目录，否则平台验证脚本找不到快照。
 12. **平台侧 runner 接入**：已按方案 A 落地外挂桥接器 `scripts/bench_runner_bridge.js`（§9.2）：平台把产物写成 `answers.jsonl`，调桥接器得到逐例 `PASSED/FAILED/NOT_RUN/INFRA_ERROR`、gate 明细、`manualReview` 标记与 I-T 奖励。**剩余（平台 Java 侧）**：Worker 调用桥接脚本并把结果写回 `case_results`；平台 `BenchmarkCase` 无需新增 gate 字段。
 13. ~~Judge 模型与调用代码缺位~~ **已取消**：`judge.yaml` / `rubrics.yaml` / `scripts/run_judge.js` 已删除，判分链路统一为 `scripts/run_gates.js` 纯规则（v2）。
 14. ~~W 集评分标准与冻结语料不同源~~ **口径已定**：`expectedPoints` 明确定位为「题库侧提示」，只作二级指标「要点覆盖率」的参照、不进 gate；判分以冻结语料页面事实为准、不要求逐字一致；`check_w_cases.js` 校验「`expectedPoints` 中的小数/百分数/分数必须能在该论文语料页面找到」（当前 144/144 条通过），manifest 写入 `expectedPointsPolicy`。

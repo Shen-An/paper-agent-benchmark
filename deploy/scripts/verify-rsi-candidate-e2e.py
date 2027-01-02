@@ -20,12 +20,12 @@ os.environ["PATH"] = "/snap/bin:" + os.environ.get("PATH", "")
 REPO = pathlib.Path(__file__).resolve().parents[2]
 BASE = os.environ.get("PAPER_AGENT_PLATFORM_BASE_URL", "http://127.0.0.1:18080").rstrip("/")
 def _default_corpus_rev():
-    """默认跟随 wiki/sources.json 的语料修订（服务器快照目录需同名存在）；可用 E2E_CORPUS_REV 覆盖。"""
+    """默认跟随 vendor/transferattack-wiki.lock.json 的语料修订（服务器快照目录需同名存在）；可用 E2E_CORPUS_REV 覆盖。"""
     try:
-        sources = json.loads((REPO / "wiki/sources.json").read_text(encoding="utf-8"))
-        return sources[0]["gitSha"]
+        lock = json.loads((REPO / "vendor/transferattack-wiki.lock.json").read_text(encoding="utf-8"))
+        return lock["commit"]
     except Exception:
-        return "706a2d470bbd97b020012b603d1b82994de0d2ca"
+        return "d34620c9b4553320dbc8cdff7209536d16b19d33"
 
 
 CORPUS_REV = os.environ.get("E2E_CORPUS_REV") or _default_corpus_rev()

@@ -149,11 +149,12 @@ paper-agent-benchmark/
 │   └── rsi/                                    ARSI 对接、迭代与候选包管理
 ├── vendor/
 │   ├── dsh/                                    固定到选定官方提交的 Git 子模块
-│   └── dsh.lock.json                           上游来源、tag 和固定提交
-├── wiki/
-│   ├── sources.json                            本机知识库来源和固定 Git 修订
-│   ├── bootstrap.mjs                           检出并核验本机语料
-│   └── transferattack-wiki/wiki/                本机 OKF 语料根
+│   ├── dsh.lock.json                           上游来源、tag 和固定提交
+│   ├── transferattack-wiki/                    TransferAttack Wiki 知识库子模块
+│   ├── transferattack-wiki.lock.json           知识库来源、固定提交与 OKF 语料根
+│   └── verify-transferattack-wiki.mjs          核验知识库子模块与语料入口
+├── packages/
+│   └── transferattack-wiki -> ../vendor/transferattack-wiki   知识库项目入口
 ├── contracts/
 │   ├── platform-api/                           客户端使用的云端 OpenAPI
 │   └── local-client-api/                       UI 和本机 Host 的契约
@@ -168,7 +169,7 @@ paper-agent-benchmark/
 - **单体平台模块。** `platform-app` 是云端业务 API 的部署入口。HTTP 模块处理请求和鉴权，业务模块管理 Agent 登记、发布及评测记录，存储适配模块连接 MySQL、Redis 和对象存储。
 - **离线执行。** `benchmark-worker` 作为后台执行进程，领取平台授权的冻结清单，直接启动、跟踪或终止 Docker 沙箱并回写结果。ARSI 执行器以同一契约提交候选评测。论文 Agent 发布版本由 AgentBundle 和评测镜像组成。[执行契约](development/agent-access/api.md#评测执行器与-docker-沙箱契约)
 - **DSH 依赖。** `vendor/dsh/` 子模块提供调试和构建所用的固定源码，`dsh-mirror` 跟踪官方历史。客户端和云端各自验证所选 DSH 制品的版本、构建来源及兼容性。[子模块维护](../../../vendor/README.md)
-- **知识库目录。** `wiki/sources.json` 记录首个语料的来源、固定修订和本机位置。开发检出的 OKF 根为 `wiki/transferattack-wiki/wiki/`。评测执行器使用平台发布的对应只读快照，WikiSkill Memory 保存在实验目录。[本机知识库](../../../wiki/README.md)
+- **知识库目录。** `vendor/transferattack-wiki.lock.json` 记录首个语料的来源、固定修订、OKF 语料根和检出路径。开发检出的 OKF 根为 `vendor/transferattack-wiki/wiki/`。评测执行器使用平台发布的对应只读快照，WikiSkill Memory 保存在实验目录。[子模块与知识库维护](../../../vendor/README.md)
 - Compose 先启动平台及其存储，后台执行器就绪后再领取评测。平台 MySQL 脚本集中在 `db/schema/`。客户端管理本机 SQLite、工作空间和会话，云端管理评测卷、发布制品、固定语料及用户逐项确认的反馈证据对象。
 - 契约测试以论文 Agent 核对制品兼容性、冻结清单、提交幂等、进度、取消、引用和产物。后续 Agent 在 `services/agents/<agent-key>/` 提供发布资源和评测镜像。
 

@@ -7,8 +7,6 @@
 
 # Local tool state
 /.specify/extensions/.cache/
-/wiki/transferattack-wiki/
-/wiki/.checkout-*/
 /workers/rsi/.upstream/
 /workers/rsi/.work/
 node_modules/

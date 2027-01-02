@@ -2,7 +2,7 @@
 
 本目录包含 81 项论文 Agent Skill，其中 77 项由 ARIS 适配，另有 4 项项目自己的 Skill。Bundle 准备入口将 `AGENTS.md` 和 `.dsh/skills/` 复制到 `plugins/paper-instructions/`。论文 Bundle 通过 DSH 原生 Skill 目录注册名称和描述，正文在调用时加载。共用的 Wiki 取证规则由 `AGENTS.md` 提供。[Bundle 验证入口](../../../workers/rsi/README.md#准备和验证-arsi)
 
-开发环境根据 `wiki/sources.json` 绑定 TransferAttack Wiki 的固定修订，OKF 根入口是 `wiki/transferattack-wiki/wiki/index.md`。运行时沿用工作空间提供的语料和修订。Skill 从论文索引和 `digest.md` 定位，再通过章节、归档 PDF 或图表核对证据。Idea、实验、稿件与评审都留在工作空间，并保留指向原文或运行记录的位置。[本机 Wiki](../../../wiki/README.md)
+开发环境根据 `vendor/transferattack-wiki.lock.json` 绑定 TransferAttack Wiki 的固定修订，OKF 根入口是 `vendor/transferattack-wiki/wiki/index.md`。运行时沿用工作空间提供的语料和修订。Skill 从论文索引和 `digest.md` 定位，再通过章节、归档 PDF 或图表核对证据。Idea、实验、稿件与评审都留在工作空间，并保留指向原文或运行记录的位置。[子模块与知识库维护](../../../vendor/README.md)
 
 | 任务 | Skill |
 | --- | --- |

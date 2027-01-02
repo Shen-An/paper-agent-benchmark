@@ -20,7 +20,7 @@ const opt = (name, def) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : def;
 };
-const corpusArg = opt('corpus', process.env.BENCH_CORPUS || path.resolve(benchRoot, '../../../_corpus55'));
+const corpusArg = opt('corpus', process.env.BENCH_CORPUS || path.resolve(benchRoot, '../../../vendor/transferattack-wiki'));
 const corpus = path.resolve(corpusArg);
 const allowDirty = argv.includes('--allow-dirty-version');
 

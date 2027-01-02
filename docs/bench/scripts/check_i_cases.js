@@ -15,7 +15,7 @@ const ci = args.indexOf('--corpus');
 const corpusRoot = path.resolve(
   ci >= 0 && args[ci + 1]
     ? args[ci + 1]
-    : process.env.BENCH_CORPUS || path.join(__dirname, '../../../_corpus28')
+    : process.env.BENCH_CORPUS || path.join(__dirname, '../../../vendor/transferattack-wiki')
 );
 const corpusBase = fs.existsSync(path.join(corpusRoot, 'wiki'))
   ? path.join(corpusRoot, 'wiki')

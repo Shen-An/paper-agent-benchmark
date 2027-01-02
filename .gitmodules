@@ -10,3 +10,6 @@
 [submodule "vendor/dsh-ops"]
 	path = vendor/dsh-ops
 	url = https://github.com/T-Auto/dsh-ops.git
+[submodule "vendor/transferattack-wiki"]
+	path = vendor/transferattack-wiki
+	url = https://github.com/vjp2964ztn-cyber/transferattack-wiki.git

@@ -16,7 +16,7 @@ const opt = (name, def) => {
 };
 const note = opt('note', '');
 const skipChecks = argv.includes('--skip-checks');
-const corpusArg = opt('corpus', process.env.BENCH_CORPUS || path.resolve(V.benchRoot, '../../../_corpus55'));
+const corpusArg = opt('corpus', process.env.BENCH_CORPUS || path.resolve(V.benchRoot, '../../../vendor/transferattack-wiki'));
 
 const indexRev = V.currentCorpusRevision();
 const corpusRev = opt('corpus-revision', indexRev);

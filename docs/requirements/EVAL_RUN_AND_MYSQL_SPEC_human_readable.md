@@ -385,7 +385,7 @@ flowchart LR
 | 完整登录、账号会话、CSRF、设备绑定与权限矩阵 | R08 | 沿用显式开启的 Host 注入开发身份头（默认关闭）+ 现有管理员拦截器；Worker 用独立内部接口和令牌 |
 | RSI 自动进化（训练/验证/测试集互斥、Proposer 候选、Memory、多轮 0 退化筛选、采用回退） | R04、R05、R06 | 普通运行只收 `REGRESSION` 评测集、拒收 RSI 候选 ID；沙箱与 Worker 设计成以后可复用同一执行链 |
 | 完整报告页、`GET .../report` 汇总统计报告、基线设定与管理（`benchmark-baselines`）、两版回归对照结论、模型矩阵、ECharts 趋势与对照图 | R17、R18、R24 | 本批只做「评测运行」页签和详情弹窗内的真数据、真进度、真五态计数、真证据查看与最小复核；不给用户画假的基线涨跌结论 |
-| 知识库在线导入与多库管理 API | R10 | 本批语料快照按固定修订预先准备在本机受控目录（如 `wiki/sources.json` 固定 gitSha 的只读副本），执行器按 `corpusRev` 安全解析并挂载 |
+| 知识库在线导入与多库管理 API | R10 | 本批语料快照按固定修订预先准备在本机受控目录（如 `vendor/transferattack-wiki.lock.json` 固定 commit 的只读副本），执行器按 `corpusRev` 安全解析并挂载 |
 | 本机文件任务、多账户本机隔离、Windows DSH Desktop 完整准入 | R11–R13、R20 | 本批验收在 Linux DSH Web（WSL）+ 云端沙箱上完成；论文 Agent Bundle 本身复用现有 `services/agents/paper-agent` |
 | 第 13 张业务表、跨设备工作区同步 | 数据库设计 / PRD | 一张新表都不建；不做任何工作区同步 |
 

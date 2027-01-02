@@ -8,7 +8,7 @@ ARSI 上游的 DSH WikiSkill、Harness² 和 GEPA 示例通过 `application.harn
 | `services/agents/paper-agent/` | 论文 Agent 的 `AGENTS.md`、`.dsh/skills/` 和 AgentBundle 模板。 |
 | `packages/dsh-benchmark/` | 阶段 1 DSH Cordis 外部插件包（原 `clients/dsh-plugin/` 迁移而来），提供 Benchmark 后台与论文 Agent 前台静态预览。 |
 | `profiles/web/cordis.patch.yml` | 阶段 1 项目级 DSH Web 覆盖配置，启动时通过 `--patch` 显式加载。 |
-| `wiki/transferattack-wiki/wiki/` | 本机 TransferAttack Wiki 语料根，版本由项目的 Wiki 来源清单固定。 |
+| `vendor/transferattack-wiki/wiki/` | 本机 TransferAttack Wiki 语料根，版本由项目的 Wiki 来源清单固定。 |
 | `workers/rsi/` | ARSI 固定版本、WikiSkill Recipe、Skill 修改范围和论文 Benchmark Evaluator 注册入口。 |
 
 ## 验证早期 Java 骨架
@@ -59,7 +59,7 @@ node workers/rsi/validate.mjs
 
 当前仓库的 `validate.mjs` 仍是早期骨架：它会调用上游已删除的 `agent-bundle-core`（`createBundleSdk()`）校验 Bundle，在当前锁定的 `791be8e7` 提交下运行会失败，同时现有 `extension/index.mjs` 的 Evaluator 也还是抛错桩。这是已知待改造项：按 R05 规格改用 `application.harness` 原生插件资源树校验、重写 `validate.mjs` 与 `evaluator.paper-benchmark`，不在骨架阶段提前宣称通过。
 
-本机论文语料可用 `node wiki/bootstrap.mjs` 准备。接入真实评测时，Benchmark 按冻结的语料修订提供已获准材料，WikiSkill 的 Memory 在实验目录保存训练经验。当前骨架的 `target.yaml` 仅开放 Bundle 的 Skill 目录。首期实现还需将论文 Agent 的行为 Prompt 接入 DSH、Target 和提议器。[本机知识库](../../wiki/README.md) · [首期优化范围](../../openspec/changes/paper-agent-benchmark-platform/design.md#首期优化范围)
+本机论文语料可用 `git submodule update --init -- vendor/transferattack-wiki` 与 `node vendor/verify-transferattack-wiki.mjs` 准备。接入真实评测时，Benchmark 按冻结的语料修订提供已获准材料，WikiSkill 的 Memory 在实验目录保存训练经验。当前骨架的 `target.yaml` 仅开放 Bundle 的 Skill 目录。首期实现还需将论文 Agent 的行为 Prompt 接入 DSH、Target 和提议器。[子模块与知识库维护](../../vendor/README.md) · [首期优化范围](../../openspec/changes/paper-agent-benchmark-platform/design.md#首期优化范围)
 
 后续集成由 Benchmark 执行器在受限 Docker 沙箱中用冻结的论文用例评估候选，再将逐例结果与证据映射为 ARSI `Measurement`。阶段 3 的 Spec Kit 规格已编写（当前状态「待实现」，尚未开始编码实施）：R04 见 [009](../../specs/009-rsi-splits-evidence-isolation/spec.md)（三集与证据隔离），R05 见 [010](../../specs/010-rsi-candidate-evaluation/spec.md)（候选评测接入与 Spike），R06 见 [011](../../specs/011-rsi-multiround-independent-test/spec.md)（多轮循环与独立测试）。[设计与任务](../../openspec/changes/paper-agent-benchmark-platform/tasks.md)
 
@@ -102,6 +102,6 @@ node workers/rsi/validate.mjs && node --test workers/rsi/test/*.test.mjs
 
 - 两个 Java 工程通过 Maven `verify`。启动打包后的 JAR，各自的 `/actuator/health` 返回 `UP`。
 - Linux DSH `0.4.0-rc.2` 在隔离 profile 安装预览包，认证后的 Web 响应包含该插件的启动记录。侧栏点击、页面渲染和 Windows 联调待实机验证。
-- 用 ARSI 锁文件固定修订的 AgentBundle SDK 校验论文 Bundle，并在 Linux DSH `0.4.0-rc.2` 隔离 profile 试装。DSH 逐项读取了 81 个 Skill 正文，也通过运行时文件系统读取了已安装的脚本、LaTeX 与海报模板、证明审计资料和评审连接器。共享指令随启动加载，Skill 正文在调用时加载。`node wiki/bootstrap.mjs` 核对了本机 OKF 固定修订。[论文 Skill 与执行依赖](../../services/agents/paper-agent/README.md#执行工具)
+- 用 ARSI 锁文件固定修订的 AgentBundle SDK 校验论文 Bundle，并在 Linux DSH `0.4.0-rc.2` 隔离 profile 试装。DSH 逐项读取了 81 个 Skill 正文，也通过运行时文件系统读取了已安装的脚本、LaTeX 与海报模板、证明审计资料和评审连接器。共享指令随启动加载，Skill 正文在调用时加载。`node vendor/verify-transferattack-wiki.mjs` 核对了本机 OKF 固定修订。[论文 Skill 与执行依赖](../../services/agents/paper-agent/README.md#执行工具)
 - `cx_verify.py --selftest` 通过 121 项引文比对检查。用合成资料验证了实验清单的种子展开与阶段依赖、评审停止判定、离线 HTML 渲染和 Overleaf 凭据保护。两个评审 MCP 连接器通过本机模拟 API 检查。
 - 静态检查核对了 WikiSkill 的 Evaluator 绑定及三组用例互斥。完整 ARSI Runtime 的 Recipe 加载，以及真实评审、联网引文核验、编译、Overleaf 和远程实验待联调。

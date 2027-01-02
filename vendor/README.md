@@ -7,8 +7,8 @@
 新克隆可使用 `git clone --recurse-submodules`。已有工作区和 CI 在检出项目提交后，从仓库根目录运行下列命令。
 
 ```bash
-git submodule update --init --recursive -- vendor/dsh vendor/dsh-claude-style vendor/dsh-better-sidebar vendor/dsh-ops
-git submodule status -- vendor/dsh vendor/dsh-claude-style vendor/dsh-better-sidebar vendor/dsh-ops
+git submodule update --init --recursive -- vendor/dsh vendor/dsh-claude-style vendor/dsh-better-sidebar vendor/dsh-ops vendor/transferattack-wiki
+git submodule status -- vendor/dsh vendor/dsh-claude-style vendor/dsh-better-sidebar vendor/dsh-ops vendor/transferattack-wiki
 ```
 
 若旧工作区迁移后因 `vendor/dsh/` 残留本地文件而提示目录非空，先把该目录移到仓库外的备份位置，再初始化子模块。
@@ -36,6 +36,17 @@ git fetch --no-tags --no-write-fetch-head https://github.com/deepseek-ai/deepsee
 git log -1 --oneline dsh-mirror
 ```
 
+## 知识库子模块
+
+`vendor/transferattack-wiki/` 固定论文知识库 TransferAttack Wiki 的语料修订，与 DSH 插件子模块一样由 `packages/transferattack-wiki` 符号链接暴露项目入口；[transferattack-wiki.lock.json](transferattack-wiki.lock.json) 记录上游来源、固定提交、OKF 语料根与检出路径。
+
+```bash
+git submodule update --init -- vendor/transferattack-wiki
+node vendor/verify-transferattack-wiki.mjs
+```
+
+在 paper-agent DSH（DSH Web）里把 `vendor/transferattack-wiki/` 加入 `paper-agent` 工作区的目录列表后，该工作区全部会话都能从上下文发现知识库；论文 Agent 的 Skills 与指令从 `vendor/transferattack-wiki.lock.json` 和 `vendor/transferattack-wiki/wiki/index.md` 取证。升级语料时先审查上游提交，再在同一提交同步更新子模块指针、lock 文件与受影响的 Benchmark 数据。
+
 ## 内置 Web 插件 bundle
 
 `packages/dsh-web-bundle/`（包名 `paper-agent-web-bundle`）聚合三个第三方 DSH Web 插件，每个插件以 Git 子模块固定在官方 tag，来源和提交记录在各自 lock 文件：
@@ -46,7 +57,7 @@ git log -1 --oneline dsh-mirror
 | `vendor/dsh-better-sidebar/` | `0.37.0` / `v0.37.0` | [dsh-better-sidebar.lock.json](dsh-better-sidebar.lock.json) | `better-sidebar` |
 | `vendor/dsh-ops/` | `0.5.13` / `v0.5.13` | [dsh-ops.lock.json](dsh-ops.lock.json) | `dsh-ops` |
 
-bundle 的 `dependencies` 用 `link:../<子模块>` 指向各子模块工作区，`cordis.patch.yml` 汇总三者的注册行（dsh-ops 的默认配置、better-sidebar 的防重复挂载守卫均按上游补丁原样保留）。`packages/dsh-claude-style`、`packages/dsh-better-sidebar`、`packages/dsh-ops` 是指向对应子模块的符号链接，与 `packages/dsh-plugin` 平齐。补丁分支让 DSH 安装本体把该 bundle 声明为 `apps/cli` 依赖，因此插件管理器将其列为安装内置（不可卸载），被聚合的插件包不出现在可卸载列表中。
+bundle 的 `dependencies` 用 `link:../<子模块>` 指向各子模块工作区，`cordis.patch.yml` 汇总三者的注册行（dsh-ops 的默认配置、better-sidebar 的防重复挂载守卫均按上游补丁原样保留）。`packages/dsh-claude-style`、`packages/dsh-better-sidebar`、`packages/dsh-ops` 是指向对应子模块的符号链接，与 `packages/dsh-benchmark` 平齐。补丁分支让 DSH 安装本体把该 bundle 声明为 `apps/cli` 依赖，因此插件管理器将其列为安装内置（不可卸载），被聚合的插件包不出现在可卸载列表中。
 
 新克隆或升级子模块后，需要为每个子模块准备构建产物（`lib/` 与 `node_modules/` 均已忽略）：
 
@@ -62,7 +73,7 @@ npm ci --ignore-scripts --prefix vendor/dsh-ops
 pnpm --dir packages/dsh-web-bundle install
 ```
 
-挂载入口与 `packages/dsh-plugin` 平齐，在仓库根目录对目标 profile 执行：
+挂载入口与 `packages/dsh-benchmark` 平齐，在仓库根目录对目标 profile 执行：
 
 ```bash
 dsh plugin --profile web add "link:$(pwd)/packages/dsh-web-bundle"
@@ -89,7 +100,7 @@ dsh plugin --profile web add "link:$(pwd)/packages/dsh-web-bundle"
 export DSH_HOME="$(mktemp -d)"
 CI=true pnpm --dir vendor/dsh install --frozen-lockfile
 pnpm --dir vendor/dsh run build
-pnpm --dir vendor/dsh dsh plugin --profile web add "link:$(pwd)/packages/dsh-plugin"
+pnpm --dir vendor/dsh dsh plugin --profile web add "link:$(pwd)/packages/dsh-benchmark"
 pnpm --dir vendor/dsh dsh plugin --profile web add "link:$(pwd)/packages/dsh-web-bundle"
 pnpm --dir vendor/dsh dsh --profile web --patch "$(pwd)/profiles/web/cordis.patch.yml" --no-open --host 127.0.0.1 --port 0
 ```

@@ -14,7 +14,7 @@ const corpusArgIdx = args.indexOf('--corpus');
 const corpusRoot = path.resolve(
   corpusArgIdx >= 0 && args[corpusArgIdx + 1]
     ? args[corpusArgIdx + 1]
-    : process.env.BENCH_CORPUS || path.join(__dirname, '../../../wiki/transferattack-wiki')
+    : process.env.BENCH_CORPUS || path.join(__dirname, '../../../vendor/transferattack-wiki')
 );
 const benchRoot = path.resolve(__dirname, '..');
 const indexPath = path.join(benchRoot, 'paper-index.yaml');

@@ -59,7 +59,7 @@
 - 平台 `benchmark_runs` 提交、Worker 领取、租约回写与 MySQL 状态机（008 / R16）。
 - LLM-as-Judge 判分或完整规则判分引擎（本批沙箱只负责「把 DSH 跑起来并返回原始回答/产物/日志/退出状态」，判分在 008 按确定性规则完成）。
 - RSI 候选生成与候选 Bundle 动态打包（R05/R06）；但沙箱接口设计上接受「指定 Bundle 内容/摘要 + 镜像 digest」，为未来 RSI 候选复用同一沙箱预留入参位置，且本批支持传入本地冻结候选 Bundle 目录运行。
-- 知识库在线导入与多库管理 API（R10）；本批只消费已按固定修订准备好并可通过 `corpusRev` 定位的本地快照目录（验收可直接使用 `wiki/sources.json` 固定 gitSha `706a2d470bbd97b020012b603d1b82994de0d2ca` 检出的只读副本或专用测试快照）。
+- 知识库在线导入与多库管理 API（R10）；本批只消费已按固定修订准备好并可通过 `corpusRev` 定位的本地快照目录（验收可直接使用 `vendor/transferattack-wiki.lock.json` 固定 commit `706a2d470bbd97b020012b603d1b82994de0d2ca` 检出的只读副本或专用测试快照）。
 - I-T 时间外推题库 cutoff 索引裁剪与禁名令出题治理（`docs/bench` 题库侧职责）；本批保证「只挂载清单指定快照目录」这一物理边界，配合后续题库按 cutoff 准备的独立快照目录即可满足物理隔离。
 - 平台模型网关（`/api/v1/model-gateway/**`）与配额/熔断（阶段 6 / R22）。
 
@@ -94,7 +94,7 @@ R03 不依赖 R16 数据库接口，使用如下逻辑字段的样例 JSON（字
 
 ### UC-01 冻结样例在沙箱内跑通论文问答
 
-- **Given** 已构建固定版本沙箱镜像、准备好 `wiki/sources.json` 对应修订（或带明确修订号的测试快照）的只读目录，且受控模型通道已就绪（上游为测试桩或本机 `LOCAL_ENDPOINT`），
+- **Given** 已构建固定版本沙箱镜像、准备好 `vendor/transferattack-wiki.lock.json` 对应修订（或带明确修订号的测试快照）的只读目录，且受控模型通道已就绪（上游为测试桩或本机 `LOCAL_ENDPOINT`），
 - **When** 提交一道来自 TransferAttack Wiki 的问答样例执行请求，
 - **Then** 沙箱内 DSH 真实启动并加载论文指令/Skill，返回模型回答与执行元数据；回答中的引用定位可在本次只读挂载的 `wiki/read` 中核对；宿主快照目录内容哈希前后不变。
 

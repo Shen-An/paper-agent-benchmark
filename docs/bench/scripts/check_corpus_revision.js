@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 语料修订一致性检查：wiki/sources.json（平台检出语料用）与 bench 数据（paper-index / 用例 / 快照）
+// 语料修订一致性检查：vendor/transferattack-wiki.lock.json（平台检出语料用）与 bench 数据（paper-index / 用例 / 快照）
 // 必须指向同一个 corpus revision；deploy/scripts 里的 CORPUS_REV 常量另行列出（平台快照目录需在服务器同步）。
 // 用法: node check_corpus_revision.js
 'use strict';
@@ -10,14 +10,14 @@ const here = __dirname;
 const benchRoot = path.resolve(here, '..');
 const repoRoot = path.resolve(benchRoot, '../..');
 
-const sources = JSON.parse(fs.readFileSync(path.join(repoRoot, 'wiki/sources.json'), 'utf8'));
-const sourceRev = sources[0].gitSha;
+const lock = JSON.parse(fs.readFileSync(path.join(repoRoot, 'vendor/transferattack-wiki.lock.json'), 'utf8'));
+const sourceRev = lock.commit;
 
 const indexPath = path.join(benchRoot, 'paper-index.yaml');
 const indexRev = (fs.readFileSync(indexPath, 'utf8').match(/^\s+revision:\s*(\S+)/m) || [])[1];
 
 const problems = [];
-if (indexRev !== sourceRev) problems.push(`paper-index.yaml revision=${indexRev} 与 sources.json=${sourceRev} 不一致`);
+if (indexRev !== sourceRev) problems.push(`paper-index.yaml revision=${indexRev} 与 lock=${sourceRev} 不一致`);
 
 // 用例文件
 const casesDir = path.join(benchRoot, 'cases');
@@ -27,7 +27,7 @@ for (const f of fs.readdirSync(casesDir).filter(x => x.endsWith('.jsonl')).sort(
     const o = JSON.parse(line);
     if (o.corpus && o.corpus.revision) revs.add(o.corpus.revision);
   }
-  for (const r of revs) if (r !== sourceRev) problems.push(`cases/${f} corpus.revision=${r} 与 sources.json=${sourceRev} 不一致`);
+  for (const r of revs) if (r !== sourceRev) problems.push(`cases/${f} corpus.revision=${r} 与 lock=${sourceRev} 不一致`);
   console.log(`cases/${f}: ${[...revs].join(',') || '无 corpus 字段'}`);
 }
 for (const f of fs.readdirSync(benchRoot).filter(x => /^it-cases-.*\.jsonl$/.test(x)).sort()) {
@@ -36,7 +36,7 @@ for (const f of fs.readdirSync(benchRoot).filter(x => /^it-cases-.*\.jsonl$/.tes
     const o = JSON.parse(line);
     if (o.corpus && o.corpus.revision) revs.add(o.corpus.revision);
   }
-  for (const r of revs) if (r !== sourceRev) problems.push(`${f} corpus.revision=${r} 与 sources.json=${sourceRev} 不一致`);
+  for (const r of revs) if (r !== sourceRev) problems.push(`${f} corpus.revision=${r} 与 lock=${sourceRev} 不一致`);
   console.log(`${f}: ${[...revs].join(',') || '无 corpus 字段'}`);
 }
 
@@ -48,7 +48,7 @@ if (fs.existsSync(snapDir)) {
     if (!fs.existsSync(mf)) continue;
     const m = JSON.parse(fs.readFileSync(mf, 'utf8'));
     const r = m.corpus && m.corpus.revision;
-    if (r !== sourceRev) problems.push(`snapshots/${d}/manifest.json revision=${r} 与 sources.json=${sourceRev} 不一致`);
+    if (r !== sourceRev) problems.push(`snapshots/${d}/manifest.json revision=${r} 与 lock=${sourceRev} 不一致`);
   }
 }
 
@@ -64,7 +64,7 @@ if (fs.existsSync(deployDir)) {
   }
 }
 
-console.log(`\nwiki/sources.json revision: ${sourceRev}`);
+console.log(`\nvendor/transferattack-wiki.lock.json commit: ${sourceRev}`);
 console.log(`paper-index.yaml revision: ${indexRev}`);
 if (stale.length) {
   console.log(`\n平台部署脚本仍引用旧修订（需在服务器同步快照目录后一并更新）：`);
@@ -75,4 +75,4 @@ if (problems.length) {
   for (const p of problems) console.log('  - ' + p);
   process.exit(1);
 }
-console.log('\nbench 数据与 sources.json 语料修订一致');
+console.log('\nbench 数据与 transferattack-wiki.lock.json 语料修订一致');

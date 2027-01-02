@@ -8,7 +8,7 @@ Prerequisites:
   - Compose stack started with docker-compose.yml + docker-compose.local.yml + docker-compose.eval.yml
   - deploy/compose/.env contains PAPER_AGENT_WORKER_TOKEN and PAPER_AGENT_RELEASE_KEY_2026 matching
     /home/shenan/.cache/pa-008-e2e-keys/release-p384-private.pk8.b64
-  - /corpora host directory contains snapshot <wiki/sources.json gitSha>/wiki/index.md
+  - /corpora host directory contains snapshot <vendor/transferattack-wiki.lock.json commit>/wiki/index.md
 """
 import hashlib
 import json
@@ -27,12 +27,12 @@ REPO = pathlib.Path(__file__).resolve().parents[2]
 BASE_URL = os.environ.get("E2E_PLATFORM_URL", "http://127.0.0.1:18080").rstrip("/")
 STUB_URL = os.environ.get("E2E_MODEL_STUB_URL", "http://127.0.0.1:18099").rstrip("/")
 def _default_corpus_rev():
-    """默认跟随 wiki/sources.json 的语料修订（服务器快照目录需同名存在）；可用 E2E_CORPUS_REV 覆盖。"""
+    """默认跟随 vendor/transferattack-wiki.lock.json 的语料修订（服务器快照目录需同名存在）；可用 E2E_CORPUS_REV 覆盖。"""
     try:
-        sources = json.loads((REPO / "wiki/sources.json").read_text(encoding="utf-8"))
-        return sources[0]["gitSha"]
+        lock = json.loads((REPO / "vendor/transferattack-wiki.lock.json").read_text(encoding="utf-8"))
+        return lock["commit"]
     except Exception:
-        return "706a2d470bbd97b020012b603d1b82994de0d2ca"
+        return "d34620c9b4553320dbc8cdff7209536d16b19d33"
 
 
 CORPUS_REV = os.environ.get("E2E_CORPUS_REV") or _default_corpus_rev()
